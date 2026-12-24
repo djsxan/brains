@@ -1446,7 +1446,7 @@
     });
     on('sel-cam', 'change', (t) => { cfg.cam = choose(devices.cameras, t.value); reopenCam(); });
     on('sel-quality', 'change', (t) => { cfg.quality = t.value; reopenCam(); });
-    on('sel-avatar', 'change', (t) => { cfg.avatar = t.value; reopenCam(); });
+    on('sel-avatar', 'change', (t) => setWho(t.value));
     Object.entries(T.quality.SCREEN_PRESETS).forEach(([key, p]) => $('sel-screen').add(new Option(p.label, key)));
     on('sel-screen', 'change', (t) => { cfg.screenQuality = t.value; changeScreenQuality(); });
     on('rng-ingain', 'input', (t) => { cfg.inGain = Number(t.value); applyMicConfig(); });
@@ -1497,8 +1497,43 @@
     $('close-settings').addEventListener('click', closeSettings);
   }
 
+  // ---------- personagem ----------
+  // Escolha de como aparecer: na entrada, no botão da barra da chamada e nas configurações.
+  const WHO = [['', 'Eu mesmo (câmera)'], ['capita', 'A Capitã'], ['forasteiro', 'O Forasteiro'], ['cientista', 'A Cientista'], ['viajante', 'A Viajante'], ['diplomata', 'A Diplomata']];
+  function paintWho() {
+    all('[data-who] button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.id === (cfg.avatar || ''))));
+    $('sel-avatar').value = cfg.avatar || '';
+    $('open-who').classList.toggle('on', !!cfg.avatar);
+  }
+  function closeWho() { $('who-pop').hidden = true; $('open-who').setAttribute('aria-expanded', 'false'); }
+  async function setWho(id) {
+    cfg.avatar = WHO.some((w) => w[0] === id) ? id : '';
+    save(); paintWho(); closeWho();
+    if (!room) return;
+    if (camStream) await startCamera();          // troca na hora o que os amigos veem
+    else if (cfg.avatar) await toggleCamera();   // escolher um personagem já liga a câmera
+  }
+  function buildWho() {
+    all('[data-who]').forEach((box) => {
+      for (const [id, label] of WHO) {
+        const b = el('button'); b.type = 'button'; b.dataset.id = id; b.title = label; b.setAttribute('aria-label', label);
+        if (id) { const img = el('img'); img.src = 'avatars/thumbs/' + id + '.jpg'; img.alt = ''; b.append(img); }
+        else b.textContent = 'Eu';
+        b.addEventListener('click', () => setWho(id));
+        box.append(b);
+      }
+    });
+    $('open-who').addEventListener('click', () => {
+      const open = $('who-pop').hidden;
+      $('who-pop').hidden = !open; $('open-who').setAttribute('aria-expanded', String(open));
+    });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeWho(); });
+    paintWho();
+  }
+
   // ---------- início ----------
   function bind() {
+    buildWho();
     const actions = { mute: setMute, deaf: setDeaf, cam: toggleCamera, screen: toggleScreen, appaudio: toggleAppAudio, settings: openSettings, leave };
     all('[data-act]').forEach((b) => b.addEventListener('click', () => actions[b.dataset.act]()));
 

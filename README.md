@@ -19,7 +19,7 @@ Com um personagem escolhido, a imagem da sua câmera não sai do aparelho: ela s
 - `avatars/*.glb`: os personagens. `models/`: o modelo de rastreio. `vendor/`: three.js, MediaPipe Tasks Vision e MQTT.js.
 - Sem etapa de build: JavaScript puro. Para rodar localmente, sirva a pasta por HTTP (`python -m http.server`).
 
-Ao publicar uma mudança, troque o valor `brains-0.1.0` no `index.html` e no `version.json` para os navegadores buscarem os arquivos novos.
+Ao publicar uma mudança, troque o valor `brains-0.1.1` no `index.html` e no `version.json` para os navegadores buscarem os arquivos novos.
 
 ## Créditos e licenças
 
