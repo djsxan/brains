@@ -385,6 +385,8 @@
         try {
           const data = JSON.parse(e.data);
           // Pose do rosto (cena dos potes): chega várias vezes por segundo e não mexe no resto.
+          // Evento do programa (efeito sonoro, programa no ar, intervalo): repassa ao app.
+          if (data.x !== undefined) { if (this.events.onFx && data.x && typeof data.x === 'object') this.events.onFx(peer, data.x); return; }
           if (data.f !== undefined) { peer.face = Array.isArray(data.f) ? data.f.slice(0, 16).map(Number) : null; peer.faceAt = performance.now(); return; }
           if (data.want) {
             const level = (v) => Math.max(0, Math.min(3, Math.floor(Number(v) || 0)));
@@ -816,6 +818,10 @@
           maxFramerate: Math.min(screen.fps, [60, 30, 15, 8][want.s]),
         });
       });
+    }
+    sendFx(what) {
+      const text = JSON.stringify({ x: what });
+      this.peers.forEach((p) => { if (p.channel && p.channel.readyState === 'open') p.channel.send(text); });
     }
     sendFace(pose) {
       const text = JSON.stringify({ f: pose });

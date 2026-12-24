@@ -657,6 +657,7 @@
         events: {
           onPeers: renderSoon,
           onState: renderSoon,
+          onFx: showFx,
           onChannels: (peer) => chat.attach(peer.id, peer.chat, peer.files),
           onGone: (id) => chat.detach(id),
           onVoice: (peer, data, seq) => { if (T.fallback.receive(peer.id, data, seq)) renderSoon(); },
@@ -715,6 +716,7 @@
     wakeLock = null;
     history.replaceState(null, '', location.pathname + location.search);
     if (presence) { presence.speak(false); presence.set({ call: '' }); }
+    showApply({ v: 0, on: false, brk: 0 }, false);
     showCall(false);
   }
 
@@ -1207,6 +1209,56 @@
   }
 
   // A cena dos potes: uma cabeça por pessoa. Os quadros de pessoa somem; telas transmitidas continuam no mosaico.
+  // ---------- Programa: a chamada vira um programa de TV ----------
+  // Qualquer um aperta o botão vermelho da mesa de som e o programa entra no ar para todos: a câmera passa a
+  // cortar sozinha (close em quem fala, reações, plano aberto), com vinheta, efeitos e intervalo comercial.
+  // O estado vai com um número de versão: vale sempre o mais novo, e quem chega depois copia de quem já está.
+  let show = { v: 0, on: false, brk: 0 }, brkTimer = 0, adTimer = 0;
+  const ADS = [
+    ['Água de Pote Premium', 'A mesma água. Há trinta dias. Agora num tom dourado que só o tempo dá.', 'Não beba.'],
+    ['Tira-Pó Turbo', 'Seu amigo sumiu e o pote dele já parece um sótão? Uma passada e ele volta a ser só ausente.', 'Não devolve o amigo.'],
+    ['Pescoço Nunca Mais', 'Cansado de carregar o corpo para todo lado? Venha morar num pote. Vista para a prateleira.', 'Sujeito a disponibilidade de prateleira.'],
+    ['Curso de Leitura Labial para Potes', 'Entenda o que seu colega diz quando o microfone dele está mudo. Ou finja melhor.', 'Resultados podem variar. Muito.'],
+    ['Bolhas Gourmet', 'Bolhas artesanais, sopradas uma a uma por quem não parava de falar.', 'Contém ar.'],
+    ['Despertador Otimista', 'Toca só quando você já acordou. Nunca mais seja contrariado por um relógio.', 'Não desperta.'],
+    ['Seguro Soneca', 'Dormiu na chamada por mais de quinze minutos? A gente jura que ninguém viu.', 'Todo mundo viu.'],
+    ['Rádio Que Só Toca a Sua Música', 'Para quem divide a chamada, mas não o gosto musical.', 'Os outros continuam ouvindo.'],
+  ];
+  function showApply(next, fresh) {
+    const was = show; show = { v: next.v, on: !!next.on, brk: next.on ? Number(next.brk) || 0 : 0 };
+    const inBreak = show.brk > Date.now();
+    document.body.classList.toggle('programa', show.on);
+    $('no-ar').hidden = !show.on; $('mesa-ui').hidden = !show.on; if (!show.on) $('gc').hidden = true;
+    if (T.cena) T.cena.setShow({ on: show.on, brk: inBreak });
+    clearTimeout(brkTimer); clearInterval(adTimer);
+    $('comercial').hidden = !inBreak;
+    if (inBreak) {
+      let n = Math.floor(Math.random() * ADS.length);
+      const ad = () => { const a = ADS[n++ % ADS.length]; $('com-titulo').textContent = a[0]; $('com-texto').textContent = a[1]; $('com-rodape').textContent = '* ' + a[2]; $('comercial').classList.remove('troca'); void $('comercial').offsetWidth; $('comercial').classList.add('troca'); };
+      const tick = () => { $('com-tempo').textContent = Math.max(0, Math.ceil((show.brk - Date.now()) / 1000)) + ' s'; };
+      ad(); tick(); let secs = 0; adTimer = setInterval(() => { tick(); if (++secs % 8 === 0) ad(); }, 1000);
+      brkTimer = setTimeout(() => { if (show.brk && show.brk <= Date.now() + 50) showApply({ v: show.v, on: true, brk: 0 }, true); }, Math.max(0, show.brk - Date.now()));   // cada aparelho volta sozinho na hora marcada
+    }
+    T.sons.intervalo(inBreak);
+    if (fresh) {                                           // só quem viu a mudança acontecer ouve a vinheta e vê a cartela
+      const wasBreak = was.brk > Date.now() - 1500;
+      if (show.on && !was.on) { T.sons.toca('vinheta'); card(); } else if (show.on && !inBreak && wasBreak) T.sons.toca('volta'); else if (!show.on && was.on) T.sons.toca('volta');
+    }
+    $('mesa-brk').textContent = inBreak ? 'Voltar do intervalo' : 'Intervalo';
+  }
+  function card() { const c = $('cartela'); c.hidden = false; c.classList.remove('entra'); void c.offsetWidth; c.classList.add('entra'); setTimeout(() => { c.hidden = true; }, 3200); }
+  function showSet(patch) {
+    if (!room) return;
+    const next = Object.assign({}, show, patch, { v: Math.max(show.v, Date.now()) + 1 });
+    showApply(next, true); room.setState({ show: { v: show.v, on: show.on, brk: show.brk } }); room.sendFx({ show: { v: show.v, on: show.on, brk: show.brk } });
+  }
+  const showToggle = () => showSet({ on: !show.on, brk: 0 });
+  const breakToggle = () => { if (show.on) showSet({ brk: show.brk > Date.now() ? 0 : Date.now() + 60000 }); };
+  function sfx(id) { if (!room) return; T.sons.toca(id); room.sendFx({ s: id }); }
+  function showFx(peer, x) {
+    if (typeof x.s === 'string') T.sons.toca(x.s);
+    if (x.show && typeof x.show === 'object' && Number(x.show.v) > show.v) showApply({ v: Number(x.show.v), on: !!x.show.on, brk: Number(x.show.brk) || 0 }, true);
+  }
   let jarUi = null, tvList = [], tvNow = null, tvMini = false;
   function tvNext() {
     if (tvList.length < 2) return;
@@ -1226,7 +1278,8 @@
     T.cena.mount($('cena'), $('cena-ui'));
     T.cena.onAct = (act) => {
       if (!room) return;
-      if (act === 'chat') $('open-chat').click(); else if (act === 'radio') $('open-music').click(); else if (act === 'tv') { if (tvList.length) tvSize(!tvMini); else toggleScreen(); }
+      if (act.startsWith('sfx:')) sfx(act.slice(4)); else if (act === 'show') showToggle(); else if (act === 'break') { if (show.on) breakToggle(); else toast('O intervalo é para quando o programa está no ar.'); }
+      else if (act === 'chat') $('open-chat').click(); else if (act === 'radio') $('open-music').click(); else if (act === 'tv') { if (tvList.length) tvSize(!tvMini); else toggleScreen(); }
     };
     // A transmissão é encaixada em cima da tela da TV 3D.
     T.cena.onLayout = () => {
@@ -1235,6 +1288,13 @@
       if (!r || !document.body.classList.contains('tela')) { ['left', 'top', 'width', 'height'].forEach((k) => { g.style[k] = ''; }); bar.hidden = true; return; }
       g.style.left = r.left + 'px'; g.style.top = r.top + 'px'; g.style.width = r.width + 'px'; g.style.height = r.height + 'px';
       bar.hidden = tvMini; bar.style.left = (r.left + r.width / 2) + 'px'; bar.style.top = (r.top + r.height + 10) + 'px';
+    };
+    // Legenda de quem está no quadro.
+    T.cena.onShot = (kind, name, off) => {
+      const g = $('gc'), showIt = show.on && kind !== 'aberto' && kind !== 'fora' && !!name;
+      g.hidden = !showIt; if (!showIt) return;
+      g.firstChild.textContent = name; g.lastChild.textContent = off ? 'ausente, direto do pote' : kind === 'reacao' ? 'ouvindo' : kind === 'dupla' ? 'com a palavra' : 'ao vivo';
+      g.classList.remove('entra'); void g.offsetWidth; g.classList.add('entra');
     };
     if (!T.cena.clockSlot.firstChild) { const t = el('span', 'clock-call'); t.dataset.callTime = ''; T.cena.clockSlot.append(t); }
     jarUi = jarUi || $('jar-ui');
@@ -1254,6 +1314,8 @@
       return;
     }
     T.cena.onPose = (pose) => { if (room) room.sendFace(pose); };
+    // Quem chegou com o programa já no ar copia o estado de quem está na chamada, sem vinheta.
+    room.peers.forEach((peer) => { const s = peer.state.show; if (s && Number(s.v) > show.v) showApply({ v: Number(s.v), on: !!s.on, brk: Number(s.brk) || 0 }, false); });
     const list = [{ id: 'me', me: true, name: cfg.name || 'Você', head, track: muted || deaf ? null : mic.track }];
     room.peers.forEach((peer) => T.cena.merge(peer.state.shelf));   // cada aparelho conta quem já viu
     room.peers.forEach((peer) => list.push({ id: peer.id, name: peer.name, head: peer.state.head, peer, track: peer.state.muted ? null : room.voiceOf(peer).track }));
@@ -1707,6 +1769,17 @@
       $('in-name').focus();
     });
     $('go-offline').addEventListener('click', goOffline);
+    // Mesa do diretor: aparece com o programa no ar, para disparar efeitos mesmo com a câmera em close.
+    T.sons.mudo = () => deaf;
+    T.sons.lista.forEach((fx, i) => { const b = el('button', 'pad', fx.icone); b.type = 'button'; b.title = fx.nome + ' (tecla ' + ((i + 1) % 10) + ')'; b.addEventListener('click', () => sfx(fx.id)); $('mesa-ui').append(b); });
+    const mb = el('button', 'mesa-btn', 'Intervalo'); mb.id = 'mesa-brk'; mb.type = 'button'; mb.addEventListener('click', breakToggle);
+    const me = el('button', 'mesa-btn fim', 'Encerrar'); me.type = 'button'; me.addEventListener('click', showToggle);
+    $('mesa-ui').append(mb, me);
+    $('com-voltar').addEventListener('click', breakToggle);
+    addEventListener('keydown', (e) => {
+      if (!room || !show.on || e.ctrlKey || e.metaKey || e.altKey || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.isContentEditable) return;
+      if (/^[0-9]$/.test(e.key)) { const fx = T.sons.lista[(Number(e.key) + 9) % 10]; if (fx) sfx(fx.id); }
+    });
     $('tv-min').addEventListener('click', () => tvSize(true));
     $('tv-next').addEventListener('click', tvNext);
     // TV minimizada: a transmissão continua passando nela; um clique na tela traz o close de volta.
