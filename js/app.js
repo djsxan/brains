@@ -37,6 +37,13 @@
   let deaf = false;
   let speaking = false;
   let pttDown = false;
+  // Um servidor só, com várias chamadas. Estar online é diferente de estar numa chamada.
+  const SERVER = (window.TELEPATIA_CONFIG && window.TELEPATIA_CONFIG.server) || 'brains-principal';
+  const CALLS = (window.TELEPATIA_CONFIG && window.TELEPATIA_CONFIG.calls) || [{ id: 'geral', name: 'Geral' }];
+  const callCode = (id) => SERVER + '-' + id;
+  const callOf = (code) => CALLS.find((c) => callCode(c.id) === code);
+  let online = false;
+  let presence = null;
   let camStream = null;
   let camTrack = null;   // o que os amigos veem: a câmera ou o personagem
   let camBusy = false;
@@ -683,6 +690,7 @@
       try { wakeLock = await navigator.wakeLock.request('screen'); } catch (_) { /* opcional */ }
     } catch (err) {
       $('lobby-error').textContent = err.message || String(err);
+      if (online) toast(err.message || String(err));
       leave();
     } finally {
       joining = false;
@@ -717,16 +725,85 @@
     if (wakeLock) wakeLock.release().catch(() => {});
     wakeLock = null;
     history.replaceState(null, '', location.pathname + location.search);
+    if (presence) presence.set({ call: '' });
+    showCall(false);
+  }
+
+  // ---------- servidor: quem está online e em qual chamada ----------
+  let serverTimer = 0;
+  const renderServerSoon = () => { clearTimeout(serverTimer); serverTimer = setTimeout(renderServer, 80); };
+  function chip(p) {
+    const li = el('li', 'who-chip');
+    const av = el('span', 'avatar');
+    if (WHO.some((w) => w[0] && w[0] === p.avatar)) { const img = el('img'); img.src = 'avatars/thumbs/' + p.avatar + '.jpg'; img.alt = ''; av.append(img); }
+    else paintAvatar(av, p.name, '');
+    li.append(av, el('span', '', p.name + (p.me ? ' (você)' : '')));
+    return li;
+  }
+  function renderServer() {
+    if (!online || !presence) return;
+    const people = presence.list();
+    const mine = room ? cfg.room : '';
+    $('home-calls').replaceChildren(...CALLS.map((c) => {
+      const inside = people.filter((p) => p.call === c.id);
+      const card = el('article', 'call-card');
+      const head = el('div', 'call-head');
+      head.append(el('strong', '', c.name), el('small', 'muted-text', inside.length ? inside.length + (inside.length > 1 ? ' pessoas' : ' pessoa') : 'vazia'));
+      const list = el('ul', 'who-list'); list.append(...inside.map(chip));
+      const go = el('button', 'btn primary', 'Entrar'); go.type = 'button';
+      go.addEventListener('click', () => enterCall(c.id));
+      card.append(head, list, go);
+      return card;
+    }));
+    const free = people.filter((p) => !CALLS.some((c) => c.id === p.call));
+    $('home-online').replaceChildren(...free.map(chip));
+    $('server-calls').replaceChildren(...CALLS.map((c) => {
+      const inside = people.filter((p) => p.call === c.id);
+      const box = el('div', 'server-call');
+      const b = el('button', 'channel-btn' + (mine === callCode(c.id) ? ' active' : ''), '🔊 ' + c.name + (inside.length ? ' · ' + inside.length : ''));
+      b.type = 'button';
+      b.addEventListener('click', () => enterCall(c.id));
+      const list = el('ul', 'who-list small'); list.append(...inside.map(chip));
+      box.append(b, list);
+      return box;
+    }));
+  }
+  function enterCall(id) {
+    const code = callCode(id);
+    if (joining || (room && cfg.room === code)) return;
+    mic.unlock();
+    if (room) leave();
+    presence.set({ call: id });
+    join(code, cfg.name);
+  }
+  function goOnline(name) {
+    if (online) return;
+    cfg.name = name; save();
+    online = true;
+    presence = new T.Presence(SERVER, renderServerSoon);
+    presence.start({ name, avatar: cfg.avatar || '', call: '' }).catch((err) => toast('Não consegui avisar que você está online: ' + (err.message || err)));
+    showCall(false);
+  }
+  function goOffline() {
+    if (room) leave();
+    if (presence) presence.stop();
+    presence = null;
+    online = false;
     showCall(false);
   }
 
   function showCall(inCall, keepNative) {
     $('app').classList.toggle('in-call', inCall);
-    $('lobby').hidden = inCall;
+    $('lobby').hidden = inCall || online;
+    $('home').hidden = inCall || !online;
     $('status').hidden = !inCall;
-    $('copy-link').hidden = !inCall;
-    $('side-empty').hidden = inCall;
-    $('side-title').textContent = inCall ? cfg.room : 'Brains';
+    $('copy-link').hidden = true;
+    $('side-empty').hidden = inCall || online;
+    $('server-box').hidden = !online;
+    $('voice-channel').hidden = !inCall;
+    const here = inCall && callOf(cfg.room);
+    $('side-title').textContent = here ? here.name : 'Brains';
+    renderServer();
     renderRail();
     render();
     layout();
@@ -1509,6 +1586,7 @@
   async function setWho(id) {
     cfg.avatar = WHO.some((w) => w[0] === id) ? id : '';
     save(); paintWho(); closeWho();
+    if (presence) presence.set({ avatar: cfg.avatar });
     if (!room) return;
     if (camStream) await startCamera();          // troca na hora o que os amigos veem
     else if (cfg.avatar) await toggleCamera();   // escolher um personagem já liga a câmera
@@ -1540,10 +1618,8 @@
     $('join-form').addEventListener('submit', (e) => {
       e.preventDefault();
       mic.unlock();
-      const code = cleanCode($('in-room').value);
       const name = $('in-name').value.trim();
-      if (code.length < 8) { $('lobby-error').textContent = 'Use um código com pelo menos 8 letras (ou clique em Criar).'; return; }
-      if (name) join(code, name);
+      if (name) goOnline(name);
     });
     $('new-code').addEventListener('click', () => { $('in-room').value = newCode(); });
     $('rail-new').addEventListener('click', () => {
@@ -1551,6 +1627,8 @@
       $('in-room').value = newCode();
       $('in-name').focus();
     });
+    $('go-offline').addEventListener('click', goOffline);
+    addEventListener('pagehide', () => { if (presence) presence.stop(); });
     $('copy-link').addEventListener('click', copyInvite);
     $('copy-link-2').addEventListener('click', copyInvite);
 

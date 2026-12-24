@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0b2a26">
-<meta name="numero" content="0.1.1">
-<meta name="versao" content="brains-0.1.1">
+<meta name="numero" content="0.2.0">
+<meta name="versao" content="brains-0.2.0">
 <meta name="referrer" content="no-referrer">
 <!-- Scripts só do próprio site e dos players de música (YouTube, SoundCloud, Spotify):
      um script injetado por outro caminho não roda. 'unsafe-eval': o player do Spotify usa eval.
@@ -19,7 +19,7 @@
 <link rel="apple-touch-icon" href="img/apple-touch-icon.png">
 <link rel="icon" href="img/icon-192.png">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="stylesheet" href="style.css?v=brains-0.1.1">
+<link rel="stylesheet" href="style.css?v=brains-0.2.0">
 </head>
 <body>
 <svg xmlns="http://www.w3.org/2000/svg" style="display:none">
@@ -58,9 +58,13 @@
         <form id="new-channel" hidden autocomplete="off"><input id="new-channel-name" maxlength="24" placeholder="nome do canal"><button class="btn small">Criar</button></form>
         <ul id="channel-list"></ul>
       </div>
-      <button type="button" class="channel-btn active" id="voice-channel">🎙️ Sala de voz</button>
+      <div id="server-box" hidden>
+        <div class="channel-name">Chamadas</div>
+        <div id="server-calls"></div>
+      </div>
+      <button type="button" class="channel-btn active" id="voice-channel">Nesta chamada</button>
       <ul id="members"></ul>
-      <p id="side-empty" class="muted-text">Entre em uma sala para ver quem está nela.</p>
+      <p id="side-empty" class="muted-text">Entre para ver quem está online.</p>
     </div>
     <div id="status" hidden><span class="dot"></span><span id="status-text"></span><span class="call-time" title="Tempo de chamada" data-call-time></span></div>
     <div id="user-panel">
@@ -100,18 +104,24 @@
         <div class="field">Aparecer como
           <div class="who-row" data-who role="group" aria-label="Aparecer como"></div>
         </div>
-        <label>Código da sala
-          <span class="row">
-            <input id="in-room" maxlength="60" required placeholder="cole o código ou crie um novo">
-            <button type="button" id="new-code" class="btn">Criar</button>
-          </span>
-        </label>
-        <button type="submit" class="btn primary big">Entrar na sala</button>
-        <button type="button" class="btn ghost" data-act="settings">Testar microfone, fone e câmera</button>
-        <p class="muted-text">Quem tiver o código ou o link entra na sala. Compartilhe só com seus amigos.</p>
+        <input id="in-room" hidden>
+        <button type="button" id="new-code" hidden></button>
+        <button type="submit" class="btn primary big">Entrar</button>
         <p id="lobby-error" class="error" role="alert"></p>
         <p id="ios-hint" class="hint" hidden><strong>Instalar no iPhone:</strong> no Safari, toque em <em>Compartilhar</em> e depois em <em>Adicionar à Tela de Início</em>.</p>
       </form>
+    </section>
+
+    <section id="home" hidden aria-label="Chamadas do servidor">
+      <div class="home-box">
+        <header class="home-head">
+          <h1>Chamadas</h1>
+          <button type="button" class="btn" id="go-offline">Sair do Brains</button>
+        </header>
+        <div id="home-calls"></div>
+        <h2>Online agora</h2>
+        <ul id="home-online" class="who-list"></ul>
+      </div>
     </section>
 
     <section id="music" hidden aria-label="Música">
@@ -160,7 +170,7 @@
     <section id="call" hidden>
       <div class="call-clock" title="Tempo de chamada">⏱ <span data-call-time></span></div>
       <div id="grid"></div>
-      <p id="alone" class="muted-text">Você está só na sala. <button type="button" class="link" id="copy-link-2">Copie o link de convite</button> e mande para os amigos.</p>
+      <p id="alone" class="muted-text">Você está só nesta chamada. <button type="button" class="link" id="copy-link-2" hidden></button></p>
       <div id="who-pop" role="dialog" aria-label="Aparecer como" hidden>
         <strong>Aparecer como</strong>
         <div class="who-row" data-who role="group" aria-label="Aparecer como"></div>
@@ -376,21 +386,22 @@
 
 <div id="toast" role="status"></div>
 
-<script src="vendor/mqtt.min.js?v=brains-0.1.1"></script>
-<script src="js/logs.js?v=brains-0.1.1"></script>
-<script src="js/config.js?v=brains-0.1.1"></script>
-<script src="js/login.js?v=brains-0.1.1"></script>
-<script src="js/media.js?v=brains-0.1.1"></script>
-<script src="js/quality.js?v=brains-0.1.1"></script>
-<script src="js/net.js?v=brains-0.1.1"></script>
-<script src="js/chat.js?v=brains-0.1.1"></script>
-<script src="js/chat-ui.js?v=brains-0.1.1"></script>
-<script src="js/music.js?v=brains-0.1.1"></script>
-<script src="js/recovery.js?v=brains-0.1.1"></script>
-<script src="js/appaudio.js?v=brains-0.1.1"></script>
-<script src="js/update.js?v=brains-0.1.1"></script>
-<script src="js/fallback.js?v=brains-0.1.1"></script>
-<script src="js/app.js?v=brains-0.1.1"></script>
-<script type="module" src="js/avatar.js?v=brains-0.1.1"></script>
+<script src="vendor/mqtt.min.js?v=brains-0.2.0"></script>
+<script src="js/logs.js?v=brains-0.2.0"></script>
+<script src="js/config.js?v=brains-0.2.0"></script>
+<script src="js/login.js?v=brains-0.2.0"></script>
+<script src="js/media.js?v=brains-0.2.0"></script>
+<script src="js/quality.js?v=brains-0.2.0"></script>
+<script src="js/net.js?v=brains-0.2.0"></script>
+<script src="js/chat.js?v=brains-0.2.0"></script>
+<script src="js/chat-ui.js?v=brains-0.2.0"></script>
+<script src="js/music.js?v=brains-0.2.0"></script>
+<script src="js/recovery.js?v=brains-0.2.0"></script>
+<script src="js/appaudio.js?v=brains-0.2.0"></script>
+<script src="js/update.js?v=brains-0.2.0"></script>
+<script src="js/fallback.js?v=brains-0.2.0"></script>
+<script src="js/presence.js?v=brains-0.2.0"></script>
+<script src="js/app.js?v=brains-0.2.0"></script>
+<script type="module" src="js/avatar.js?v=brains-0.2.0"></script>
 </body>
 </html>

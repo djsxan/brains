@@ -6,20 +6,23 @@ Chamadas de voz, vídeo e chat em que cada pessoa pode aparecer como um personag
 
 ## Como usar
 
-1. Escreva seu nome, clique em **Criar** e depois em **Entrar na sala**.
-2. Copie o link de convite e mande para os amigos.
-3. Na engrenagem, em **Vídeo > Aparecer como**, escolha um personagem. Ligue a câmera.
+1. Escreva seu nome, escolha como aparecer (você mesmo ou um personagem) e clique em **Entrar**.
+2. Você cai no servidor do Brains: a lista de chamadas mostra quem está em cada uma e quem está online fora delas.
+3. Clique em **Entrar** numa chamada. Para trocar de personagem durante a chamada, use o botão de máscara ao lado da câmera.
 
 Com um personagem escolhido, a imagem da sua câmera não sai do aparelho: ela só mede o seu rosto, e o que os amigos recebem é o vídeo do personagem.
+
+O servidor é único e aberto: quem abrir o endereço do site entra nele. As chamadas ficam em `js/config.js`.
 
 ## Como funciona
 
 - A chamada (voz, vídeo, tela, chat, música) vem do Brainstorm Telepatia: ligação direta entre os aparelhos por WebRTC, com o encontro inicial por servidores MQTT públicos e mensagens cifradas pelo código da sala. Não há servidor próprio.
+- `js/presence.js` é a lista de quem está online: cada aparelho anuncia nome, personagem e chamada atual pelos mesmos servidores MQTT.
 - `js/avatar.js` é o Face Link: o MediaPipe Face Landmarker mede 52 expressões e a pose da cabeça, esses números movem as expressões de mesmo nome (padrão ARKit) no personagem, e o desenho vira a faixa de vídeo enviada no lugar da câmera.
 - `avatars/*.glb`: os personagens. `models/`: o modelo de rastreio. `vendor/`: three.js, MediaPipe Tasks Vision e MQTT.js.
 - Sem etapa de build: JavaScript puro. Para rodar localmente, sirva a pasta por HTTP (`python -m http.server`).
 
-Ao publicar uma mudança, troque o valor `brains-0.1.1` no `index.html` e no `version.json` para os navegadores buscarem os arquivos novos.
+Ao publicar uma mudança, troque o valor `brains-0.2.0` no `index.html` e no `version.json` para os navegadores buscarem os arquivos novos.
 
 ## Créditos e licenças
 

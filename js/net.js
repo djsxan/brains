@@ -860,4 +860,6 @@
   }
 
   T.Room = Room;
+  T.deriveRoom = deriveRoom;
+  T.BROKERS = BROKERS;
 })();

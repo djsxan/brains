@@ -350,3 +350,29 @@ body.theater.idle .tile.has-video .watch { opacity: 0; pointer-events: none; }
 #who-pop small { max-width: 320px; }
 .ctl.on#open-who { background: var(--accent); color: var(--accent-ink); }
 body.mini #who-pop, body.theater #who-pop { display: none; }
+
+/* Um servidor só: sem a coluna de salas recentes */
+#app { grid-template-columns: 250px 1fr; }
+#rail { display: none; }
+
+/* Entrada e lista de chamadas sobre o rio */
+#lobby, #home { background: #143d31 url(bg/rio.jpg) center / cover no-repeat; }
+#join-form, .home-box { background: #06201d8c; -webkit-backdrop-filter: blur(12px) saturate(170%); backdrop-filter: blur(12px) saturate(170%); border: 1px solid #d6fff566; border-radius: 28px; box-shadow: inset 0 1px 0 #ffffff59, 0 20px 44px #02100e99; }
+#join-form { padding: 30px 28px; gap: 16px; }
+#home { flex: 1; overflow-y: auto; display: grid; place-items: start center; padding: 28px 16px; }
+.home-box { width: min(860px, 100%); padding: 24px 26px; display: flex; flex-direction: column; gap: 16px; }
+.home-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.home-head h1 { margin: 0; font-size: 28px; font-weight: 600; }
+.home-box h2 { margin: 6px 0 0; font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
+#home-calls { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; }
+.call-card { display: flex; flex-direction: column; gap: 10px; padding: 16px; border-radius: 20px; background: #c8fff014; border: 1px solid #d6fff54d; min-height: 150px; }
+.call-card .btn { margin-top: auto; }
+.call-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.call-head strong { font-size: 18px; }
+.who-list { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.who-chip { display: flex; align-items: center; gap: 8px; padding: 4px 12px 4px 4px; border-radius: 999px; background: #06201d99; }
+.who-chip .avatar { width: 28px; height: 28px; font-size: 13px; flex: none; }
+.who-list.small { flex-direction: column; gap: 2px; padding: 2px 0 6px 14px; }
+.who-list.small .who-chip { background: none; padding: 2px 0; font-size: 13px; color: var(--muted); }
+.who-list.small .avatar { width: 22px; height: 22px; font-size: 11px; }
+#server-box { margin-bottom: 8px; }
