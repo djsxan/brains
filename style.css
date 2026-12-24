@@ -530,3 +530,15 @@ body.theater #props, body.mini #props { display: none; }
 #main.split #music { max-height: 60vh; }
 body:has(#main.split) #music { right: calc(clamp(280px, 30vw, 380px) + 18px); }
 #music #music-input { background: #1c140d; border-color: #f0e2b866; }
+
+/* ---------- Objetos em 3D: a cena ocupa tudo e a transmissão encaixa na tela da TV ---------- */
+body.tela #cena, body.tela #cena-ui { top: 0; }
+body.tela #grid { position: fixed; margin: 0; padding: 0; gap: 3px; background: none; box-shadow: none; border-radius: 0; max-height: none; z-index: 1; }
+body.tela #grid::before, body.tela #grid::after { display: none; }
+body.tela #grid .tile, body.tela #grid .tile::after, body.tela #grid .tile::before { border-radius: 7% / 9%; }
+body.tela #grid .tile { box-shadow: inset 0 0 30px #000; }
+.cena-label.objeto { gap: 0; }
+.cena-dica { padding: .1em .7em; border-radius: 6px; background: #000a; color: #eafff9; font-size: 12px; opacity: 0; transition: opacity .12s; }
+.cena-label.objeto.mostra .cena-dica { opacity: 1; }
+.cena-dica:empty { display: none; }
+.cena-relogio .clock-call { display: inline-block; }

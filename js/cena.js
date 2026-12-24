@@ -235,48 +235,172 @@ function drop(p) {
   people.delete(p.id);
 }
 
+// ---------- objetos da cena ----------
+// Tudo 3D, na mesma luz dos potes, em cima de uma bancada embaixo das prateleiras:
+// o terminal (chat), a TV (transmissão), o despertador (hora e tempo de chamada) e o rádio (música).
+const props = {}, state = { inCall: false, tela: false, music: false, unread: 0 };
+let desk = null, hover = null, tvRect = null;
+function canvasTex(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return { c, g: c.getContext('2d'), t }; }
+function box(g, w, h, d, mat, x, y, z) { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); g.add(m); return m; }
+function cyl(g, r1, r2, h, mat, x, y, z, seg = 24) { const m = new THREE.Mesh(new THREE.CylinderGeometry(r1, r2, h, seg), mat); m.position.set(x, y, z); g.add(m); return m; }
+function stripes(w, h, a, b) { const k = canvasTex(64, 64); k.g.fillStyle = a; k.g.fillRect(0, 0, 64, 64); k.g.fillStyle = b; for (let y = 4; y < 64; y += 9) k.g.fillRect(4, y, 56, 4); return new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: k.t, roughness: 0.9 })); }
+function buildProps() {
+  const M = (color, rough = 0.65, metal = 0) => new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: metal });
+  const beige = M(0xcfc6ad), beige2 = M(0xa59c84), wood = M(0x6a4526, 0.6), wood2 = M(0x3a2413, 0.7), dark = M(0x151515, 0.5), cream = M(0xefe6cf, 0.8), steel = M(0xb9c4c0, 0.3, 0.9), red = M(0xb5352b, 0.45, 0.2);
+  const make = (name, act, tip) => { const g = new THREE.Group(); g.userData = { name, act, grow: 1 }; scene.add(g); const label = el('div', 'cena-label objeto'); label.append(el('span', 'cena-dica', tip)); labels.append(label); props[name] = { g, label, tip }; return g; };
+
+  // Terminal: monitor de fósforo verde com teclado.
+  let g = make('chat', 'chat', 'Chat');
+  box(g, 0.22, 0.03, 0.18, beige2, 0, 0.015, 0); box(g, 0.3, 0.22, 0.2, beige, 0, 0.14, 0); box(g, 0.26, 0.18, 0.012, dark, 0, 0.145, 0.101);
+  const term = canvasTex(256, 176); props.chat.term = term;
+  const scr = new THREE.Mesh(new THREE.PlaneGeometry(0.235, 0.16), new THREE.MeshBasicMaterial({ map: term.t })); scr.position.set(0, 0.145, 0.108); g.add(scr);
+  const kb = box(g, 0.28, 0.016, 0.09, beige, 0, 0.014, 0.19); kb.rotation.x = 0.12; const keys = box(g, 0.25, 0.006, 0.066, beige2, 0, 0.026, 0.188); keys.rotation.x = 0.12;
+
+  // TV de tubo. A tela é um retângulo onde o app encaixa a transmissão.
+  g = make('tv', 'tv', 'Transmitir a tela');
+  box(g, 0.46, 0.25, 0.2, wood, 0, 0.145, 0); box(g, 0.05, 0.02, 0.16, wood2, -0.16, 0.01, 0); box(g, 0.05, 0.02, 0.16, wood2, 0.16, 0.01, 0);
+  box(g, 0.368, 0.23, 0.012, dark, -0.04, 0.145, 0.101);
+  const tvs = new THREE.Mesh(new THREE.PlaneGeometry(0.35, 0.215), new THREE.MeshBasicMaterial({ color: 0x07100d })); tvs.position.set(-0.04, 0.145, 0.108); g.add(tvs); props.tv.screen = tvs;
+  box(g, 0.062, 0.23, 0.012, wood2, 0.19, 0.145, 0.101);
+  for (const y of [0.225, 0.18]) { const k = cyl(g, 0.018, 0.018, 0.02, cream, 0.19, y, 0.115); k.rotation.x = Math.PI / 2; }
+  const gr = stripes(0.045, 0.085, '#22170d', '#8a6a48'); gr.position.set(0.19, 0.1, 0.108); g.add(gr);
+  const led = new THREE.Mesh(new THREE.CircleGeometry(0.006, 12), new THREE.MeshBasicMaterial({ color: 0x551111 })); led.position.set(0.19, 0.043, 0.108); g.add(led); props.tv.led = led;
+  for (const s of [-1, 1]) { const a = cyl(g, 0.003, 0.003, 0.24, steel, s * 0.07, 0.37, -0.03, 6); a.rotation.z = -s * 0.5; }
+  cyl(g, 0.02, 0.026, 0.02, dark, 0, 0.28, -0.03);
+
+  // Despertador de sino: a hora de verdade nos ponteiros.
+  g = make('clock', null, '');
+  const body = cyl(g, 0.088, 0.088, 0.06, red, 0, 0.115, 0, 40); body.rotation.x = Math.PI / 2;
+  const face = canvasTex(256, 256), fg = face.g;
+  fg.fillStyle = '#efe6cf'; fg.beginPath(); fg.arc(128, 128, 128, 0, 7); fg.fill(); fg.fillStyle = '#2b1b0f'; fg.font = 'bold 30px sans-serif'; fg.textAlign = 'center'; fg.textBaseline = 'middle';
+  for (let n = 1; n <= 12; n++) { const a = n * Math.PI / 6; fg.fillText(String(n), 128 + Math.sin(a) * 98, 130 - Math.cos(a) * 98); }
+  face.t.needsUpdate = true;
+  const fm = new THREE.Mesh(new THREE.CircleGeometry(0.078, 40), new THREE.MeshBasicMaterial({ map: face.t })); fm.position.set(0, 0.115, 0.0305); g.add(fm);
+  props.clock.hands = [[0.009, 0.042, 0x22150b], [0.006, 0.062, 0x22150b], [0.003, 0.068, 0xd0453a]].map(([w, len, color], n) => {
+    const pv = new THREE.Group(); pv.position.set(0, 0.115, 0.032 + n * 0.0012); const geo = new THREE.BoxGeometry(w, len, 0.001); geo.translate(0, len / 2 - 0.006, 0);
+    pv.add(new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color }))); g.add(pv); return pv;
+  });
+  for (const s of [-1, 1]) {
+    const bell = new THREE.Mesh(new THREE.SphereGeometry(0.034, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), steel); bell.position.set(s * 0.05, 0.2, 0); bell.rotation.z = -s * 0.5; g.add(bell);
+    const foot = cyl(g, 0.007, 0.005, 0.05, steel, s * 0.055, 0.022, 0, 8); foot.rotation.z = s * 0.45;
+  }
+  cyl(g, 0.004, 0.004, 0.05, steel, 0, 0.225, 0, 6);
+
+  // Rádio de madeira.
+  g = make('radio', 'radio', 'Música');
+  box(g, 0.34, 0.19, 0.12, wood, 0, 0.11, 0); box(g, 0.04, 0.015, 0.1, wood2, -0.12, 0.0075, 0); box(g, 0.04, 0.015, 0.1, wood2, 0.12, 0.0075, 0);
+  const sp = stripes(0.15, 0.14, '#22170d', '#8a6a48'); sp.position.set(-0.08, 0.11, 0.061); g.add(sp);
+  const dial = new THREE.Mesh(new THREE.PlaneGeometry(0.12, 0.045), new THREE.MeshStandardMaterial({ color: 0xf0e2b8, emissive: 0xf0c060, emissiveIntensity: 0 })); dial.position.set(0.085, 0.155, 0.061); g.add(dial); props.radio.dial = dial;
+  props.radio.needle = box(g, 0.003, 0.045, 0.002, new THREE.MeshBasicMaterial({ color: 0xd0453a }), 0.085, 0.155, 0.063);
+  props.radio.knobs = [0.055, 0.115].map((x) => { const k = cyl(g, 0.022, 0.022, 0.02, cream, x, 0.075, 0.068); k.rotation.x = Math.PI / 2; return k; });
+  const ant = cyl(g, 0.003, 0.003, 0.3, steel, 0.11, 0.33, -0.04, 6); ant.rotation.z = -0.5; props.radio.ant = ant;
+  props.clock.label.append(clockSlot);
+  paintTerm(true);
+}
+function paintTerm(cursor) {
+  const t = props.chat && props.chat.term; if (!t) return;
+  const g = t.g; g.fillStyle = state.inCall ? '#04160d' : '#030806'; g.fillRect(0, 0, 256, 176);
+  if (state.inCall) {
+    g.fillStyle = '#5dffae'; g.font = 'bold 30px ui-monospace, Consolas, monospace'; g.textBaseline = 'top';
+    if (state.unread) { g.fillText(state.unread > 99 ? '99+' : String(state.unread), 18, 22); g.font = 'bold 22px ui-monospace, Consolas, monospace'; g.fillText(state.unread === 1 ? 'nova' : 'novas', 18, 60); g.font = 'bold 30px ui-monospace, Consolas, monospace'; }
+    g.fillText('>', 18, state.unread ? 110 : 30); if (cursor) g.fillRect(46, state.unread ? 132 : 52, 20, 6);
+    g.fillStyle = 'rgba(0,0,0,.22)'; for (let y = 0; y < 176; y += 4) g.fillRect(0, y, 256, 1);
+  }
+  t.t.needsUpdate = true;
+}
+function setProps(patch) { Object.assign(state, patch); paintTerm(true); if (patch.tela !== undefined) arrange(); }
+let blink = 0;
+function animateProps(now, dt) {
+  if (!props.clock) return;
+  const d = new Date(), sec = d.getSeconds(), min = d.getMinutes() + sec / 60, hr = (d.getHours() % 12) + min / 60;
+  [hr * 30, min * 6, sec * 6].forEach((deg, n) => { props.clock.hands[n].rotation.z = -THREE.MathUtils.degToRad(deg); });
+  const b = Math.floor(now / 500) % 2; if (b !== blink) { blink = b; paintTerm(!!b); }
+  const r = props.radio, on = state.music && state.inCall, t = now / 1000;
+  r.dial.material.emissiveIntensity += ((on ? 0.7 : 0) - r.dial.material.emissiveIntensity) * 0.1;
+  r.needle.position.x = 0.085 + (on ? Math.sin(t * 0.7) * 0.045 : -0.03);
+  r.g.position.y = r.baseY + (on ? Math.abs(Math.sin(t * 6.2)) * 0.008 : 0);          // pula no ritmo
+  r.ant.rotation.z = -0.5 + (on ? Math.sin(t * 12.4) * 0.05 : 0);
+  if (on) r.knobs[0].rotation.y = t;
+  props.tv.led.material.color.setHex(state.tela ? 0xff4a3a : 0x551111);
+  for (const k in props) { const p = props[k], want = (hover === p && p.g.userData.act ? 1.07 : 1) * (p.size || 1); p.g.userData.grow += (want - p.g.userData.grow) * Math.min(1, dt * 14); p.g.scale.setScalar(p.g.userData.grow); p.label.classList.toggle('mostra', hover === p && !!p.tip); }
+}
+// Clique e mouse nos objetos. A cena fica atrás do app, então o toque é lido na página.
+const ray = new THREE.Raycaster(), ptr = new THREE.Vector2();
+function pick(e) {
+  if (!renderer || !host || (e.target.closest && e.target.closest('button, input, textarea, select, a, video, .tile, #chat, #music, #settings, #controls, [role=dialog]'))) return null;
+  const r = host.getBoundingClientRect();
+  ptr.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+  ray.setFromCamera(ptr, camera);
+  const hit = ray.intersectObjects(Object.values(props).map((p) => p.g), true)[0];
+  if (!hit) return null;
+  let o = hit.object; while (o && !o.userData.name) o = o.parent;
+  return o ? props[o.userData.name] : null;
+}
+addEventListener('mousemove', (e) => { const p = pick(e); hover = p && p.g.userData.act && state.inCall ? p : null; document.documentElement.style.cursor = hover ? 'pointer' : ''; });
+addEventListener('click', (e) => { const p = pick(e); if (p && p.g.userData.act && api.onAct) api.onAct(p.g.userData.act); });
+
 // ---------- arrumação ----------
+// De cima para baixo: a TV em close (quando há transmissão), as prateleiras de potes e a bancada dos objetos.
+const DESK = 0.5, TV_BIG = 2.2, TV_W = 0.46, TV_H = 0.27;
 function arrange() {
   if (!renderer || !host) return;
+  if (!props.chat) buildProps();
   const w = host.clientWidth || 1, h = host.clientHeight || 1, n = Math.max(1, order.length);
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
   renderer.setSize(w, h, false);
-  const aspect = w / h;
-  const fov = 24, tan = Math.tan(THREE.MathUtils.degToRad(fov / 2));
-  const room = Math.min(0.34, 96 / h);                  // parte de baixo da tela guardada para as plaquinhas e os botões
-  // Entre uma prateleira e outra também precisa caber a plaquinha com os botões: o vão é medido em pixels,
-  // então depende do tamanho final dos potes. Duas passadas bastam.
-  let cols = 1, best = 1e9, gap = 0.1, rowH = DY;
+  const aspect = w / h, fov = 24, tan = Math.tan(THREE.MathUtils.degToRad(fov / 2));
+  const tvBlock = state.tela ? TV_BIG + 0.2 : 0, tvWide = state.tela ? TV_W * (TV_BIG / TV_H) + 0.1 : 0, room = Math.min(0.12, 30 / h);
+  // Entre uma prateleira e a de baixo precisa caber a plaquinha com os botões: o vão é medido em pixels,
+  // então depende do tamanho final dos potes. Três passadas bastam.
+  // Com a TV em close não sobra altura para a bancada: os objetos sobem para as pontas da última prateleira.
+  const deskH = state.tela ? 0 : DESK, rowWide = (c) => (state.tela ? c * DX + 1.7 : Math.max(c * DX + 0.3, 1.75));
+  let cols = 1, best = 1e9, gap = 0.14, rowH = DY, total = 1;
   for (let pass = 0; pass < 3; pass++) {
     rowH = DY + gap; cols = 1; best = 1e9;
     for (let c = 1; c <= Math.min(n, 8); c++) {         // a grade que deixa os potes maiores
-      const r = Math.ceil(n / c), need = Math.max((r * rowH - gap + 0.1) / 2 / (1 - room), (c * DX + 0.1) / 2 / aspect);
-      if (need < best - 1e-6) { best = need; cols = c; }
+      const r = Math.ceil(n / c), tall = tvBlock + r * rowH + deskH, wide = Math.max(rowWide(c), tvWide);
+      const need = Math.max(tall / 2 / (1 - room), wide / 2 / aspect);
+      if (need < best - 1e-6) { best = need; cols = c; total = tall; }
     }
-    gap = Math.ceil(n / cols) > 1 ? 64 * (2 * Math.max(best, 0.42) * 1.04 / h) : 0;
+    gap = 78 * (2 * best * 1.04 / h);
   }
   const rows = Math.ceil(n / cols);
   camera.fov = fov; camera.aspect = aspect;
-  const dist = Math.max(best, 0.42) / tan * 1.04;
-  const drop = room * dist * tan;
+  const dist = best / tan * 1.04, drop = room * dist * tan;
   camera.position.set(0, 0.03 - drop, dist); camera.lookAt(0, -drop, 0); camera.updateProjectionMatrix(); camera.updateMatrixWorld();
   for (const s of shelves) scene.remove(s);
   shelves = [];
-  const v = new THREE.Vector3();
+  const v = new THREE.Vector3(), px = (x, y, z) => { v.set(x, y, z).project(camera); return [(v.x + 1) / 2 * w, (1 - v.y) / 2 * h]; };
+  let top = total / 2;
+  const tvTop = top; top -= tvBlock;
+  const wideRow = rowWide(cols);
   order.forEach((id, i) => {
     const p = people.get(id); if (!p) return;
     const r = Math.floor(i / cols), inRow = r === rows - 1 ? n - r * cols : cols, c = i - r * cols;
-    p.x = (c - (inRow - 1) / 2) * DX; p.y = ((rows - 1) / 2 - r) * rowH + 0.115;
+    p.x = (c - (inRow - 1) / 2) * DX; p.y = top - r * rowH - 0.2;
     p.jar.position.set(p.x, p.y, 0);
-    v.set(p.x, p.y - 0.4, 0.2).project(camera);
-    const lx = (v.x + 1) / 2 * w;
-    p.label.style.left = (p.me ? clamp(lx, Math.min(150, w / 2), Math.max(w - 150, w / 2)) : lx) + 'px';   // meus botões não podem sair da tela p.label.style.top = ((1 - v.y) / 2 * h) + 'px';
-    p.label.style.fontSize = clamp(h / (rows * 30), 10, 15) + 'px';
+    const [lx, ly] = px(p.x, p.y - 0.4, 0.2);
+    p.label.style.left = (p.me ? clamp(lx, Math.min(150, w / 2), Math.max(w - 150, w / 2)) : lx) + 'px';      // meus botões não podem sair da tela
+    p.label.style.top = ly + 'px';
+    p.label.style.fontSize = clamp(h / ((rows + 1) * 26), 10, 15) + 'px';
   });
   for (let r = 0; r < rows; r++) {
-    const plank = new THREE.Mesh(new THREE.BoxGeometry(cols * DX + 0.3, 0.035, 0.52), parts().wood);
-    plank.position.set(0, ((rows - 1) / 2 - r) * rowH + 0.115 - 0.4, 0); scene.add(plank); shelves.push(plank);
+    const plank = new THREE.Mesh(new THREE.BoxGeometry(wideRow, 0.035, 0.52), parts().wood);
+    plank.position.set(0, top - r * rowH - 0.6, 0); scene.add(plank); shelves.push(plank);
   }
+  // Bancada dos objetos.
+  const deskY = state.tela ? top - (rows - 1) * rowH - 0.5825 : top - rows * rowH - (DESK - 0.14);
+  if (!state.tela) { desk = new THREE.Mesh(new THREE.BoxGeometry(wideRow, 0.05, 0.66), parts().wood); desk.position.set(0, deskY - 0.025, 0.05); scene.add(desk); shelves.push(desk); }
+  const place = (k, x, y, size) => { const p = props[k]; p.size = size; p.baseY = y; p.g.userData.grow = size; p.g.position.set(x, y, state.tela && k !== 'tv' ? 0 : 0.05); const [lx, ly] = px(x, y - 0.03, 0.4); p.label.style.left = lx + 'px'; p.label.style.top = ly + 'px'; };
+  const edge = wideRow / 2;
+  place('chat', -edge + 0.22, deskY, 1); place('radio', edge - 0.22, deskY, 1); place('clock', edge - 0.53, deskY, 1);
+  if (state.tela) place('tv', 0, tvTop - 0.07 - TV_BIG, TV_BIG / TV_H); else place('tv', -edge + 0.72, deskY, 1);
+  // Onde a tela da TV cai na janela, para o app encaixar a transmissão em cima.
+  const tv = props.tv; tv.g.scale.setScalar(tv.size); tv.g.updateMatrixWorld(true);
+  const corner = (sx, sy) => { v.set(sx * 0.175, sy * 0.1075, 0).applyMatrix4(tv.screen.matrixWorld).project(camera); return [(v.x + 1) / 2 * w, (1 - v.y) / 2 * h]; };
+  const a = corner(-1, 1), b = corner(1, -1), box0 = host.getBoundingClientRect();
+  tvRect = { left: box0.left + a[0], top: box0.top + a[1], width: b[0] - a[0], height: b[1] - a[1] };
+  if (api.onLayout) api.onLayout();
 }
 
 // ---------- animação ----------
@@ -429,6 +553,7 @@ function draw(now) {
   if (loud) { if (!floor || floor === loud || loud.jaw > (floor.jaw || 0) + 0.25) floor = loud; floorAt = now; }
   else if (floor && (now - floorAt > 1400 || !people.has(floor.id))) floor = null;
   for (const p of people.values()) animate(p, now, dt, floor);
+  animateProps(now, dt);
   renderer.render(scene, camera);
 }
 function loop(now) {
@@ -462,6 +587,7 @@ function unmount() {
   unwatch();
   if (resizer) { resizer.disconnect(); resizer = null; }
   for (const p of [...people.values()]) drop(p);
+  for (const k in props) { props[k].label.remove(); delete props[k]; }
   order = []; shelves = [];
   if (renderer) { renderer.dispose(); renderer = null; }
   if (labels) labels.remove();
@@ -514,6 +640,7 @@ function measure() {
 }
 
 const slot = el('div', 'cena-slot');
-const api = { slot, pause: () => { cancelAnimationFrame(raf); raf = 0; }, step: (now) => draw(now), get pose() { return mine; }, shot: (now) => { draw(now === undefined ? performance.now() : now); return canvas.toDataURL('image/jpeg', 0.88); }, CAST, mount, unmount, sync, merge, shelf: shelfList, watch, unwatch, onPose: null, get mounted() { return !!renderer; }, get people() { return people; } };
+const clockSlot = el('span', 'cena-relogio');
+const api = { slot, clockSlot, setProps, onAct: null, onLayout: null, get tvRect() { return tvRect; }, pause: () => { cancelAnimationFrame(raf); raf = 0; }, step: (now) => draw(now), get pose() { return mine; }, shot: (now) => { draw(now === undefined ? performance.now() : now); return canvas.toDataURL('image/jpeg', 0.88); }, CAST, mount, unmount, sync, merge, shelf: shelfList, watch, unwatch, onPose: null, get mounted() { return !!renderer; }, get people() { return people; } };
 T.cena = api;
 window.dispatchEvent(new Event('brains-cena'));

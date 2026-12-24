@@ -1208,9 +1208,25 @@
 
   // A cena dos potes: uma cabeça por pessoa. Os quadros de pessoa somem; telas transmitidas continuam no mosaico.
   let jarUi = null;
+  function propSync() {
+    if (!T.cena || !T.cena.mounted) return;
+    const badge = $('chat-badge');
+    T.cena.setProps({ inCall: !!room, music: $('open-music').classList.contains('on'), unread: badge.hidden ? 0 : parseInt(badge.textContent, 10) || 0 });
+  }
   function sceneSync() {
     if (!T.cena) return;
     T.cena.mount($('cena'), $('cena-ui'));
+    T.cena.onAct = (act) => {
+      if (!room) return;
+      if (act === 'chat') $('open-chat').click(); else if (act === 'radio') $('open-music').click(); else if (act === 'tv') toggleScreen();
+    };
+    // A transmissão é encaixada em cima da tela da TV 3D.
+    T.cena.onLayout = () => {
+      const r = T.cena.tvRect, g = $('grid');
+      if (!r || !document.body.classList.contains('tela')) { ['left', 'top', 'width', 'height'].forEach((k) => { g.style[k] = ''; }); return; }
+      g.style.left = r.left + 'px'; g.style.top = r.top + 'px'; g.style.width = r.width + 'px'; g.style.height = r.height + 'px';
+    };
+    if (!T.cena.clockSlot.firstChild) { const t = el('span', 'clock-call'); t.dataset.callTime = ''; T.cena.clockSlot.append(t); }
     jarUi = jarUi || $('jar-ui');
     if (jarUi.parentNode !== T.cena.slot) { T.cena.slot.append(jarUi); jarUi.hidden = false; }
     document.body.classList.toggle('na-chamada', !!room);
@@ -1222,8 +1238,9 @@
       // Fora da chamada: ela continua ao fundo, sem som. Quem está lá aparece acordado, e a boca mexe quando fala.
       const list = [{ id: 'me', me: true, name: cfg.name || '', head, online: false, lobby: true }];
       if (presence) presence.list().filter((p) => !p.me).forEach((p) => list.push({ id: 'p:' + p.id, name: p.name, head: p.avatar, fake: mime(p.id) }));
-      T.cena.sync(list);
       document.body.classList.remove('tela');
+      T.cena.sync(list);
+      T.cena.setProps({ tela: false }); propSync();
       return;
     }
     T.cena.onPose = (pose) => { if (room) room.sendFace(pose); };
@@ -1239,6 +1256,7 @@
     $('grid').style.setProperty('--cols', Math.ceil(Math.sqrt(shown || 1)));
     $('grid').style.setProperty('--cols-narrow', 1);
     document.body.classList.toggle('tela', shown > 0);
+    T.cena.setProps({ tela: shown > 0 }); propSync();
     $('alone').hidden = true;
   }
   // Vista de fora não há som: enquanto a pessoa está falando, a boca faz uma mímica de fala.
@@ -1688,16 +1706,9 @@
     $('jar-prev').addEventListener('click', () => turn(-1));
     $('jar-next').addEventListener('click', () => turn(1));
     $('main').append($('status'));
-    // Objetos da cena: o terminal abre o chat, o rádio abre a música, o relógio mostra a hora e o tempo de chamada.
-    $('prop-chat').append($('chat-badge'));
-    $('prop-chat').addEventListener('click', () => $('open-chat').click());
-    $('prop-radio').addEventListener('click', () => $('open-music').click());
+    // Objetos 3D da cena: o terminal abre o chat, o rádio abre a música, a TV liga a transmissão.
     document.querySelector('#chat header').append($('text-channels'));     // os canais de texto moram no terminal
-    const hands = () => {
-      const d = new Date(), s = d.getSeconds(), m = d.getMinutes() + s / 60, h = (d.getHours() % 12) + m / 60;
-      [['clock-h', h * 30], ['clock-m', m * 6], ['clock-s', s * 6]].forEach(([id, deg]) => $(id).setAttribute('transform', `rotate(${deg} 50 50)`));
-    };
-    hands(); setInterval(hands, 1000);
+    new MutationObserver(propSync).observe($('chat-badge'), { attributes: true, childList: true, characterData: true, subtree: true });
     let barTimer = 0;
     addEventListener('mousemove', (e) => { if (e.clientY < innerHeight - 110) return; document.body.classList.add('barra'); clearTimeout(barTimer); barTimer = setTimeout(() => document.body.classList.remove('barra'), 2500); });
     watchServer();
@@ -1800,7 +1811,7 @@
     youtubeKey: () => cfg.youtubeKey,
     setYoutubeKey: (v) => { cfg.youtubeKey = v; save(); },
   });
-  T.musicButton = (on) => { $('open-music').classList.toggle('on', on); $('prop-radio').classList.toggle('on', on); };
+  T.musicButton = (on) => { $('open-music').classList.toggle('on', on); propSync(); };
   $('open-music').addEventListener('click', () => T.music.toggleAdd());
   T.recovery.init({
     toast,
