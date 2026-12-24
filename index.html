@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Brains: protótipo do Face Link</title>
-<meta name="claude:search" content="Protótipo do Face Link do Brains. A pessoa liga a câmera e um personagem 3D copia as expressões e o movimento da cabeça dela em tempo real, sobre um fundo de rio na floresta com painéis de vidro. Teste de avatar com rastreio facial, parecido com um filtro de rosto ou VTuber.">
+<meta name="claude:search" content="Protótipo do Face Link do Brains. A pessoa liga a câmera e um personagem 3D, escolhido entre cinco, copia as expressões e o movimento da cabeça dela em tempo real, sobre um fundo de rio na floresta com painéis de vidro. Teste de avatar com rastreio facial, parecido com um filtro de rosto ou VTuber.">
 <style>
 :root{--ink:#ffffff;--soft:#dff5ee;--accent:#7dffe0;--glass:#06201d5c;--edge:#d6fff566;--deep:#06201d}
 *{box-sizing:border-box}
@@ -27,13 +27,13 @@ header>*{pointer-events:auto}
 .brand strong{font-size:24px;font-weight:300;letter-spacing:7px}
 .tag{padding:10px 20px;border-radius:999px;font-weight:300}
 </style>
-<canvas id="stage" aria-label="Personagem 3D A Capitã"></canvas>
+<canvas id="stage" aria-label="Personagem 3D"></canvas>
 <header>
   <div class="brand glass">
     <svg viewBox="0 0 48 40" width="42" height="34" role="img" aria-label="Logo Brains"><path d="M24 6C20 1 11 2 10 9C4 9 2 16 6 20C2 24 5 32 12 31C14 37 22 37 24 32C26 37 34 37 36 31C43 32 46 24 42 20C46 16 44 9 38 9C37 2 28 1 24 6Z" fill="#ff7fbf" stroke="#ffd0e8" stroke-width="1.5" stroke-linejoin="round"/><path d="M24 7V32M14 14c4 0 5 3 3 6M34 14c-4 0-5 3-3 6M12 24c3-2 6-1 7 2M36 24c-3-2-6-1-7 2" fill="none" stroke="#b02a72" stroke-width="2" stroke-linecap="round"/></svg>
     <strong>BRAINS</strong>
   </div>
-  <div class="tag glass">Protótipo · Face Link · A Capitã</div>
+  <div class="tag glass">Protótipo · Face Link · <span id="who">A Capitã</span></div>
 </header>
 
 <style>
@@ -49,10 +49,15 @@ header>*{pointer-events:auto}
 #mirror{min-height:44px;border-radius:999px;border:1px solid #d6fff580;background:#c8fff01f;color:#fff}
 #cam{position:fixed;right:24px;bottom:24px;width:220px;aspect-ratio:4/3;border-radius:22px;overflow:hidden;display:none}
 #cam video{width:100%;height:100%;object-fit:cover;transform:scaleX(-1);display:block}
+#cast{display:flex;flex-wrap:wrap;gap:8px}
+#cast button{width:46px;height:46px;padding:0;border-radius:50%;overflow:hidden;border:2px solid #d6fff580;background:#06201d}
+#cast button[aria-pressed=true]{border-color:var(--accent);box-shadow:0 0 0 4px #7dffe02e}
+#cast img{width:100%;height:100%;object-fit:cover;display:block}
 #cam small{position:absolute;left:10px;top:8px;padding:2px 10px;border-radius:999px;background:#06201dcc;font-size:12px}
 </style>
 <section id="panel" class="glass" aria-label="Face Link">
   <h1>FACE LINK</h1>
+  <div id="cast" role="group" aria-label="Personagem"></div>
   <p id="status" role="status">Carregando o personagem…</p>
   <div class="meter"><span>Boca</span><i><b id="m-jaw"></b></i></div>
   <div class="meter"><span>Sorriso</span><i><b id="m-smile"></b></i></div>

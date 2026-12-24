@@ -33,20 +33,18 @@ function resize() {
 }
 addEventListener('resize', resize);
 
-new GLTFLoader().load('avatars/capita.glb', (gltf) => {
-  const model = gltf.scene;
-  const box = new THREE.Box3().setFromObject(model);
-  const top = box.max.y, neck = top - 0.26;
-  model.position.y = -neck;              // gira em torno do pescoço
-  pivot.position.y = neck;
-  pivot.add(model);
+const CAST = { capita: 'A Capitã', forasteiro: 'O Forasteiro', cientista: 'A Cientista', viajante: 'A Viajante', diplomata: 'A Diplomata' };
+const loader = new GLTFLoader();
+let loadToken = 0;
+
+function setMaterials(model) {
   model.traverse((o) => {
     if (!o.isMesh) return;
     o.frustumCulled = false;
     if (o.morphTargetDictionary) morphMeshes.push(o);
     const m = o.material;
     if (!m) return;
-    // O arquivo marca tudo como translúcido; só pelos e cílios precisam de recorte.
+    // O arquivo marca tudo como translúcido; só pelos, cílios e córnea precisam disso.
     const n = (m.name || o.name || '');
     if (/high-poly|eye(?!b|l)/i.test(n)) { m.transparent = true; m.depthWrite = false; m.alphaTest = 0.01; o.renderOrder = 1; }
     else if (/brow|lash/i.test(n)) { m.transparent = true; m.depthWrite = false; m.alphaTest = 0.02; o.renderOrder = 2; }
@@ -54,13 +52,45 @@ new GLTFLoader().load('avatars/capita.glb', (gltf) => {
     else { m.transparent = false; m.depthWrite = true; m.alphaTest = 0; m.side = THREE.FrontSide; }
     m.needsUpdate = true;
   });
-  camera.position.set(0, top - 0.10, 1.0);
-  camera.lookAt(0, top - 0.135, 0);
-  resize();
-  goBtn.disabled = false;
-  say('Personagem pronto. Ligue a câmera para ele copiar o seu rosto.');
-  if (location.hostname === 'localhost' && location.hash === '#auto') startTracking();   // só para teste local
-}, undefined, () => say('Não consegui carregar o personagem.'));
+}
+
+function loadAvatar(id) {
+  const token = ++loadToken;
+  say('Carregando ' + CAST[id] + '…');
+  document.querySelectorAll('#cast button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.id === id)));
+  $('who').textContent = CAST[id];
+  loader.load('avatars/' + id + '.glb', (gltf) => {
+    if (token !== loadToken) return;                 // outro personagem foi escolhido no meio do caminho
+    for (const old of [...pivot.children]) {
+      pivot.remove(old);
+      old.traverse((o) => { if (o.isMesh) { o.geometry.dispose(); if (o.material.map) o.material.map.dispose(); o.material.dispose(); } });
+    }
+    morphMeshes.length = 0;
+    const model = gltf.scene;
+    const box = new THREE.Box3().setFromObject(model);
+    const top = box.max.y, neck = top - 0.26;
+    model.position.y = -neck;              // gira em torno do pescoço
+    pivot.position.y = neck;
+    pivot.add(model);
+    setMaterials(model);
+    camera.position.set(0, top - 0.10, 1.0);
+    camera.lookAt(0, top - 0.135, 0);
+    resize();
+    goBtn.disabled = false;
+    say(tracking ? 'Face Link ligado. Mexa o rosto e fale.' : 'Personagem pronto. Ligue a câmera para ele copiar o seu rosto.');
+    if (!tracking && location.hostname === 'localhost' && location.hash.endsWith('-auto')) startTracking();   // só para teste local
+  }, undefined, () => { if (token === loadToken) say('Não consegui carregar o personagem.'); });
+}
+
+const castEl = $('cast');
+for (const id of Object.keys(CAST)) {
+  const b = document.createElement('button');
+  b.type = 'button'; b.dataset.id = id; b.title = CAST[id]; b.setAttribute('aria-label', CAST[id]); b.setAttribute('aria-pressed', 'false');
+  const img = document.createElement('img'); img.src = 'avatars/thumbs/' + id + '.jpg'; img.alt = '';
+  b.append(img); b.addEventListener('click', () => loadAvatar(id)); castEl.append(b);
+}
+const wanted = location.hash.slice(1).replace(/-auto$/, '');
+loadAvatar(CAST[wanted] ? wanted : 'capita');
 
 // ---------- rastreio ----------
 let landmarker = null, tracking = false, lastVideoTime = -1, lastSeen = 0;

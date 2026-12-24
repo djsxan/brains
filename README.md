@@ -14,7 +14,7 @@ A imagem da câmera não sai do aparelho: o rastreio facial roda no navegador.
 
 - `index.html` e `app.js`: a página e a lógica (JavaScript puro, sem etapa de build).
 - `models/face_landmarker.task`: modelo do MediaPipe Face Landmarker, que mede 52 expressões e a pose da cabeça.
-- `avatars/capita.glb`: personagem com as mesmas 52 expressões (padrão ARKit). Cada medida da câmera move a expressão de mesmo nome.
+- `avatars/*.glb`: cinco personagens com as mesmas 52 expressões (padrão ARKit). Cada medida da câmera move a expressão de mesmo nome.
 - `vendor/`: three.js e MediaPipe Tasks Vision, copiados dos pacotes oficiais do npm.
 
 Para rodar localmente, sirva a pasta por HTTP, por exemplo `python -m http.server`, e abra `http://localhost:8000`.
