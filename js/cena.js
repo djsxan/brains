@@ -40,7 +40,7 @@ const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls)
 function readShelf() { try { const s = JSON.parse(localStorage.getItem(SHELF_KEY) || '{}'); return s && typeof s === 'object' ? s : {}; } catch (_) { return {}; } }
 function remember(list) {
   const shelf = readShelf(), now = Date.now();
-  for (const p of list) if (p.name && p.online !== false) shelf[p.name.toLowerCase()] = { n: p.name, h: p.head, t: now };
+  for (const p of list) if (p.name && p.online !== false) { const k = p.name.toLowerCase(), old = shelf[k]; shelf[k] = { n: p.name, h: p.head, t: now }; if (old && old.d) shelf[k].d = old.d; }
   try { localStorage.setItem(SHELF_KEY, JSON.stringify(shelf)); } catch (_) { /* sem armazenamento */ }
   return shelf;
 }
@@ -52,9 +52,19 @@ function merge(list) {
   for (const s of list.slice(0, 40)) {
     if (!s || typeof s.n !== 'string' || !s.n.trim() || typeof s.t !== 'number' || !(s.t > 0) || s.t > now) continue;
     const key = s.n.trim().slice(0, 32).toLowerCase(), old = shelf[key];
-    if (!old || s.t > old.t) { shelf[key] = { n: s.n.trim().slice(0, 32), h: CAST[s.h] ? s.h : 'capita', t: s.t }; changed = true; }
+    const gone = typeof s.d === 'number' && s.d > 0 && s.d <= now ? s.d : 0, next = !old || s.t > old.t ? { n: s.n.trim().slice(0, 32), h: CAST[s.h] ? s.h : 'capita', t: s.t } : { n: old.n, h: old.h, t: old.t };
+    const d = Math.max(gone, (old && old.d) || 0); if (d) next.d = d;
+    if (!old || next.t !== old.t || (next.d || 0) !== (old.d || 0)) { shelf[key] = next; changed = true; }
   }
   if (changed) { try { localStorage.setItem(SHELF_KEY, JSON.stringify(shelf)); } catch (_) { /* sem armazenamento */ } }
+}
+// Tirar um pote da prateleira. Fica anotado quando foi, para os outros aparelhos tirarem também;
+// se a pessoa entrar de novo depois disso, o pote volta sozinho.
+function forget(name) {
+  const shelf = readShelf(), k = String(name || '').toLowerCase(); if (!shelf[k]) return;
+  shelf[k].d = Date.now();
+  try { localStorage.setItem(SHELF_KEY, JSON.stringify(shelf)); } catch (_) { /* sem armazenamento */ }
+  if (api.onForget) api.onForget();
 }
 const shelfList = () => Object.values(readShelf()).filter((s) => s && s.n).sort((a, b) => b.t - a.t).slice(0, 40);
 
@@ -231,7 +241,7 @@ function sync(list) {
   const shelf = remember(list), seen = new Set();
   const all = list.map((x) => Object.assign({ online: true }, x));
   const names = new Set(list.map((x) => (x.name || '').toLowerCase()));
-  Object.values(shelf).filter((s) => s && s.n && !names.has(s.n.toLowerCase())).sort((a, b) => b.t - a.t).slice(0, 40)
+  Object.values(shelf).filter((s) => s && s.n && !names.has(s.n.toLowerCase()) && !(s.d && s.d >= s.t)).sort((a, b) => b.t - a.t).slice(0, 40)
     .forEach((s) => all.push({ id: 'fora:' + s.n.toLowerCase(), name: s.n, head: s.h, online: false, since: s.t }));
   const now = performance.now();
   for (const x of all) {
@@ -241,6 +251,7 @@ function sync(list) {
       p = { id: x.id, cur: new Float32Array(USED.length), yaw: 0, pitch: 0, roll: 0, spoke: now, born: now, seed: Math.random() * 100, blinkAt: now + 1500, blink: 0, yawnAt: 0, wake: 0, meshes: [] };
       buildJar(p);
       p.label = el('div', 'cena-label'); p.plate = el('span', 'cena-plate'); p.time = el('small', 'cena-time'); p.label.append(p.plate, p.time); labels.append(p.label);
+      if (!x.online && !x.lobby) { const del = el('button', 'cena-apagar', '×'); del.type = 'button'; del.title = 'Tirar este pote da prateleira'; del.addEventListener('click', () => { if (window.confirm('Tirar o pote de ' + p.name + ' da prateleira? Se essa pessoa entrar de novo, ele volta.')) forget(p.name); }); p.plate.after(del); }
       people.set(x.id, p);
       // Quem entra acorda: arregala os olhos por um instante.
       if (x.online) p.wake = now;
@@ -833,6 +844,6 @@ function measure() {
 
 const slot = el('div', 'cena-slot');
 const clockSlot = el('span', 'cena-relogio');
-const api = { slot, clockSlot, setProps, setShow, onShot: null, onAct: null, onLayout: null, get tvRect() { return tvRect; }, pause: () => { cancelAnimationFrame(raf); raf = 0; }, step: (now) => draw(now), get pose() { return mine; }, shot: (now) => { draw(now === undefined ? performance.now() : now); return canvas.toDataURL('image/jpeg', 0.88); }, CAST, mount, unmount, sync, merge, shelf: shelfList, watch, unwatch, onPose: null, get mounted() { return !!renderer; }, get people() { return people; } };
+const api = { slot, clockSlot, setProps, setShow, onShot: null, onAct: null, onLayout: null, get tvRect() { return tvRect; }, pause: () => { cancelAnimationFrame(raf); raf = 0; }, step: (now) => draw(now), get pose() { return mine; }, shot: (now) => { draw(now === undefined ? performance.now() : now); return canvas.toDataURL('image/jpeg', 0.88); }, CAST, mount, unmount, sync, merge, forget, onForget: null, shelf: shelfList, watch, unwatch, onPose: null, get mounted() { return !!renderer; }, get people() { return people; } };
 T.cena = api;
 window.dispatchEvent(new Event('brains-cena'));

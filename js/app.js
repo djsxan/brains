@@ -1259,7 +1259,7 @@
     if (typeof x.s === 'string') T.sons.toca(x.s);
     if (x.show && typeof x.show === 'object' && Number(x.show.v) > show.v) showApply({ v: Number(x.show.v), on: !!x.show.on, brk: Number(x.show.brk) || 0 }, true);
   }
-  let jarUi = null, tvList = [], tvNow = null, tvMini = false;
+  let jarUi = null, tvList = [], tvNow = null, tvMini = false, shelfSig = '';
   function tvNext() {
     if (tvList.length < 2) return;
     tvNow = tvList[(tvList.indexOf(tvNow) + 1) % tvList.length];
@@ -1276,6 +1276,7 @@
   function sceneSync() {
     if (!T.cena) return;
     T.cena.mount($('cena'), $('cena-ui'));
+    T.cena.onForget = () => sceneSync();
     T.cena.onAct = (act) => {
       if (!room) return;
       if (act.startsWith('sfx:')) sfx(act.slice(4)); else if (act === 'show') showToggle(); else if (act === 'break') { if (show.on) breakToggle(); else toast('O intervalo é para quando o programa está no ar.'); }
@@ -1321,7 +1322,8 @@
     room.peers.forEach((peer) => list.push({ id: peer.id, name: peer.name, head: peer.state.head, peer, track: peer.state.muted ? null : room.voiceOf(peer).track }));
     T.cena.sync(list);
     const mine = T.cena.shelf();
-    if (!room.state.shelf || room.state.shelf.length !== mine.length) room.setState({ shelf: mine }); else room.state.shelf = mine;
+    const sig = mine.map((s) => s.n + (s.d || '')).join('|');
+    if (sig !== shelfSig) { shelfSig = sig; room.setState({ shelf: mine }); } else room.state.shelf = mine;
     // Na TV passa uma transmissão por vez. Com mais de uma, o canal muda sozinho de tempos em tempos.
     tvList = [];
     tiles.forEach((tile, id) => { tile.style.display = 'none'; if (id.endsWith(SCREEN)) tvList.push(id); });

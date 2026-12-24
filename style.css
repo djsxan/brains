@@ -597,3 +597,11 @@ body.programa #controls { display: none; }
 
 :root { --fonte: "Segoe UI", system-ui, sans-serif; }
 .mesa-btn, .com-pe button { white-space: nowrap; }
+
+/* Tirar da prateleira o pote de quem está fora */
+.cena-label.fora { pointer-events: auto; flex-direction: row; flex-wrap: wrap; justify-content: center; column-gap: 4px; }
+.cena-label.fora .cena-time { flex-basis: 100%; text-align: center; }
+.cena-apagar { width: 1.5em; height: 1.5em; padding: 0; border-radius: 50%; border: 1px solid #0008; background: #3a2a26; color: #ffb4a8; font: 700 1em/1 var(--fonte); cursor: pointer; opacity: 0; transition: opacity .12s; }
+.cena-label.fora:hover .cena-apagar, .cena-apagar:focus-visible { opacity: 1; }
+.cena-apagar:hover { background: #d0221c; color: #fff; }
+@media (hover: none) { .cena-apagar { opacity: .7; } }
