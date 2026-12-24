@@ -243,14 +243,16 @@ function arrange() {
   renderer.setSize(w, h, false);
   const aspect = w / h;
   let cols = 1, best = 1e9;
+  const room = Math.min(0.34, 96 / h);                  // parte de baixo da tela guardada para as plaquinhas e os botões
   for (let c = 1; c <= Math.min(n, 8); c++) {           // a grade que deixa os potes maiores
-    const r = Math.ceil(n / c), need = Math.max((r * DY + 0.1) / 2, (c * DX + 0.1) / 2 / aspect);
+    const r = Math.ceil(n / c), need = Math.max((r * DY + 0.1) / 2 / (1 - room), (c * DX + 0.1) / 2 / aspect);
     if (need < best - 1e-6) { best = need; cols = c; }
   }
   const rows = Math.ceil(n / cols), fov = 24;
   camera.fov = fov; camera.aspect = aspect;
   const dist = Math.max(best, 0.42) / Math.tan(THREE.MathUtils.degToRad(fov / 2)) * 1.04;
-  camera.position.set(0, 0.03, dist); camera.lookAt(0, 0, 0); camera.updateProjectionMatrix(); camera.updateMatrixWorld();
+  const drop = room * dist * Math.tan(THREE.MathUtils.degToRad(fov / 2));
+  camera.position.set(0, 0.03 - drop, dist); camera.lookAt(0, -drop, 0); camera.updateProjectionMatrix(); camera.updateMatrixWorld();
   for (const s of shelves) scene.remove(s);
   shelves = [];
   const v = new THREE.Vector3();

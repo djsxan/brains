@@ -1236,6 +1236,8 @@
     let shown = 0;
     tiles.forEach((tile, id) => { const person = id === 'me' || room.peers.has(id); tile.style.display = person ? 'none' : ''; if (!person) shown++; });
     $('grid').hidden = !shown;
+    $('grid').style.setProperty('--cols', Math.ceil(Math.sqrt(shown || 1)));
+    $('grid').style.setProperty('--cols-narrow', 1);
     document.body.classList.toggle('tela', shown > 0);
     $('alone').hidden = true;
   }

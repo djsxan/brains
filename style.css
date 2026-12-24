@@ -396,7 +396,7 @@ body.mini #who-pop, body.theater #who-pop { display: none; }
 body.mini #tuner, body.theater #tuner { display: none; }
 
 /* A chamada como cena: prateleira de potes */
-#cena { position: relative; flex: 1; min-height: 0; overflow: hidden; background: linear-gradient(#06201dcc, #06201d99 55%, #06201de6), url(bg/rio.jpg) center / cover; }
+#cena { position: relative; flex: 1; min-height: 0; overflow: hidden; }
 #cena canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 #grid:not([hidden]) + #cena { flex: 0 0 34%; }
 .cena-labels { position: absolute; inset: 0; pointer-events: none; }
@@ -456,3 +456,30 @@ body.na-chamada #jar-power i { background: #ff5a5a; box-shadow: 0 0 8px #ff5a5a;
 #controls .ctl { width: 42px; height: 42px; }
 #controls [data-act=mute], #controls [data-act=deaf], #controls [data-act=cam], #controls [data-act=leave], #controls #open-who { display: none; }
 #who-pop { display: none; }
+
+/* ---------- Transmissão de tela: uma TV velha em close, com a prateleira embaixo ---------- */
+body.tela #cena, body.tela #cena-ui { top: 64vh; }
+body.tela #grid { position: relative; flex: none; align-self: center; margin-top: 12px; height: 60vh; max-height: none; width: min(96vw, calc(60vh * 1.62)); gap: 8px;
+  padding: 22px 118px 34px 24px; border-radius: 30px 30px 22px 22px;
+  background: linear-gradient(160deg, #6b4a2e, #3d2817 55%, #2b1b0f); box-shadow: 0 18px 40px #000a, inset 0 2px 0 #ffffff33, inset 0 -6px 12px #0008; }
+/* painel lateral: dois botões giratórios, alto-falante e a luz de ligado */
+body.tela #grid::after { content: ''; position: absolute; right: 22px; top: 26px; bottom: 40px; width: 74px; border-radius: 12px; pointer-events: none;
+  background:
+    radial-gradient(circle at 50% 34px, #d9d2c0 0 3px, #2a2a2a 4px 19px, #8d8676 20px 22px, transparent 23px),
+    radial-gradient(circle at 50% 92px, #d9d2c0 0 3px, #2a2a2a 4px 19px, #8d8676 20px 22px, transparent 23px),
+    radial-gradient(circle at 50% calc(100% - 14px), #ff5a5a 0 4px, #ff5a5a55 5px 8px, transparent 9px),
+    repeating-linear-gradient(#0000 0 5px, #0009 5px 8px) 12px 130px / 50px calc(100% - 170px) no-repeat,
+    linear-gradient(#2b2118, #1c140d); box-shadow: inset 0 0 0 1px #0008; }
+body.tela #grid::before { content: 'BRAINS'; position: absolute; left: 0; right: 96px; bottom: 9px; text-align: center; font: 800 11px/1 inherit; letter-spacing: .5em; color: #e9d9b8aa; pointer-events: none; }
+/* o tubo: cantos bem arredondados, linhas de varredura e escurecido nas bordas */
+body.tela #grid .tile { border-radius: 34px / 26px; background: #050807; box-shadow: 0 0 0 5px #15100b, 0 0 0 7px #00000080, inset 0 0 40px #000; }
+body.tela #grid .tile::after { border-radius: 34px / 26px; }
+body.tela #grid .tile::before { content: ''; position: absolute; inset: 0; z-index: 1; pointer-events: none; border-radius: 34px / 26px;
+  background: repeating-linear-gradient(#0000 0 2px, #00000026 2px 3px), radial-gradient(ellipse at center, #0000 55%, #000000b0 100%), linear-gradient(115deg, #ffffff14 0 18%, #0000 32%); }
+body.tela #grid .tile > :not(video) { z-index: 2; }
+/* transmissão que ainda não abri: chuvisco, até clicar em Assistir */
+body.tela #grid .tile.closed { background: repeating-radial-gradient(circle at 37% 43%, #7d8683 0 1px, #1b1f1e 1px 2px, #a9b0ad 2px 3px, #0c0e0d 3px 4px); animation: tv-chuvisco .25s steps(3) infinite; }
+@keyframes tv-chuvisco { 0% { background-position: 0 0; } 33% { background-position: 7px -5px; } 66% { background-position: -6px 4px; } 100% { background-position: 3px 9px; } }
+@media (max-width: 700px) { body.tela #grid { padding: 14px 14px 26px; } body.tela #grid::after { display: none; } body.tela #grid::before { right: 0; } }
+
+body { background: linear-gradient(#06201dcc, #06201d99 55%, #06201de6) fixed, #06201d url(bg/rio.jpg) center / cover fixed; }
