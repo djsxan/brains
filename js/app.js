@@ -322,32 +322,20 @@
     const stream = await T.openCamera(camId(), cfg.quality);
     if (!room) { stopStream(stream); return; }
     stopStream(camStream);
-    if (T.avatar) T.avatar.stop();
     camStream = stream;
     const raw = stream.getVideoTracks()[0];
-    let track = raw;
-    if (cfg.avatar && T.avatar) {
-      // Personagem: a câmera fica só neste aparelho e move o avatar; o que vai para os amigos é o desenho dele.
-      try {
-        track = await T.avatar.start(stream, cfg.avatar, cfg.quality);
-        if (!room || camStream !== stream) { T.avatar.stop(); return; }
-        raw.onended = () => { toast('A câmera foi desconectada.'); stopCamera(); };
-      } catch (err) {
-        track = raw;
-        T.log('avatar', 'falhou: ' + (err && err.message));
-        toast('Não consegui ligar o personagem. Usando a câmera normal.');
-      }
+    // A câmera fica só neste aparelho: ela mede o rosto e move a cabeça no pote. Nenhum vídeo é enviado.
+    raw.onended = () => { toast('A câmera foi desconectada.'); stopCamera(); };
+    try {
+      if (!T.cena) throw new Error('cena ainda carregando');
+      await T.cena.watch(stream);
+      if (!room || camStream !== stream) { T.cena.unwatch(); return; }
+    } catch (err) {
+      T.log('cena', 'câmera falhou: ' + (err && err.message));
+      toast('Não consegui usar a câmera para mover a cabeça.');
+      return stopCamera();
     }
-    camTrack = track;
-    track.contentHint = 'motion';
-    const info = track.getSettings();
-    T.log('camera', `ligada: ${track.label} ${info.width}x${info.height} @${Math.round(info.frameRate || 0)}`);
-    track.addEventListener('mute', () => T.log('camera', 'parou de entregar imagem'));
-    track.addEventListener('unmute', () => T.log('camera', 'voltou a entregar imagem'));
-    watchFrames(track);
-    track.onended = () => { toast('A câmera foi desconectada.'); stopCamera(); };
-    room.setVideoTrack(track, T.QUALITY[cfg.quality].bitrate);
-    room.setState({ cam: true });
+    T.log('camera', 'ligada (só mede o rosto): ' + raw.label);
     await refreshDevices();
     render();
   }
@@ -373,7 +361,7 @@
     stopStream(camStream);
     camStream = null;
     camTrack = null;
-    if (T.avatar) T.avatar.stop();
+    if (T.cena) T.cena.unwatch();
     if (room) {
       room.setVideoTrack(null);
       room.setState({ cam: false });
@@ -682,7 +670,7 @@
       resumeStart = 0;
       room.audioTrack = mic.track;
       room.buffer = cfg.buffer;
-      room.setState({ muted: muted || deaf, deaf, photo: myPhoto(), camPos: cfg.camPos });
+      room.setState({ muted: muted || deaf, deaf, photo: myPhoto(), camPos: cfg.camPos, head: cfg.avatar || 'capita' });
       history.replaceState(null, '', '#sala=' + encodeURIComponent(code));
       showCall(true);
       T.log('sala', 'entrou', { camera: cfg.quality, modo: cfg.mode, eco: cfg.echo, ruido: cfg.noise, ganho: cfg.agc, antimicrofonia: cfg.antiFeedback });
@@ -711,7 +699,7 @@
     stopStream(camStream);
     camStream = null;
     camTrack = null;
-    if (T.avatar) T.avatar.stop();
+    if (T.cena) T.cena.unmount();
     if ($('settings').hidden) mic.close();
     audios.forEach((a, id) => { a.srcObject = null; mic.dropVoice(id); });
     audios.clear();
@@ -1209,7 +1197,23 @@
     $('grid').classList.toggle('has-screen', !!$('grid').querySelector('.tile.screen:not(.me):not(.closed)'));
     paintTheater();
     layout();
+    sceneSync();
   }
+
+  // A cena dos potes: uma cabeça por pessoa. Os quadros de pessoa somem; telas transmitidas continuam no mosaico.
+  function sceneSync() {
+    if (!T.cena || !room) return;
+    T.cena.mount($('cena'));
+    T.cena.onPose = (pose) => { if (room) room.sendFace(pose); };
+    const list = [{ id: 'me', me: true, name: cfg.name || 'Você', head: cfg.avatar || 'capita', track: muted || deaf ? null : mic.track }];
+    room.peers.forEach((peer) => list.push({ id: peer.id, name: peer.name, head: peer.state.head, peer, track: peer.state.muted ? null : room.voiceOf(peer).track }));
+    T.cena.sync(list);
+    let shown = 0;
+    tiles.forEach((tile, id) => { const person = id === 'me' || room.peers.has(id); tile.style.display = person ? 'none' : ''; if (!person) shown++; });
+    $('grid').hidden = !shown;
+    $('alone').hidden = true;
+  }
+  window.addEventListener('brains-cena', () => renderSoon());
 
   // Com o chat aberto e alguma imagem na sala, os vídeos ficam ao lado da conversa.
   function layout() {
@@ -1445,7 +1449,7 @@
     $('chk-noise').checked = cfg.noise;
     $('chk-agc').checked = cfg.agc;
     $('sel-quality').value = cfg.quality;
-    $('sel-avatar').value = cfg.avatar || '';
+    $('sel-avatar').value = cfg.avatar || 'capita';
     $('sel-screen').value = cfg.screenQuality;
     $('chk-mirror').checked = cfg.mirror;
     $('sel-buffer').value = String(cfg.buffer);
@@ -1576,20 +1580,20 @@
 
   // ---------- personagem ----------
   // Escolha de como aparecer: na entrada, no botão da barra da chamada e nas configurações.
-  const WHO = [['', 'Eu mesmo (câmera)'], ['capita', 'A Capitã'], ['forasteiro', 'O Forasteiro'], ['cientista', 'A Cientista'], ['viajante', 'A Viajante'], ['diplomata', 'A Diplomata']];
+  const WHO = [['capita', 'A Capitã'], ['forasteiro', 'O Forasteiro'], ['cientista', 'A Cientista'], ['viajante', 'A Viajante'], ['diplomata', 'A Diplomata']];
   function paintWho() {
-    all('[data-who] button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.id === (cfg.avatar || ''))));
+    all('[data-who] button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.id === (cfg.avatar || 'capita'))));
     $('sel-avatar').value = cfg.avatar || '';
     $('open-who').classList.toggle('on', !!cfg.avatar);
   }
   function closeWho() { $('who-pop').hidden = true; $('open-who').setAttribute('aria-expanded', 'false'); }
   async function setWho(id) {
-    cfg.avatar = WHO.some((w) => w[0] === id) ? id : '';
+    cfg.avatar = WHO.some((w) => w[0] === id) ? id : 'capita';
     save(); paintWho(); closeWho();
     if (presence) presence.set({ avatar: cfg.avatar });
     if (!room) return;
-    if (camStream) await startCamera();          // troca na hora o que os amigos veem
-    else if (cfg.avatar) await toggleCamera();   // escolher um personagem já liga a câmera
+    room.setState({ head: cfg.avatar });
+    render();
   }
   function buildWho() {
     all('[data-who]').forEach((box) => {
@@ -1604,10 +1608,6 @@
     $('open-who').addEventListener('click', () => {
       const open = $('who-pop').hidden;
       $('who-pop').hidden = !open; $('open-who').setAttribute('aria-expanded', String(open));
-    });
-    $('open-tuner').addEventListener('click', () => {
-      closeWho();
-      if (!T.avatar || T.avatar.openTuner() === false) toast('Ligue a câmera com um personagem para afinar as expressões.');
     });
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeWho(); });
     paintWho();

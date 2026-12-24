@@ -394,3 +394,15 @@ body.mini #who-pop, body.theater #who-pop { display: none; }
 .tuner-foot { display: flex; gap: 8px; }
 .tuner-foot button { flex: 1; padding: 7px 8px; border-radius: 9px; border: 1px solid #ffffff2b; background: var(--card); color: inherit; font-size: 13px; cursor: pointer; }
 body.mini #tuner, body.theater #tuner { display: none; }
+
+/* A chamada como cena: prateleira de potes */
+#cena { position: relative; flex: 1; min-height: 0; overflow: hidden; background: linear-gradient(#06201dcc, #06201d99 55%, #06201de6), url(bg/rio.jpg) center / cover; }
+#cena canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+#grid:not([hidden]) + #cena { flex: 0 0 34%; }
+.cena-labels { position: absolute; inset: 0; pointer-events: none; }
+.cena-label { position: absolute; transform: translate(-50%, 0); display: flex; flex-direction: column; align-items: center; gap: 2px; white-space: nowrap; }
+.cena-plate { padding: .15em .8em; border-radius: 999px; background: #ffe45c; color: #2a2300; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; box-shadow: 0 1px 0 #0006, inset 0 -2px 0 #0002; max-width: 11em; overflow: hidden; text-overflow: ellipsis; }
+.cena-label.eu .cena-plate { background: #ff8fc7; color: #33001a; }
+.cena-label.fora .cena-plate { background: #b9b39a; color: #3a3626; }
+.cena-label.fala .cena-plate { box-shadow: 0 0 0 2px var(--accent), 0 0 14px #7dffe099; }
+.cena-time { font-size: .78em; opacity: .62; min-height: 1.1em; font-variant-numeric: tabular-nums; }

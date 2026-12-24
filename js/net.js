@@ -384,6 +384,8 @@
       peer.channel.onmessage = (e) => {
         try {
           const data = JSON.parse(e.data);
+          // Pose do rosto (cena dos potes): chega várias vezes por segundo e não mexe no resto.
+          if (data.f !== undefined) { peer.face = Array.isArray(data.f) ? data.f.slice(0, 16).map(Number) : null; peer.faceAt = performance.now(); return; }
           if (data.want) {
             const level = (v) => Math.max(0, Math.min(3, Math.floor(Number(v) || 0)));
             peer.want = { v: level(data.want.v), s: level(data.want.s), h: Math.max(0, Number(data.want.h) || 0), off: !!data.want.off };
@@ -814,6 +816,10 @@
           maxFramerate: Math.min(screen.fps, [60, 30, 15, 8][want.s]),
         });
       });
+    }
+    sendFace(pose) {
+      const text = JSON.stringify({ f: pose });
+      this.peers.forEach((p) => { if (p.channel && p.channel.readyState === 'open' && p.channel.bufferedAmount < 4096) p.channel.send(text); });
     }
     setState(patch) {
       Object.assign(this.state, patch);
