@@ -406,3 +406,6 @@ body.mini #tuner, body.theater #tuner { display: none; }
 .cena-label.fora .cena-plate { background: #b9b39a; color: #3a3626; }
 .cena-label.fala .cena-plate { box-shadow: 0 0 0 2px var(--accent), 0 0 14px #7dffe099; }
 .cena-time { font-size: .78em; opacity: .62; min-height: 1.1em; font-variant-numeric: tabular-nums; }
+
+/* Uma chamada só: a lista de chamadas não tem o que mostrar */
+#server-box { display: none; }

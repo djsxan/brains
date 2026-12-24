@@ -1206,8 +1206,11 @@
     T.cena.mount($('cena'));
     T.cena.onPose = (pose) => { if (room) room.sendFace(pose); };
     const list = [{ id: 'me', me: true, name: cfg.name || 'Você', head: cfg.avatar || 'capita', track: muted || deaf ? null : mic.track }];
+    room.peers.forEach((peer) => T.cena.merge(peer.state.shelf));   // cada aparelho conta quem já viu
     room.peers.forEach((peer) => list.push({ id: peer.id, name: peer.name, head: peer.state.head, peer, track: peer.state.muted ? null : room.voiceOf(peer).track }));
     T.cena.sync(list);
+    const mine = T.cena.shelf();
+    if (!room.state.shelf || room.state.shelf.length !== mine.length) room.setState({ shelf: mine }); else room.state.shelf = mine;
     let shown = 0;
     tiles.forEach((tile, id) => { const person = id === 'me' || room.peers.has(id); tile.style.display = person ? 'none' : ''; if (!person) shown++; });
     $('grid').hidden = !shown;
@@ -1616,14 +1619,14 @@
   // ---------- início ----------
   function bind() {
     buildWho();
-    const actions = { mute: setMute, deaf: setDeaf, cam: toggleCamera, screen: toggleScreen, appaudio: toggleAppAudio, settings: openSettings, leave };
+    const actions = { mute: setMute, deaf: setDeaf, cam: toggleCamera, screen: toggleScreen, appaudio: toggleAppAudio, settings: openSettings, leave: goOffline };
     all('[data-act]').forEach((b) => b.addEventListener('click', () => actions[b.dataset.act]()));
 
     $('join-form').addEventListener('submit', (e) => {
       e.preventDefault();
       mic.unlock();
       const name = $('in-name').value.trim();
-      if (name) goOnline(name);
+      if (name) { goOnline(name); enterCall(CALLS[0].id); }
     });
     $('new-code').addEventListener('click', () => { $('in-room').value = newCode(); });
     $('rail-new').addEventListener('click', () => {

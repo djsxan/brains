@@ -22,7 +22,7 @@ O servidor é único e aberto: quem abrir o endereço do site entra nele. As cha
 - `avatars/*.glb`: os personagens. `models/`: o modelo de rastreio. `vendor/`: three.js, MediaPipe Tasks Vision e MQTT.js.
 - Sem etapa de build: JavaScript puro. Para rodar localmente, sirva a pasta por HTTP (`python -m http.server`).
 
-Ao publicar uma mudança, troque o valor `brains-0.4.0` no `index.html` e no `version.json` para os navegadores buscarem os arquivos novos.
+Ao publicar uma mudança, troque o valor `brains-0.4.1` no `index.html` e no `version.json` para os navegadores buscarem os arquivos novos.
 
 ## Créditos e licenças
 

@@ -43,6 +43,19 @@ function remember(list) {
   return shelf;
 }
 
+// O que outro aparelho lembra entra na minha lista; vale a visita mais recente de cada pessoa.
+function merge(list) {
+  if (!Array.isArray(list)) return;
+  const shelf = readShelf(), now = Date.now(); let changed = false;
+  for (const s of list.slice(0, 40)) {
+    if (!s || typeof s.n !== 'string' || !s.n.trim() || typeof s.t !== 'number' || !(s.t > 0) || s.t > now) continue;
+    const key = s.n.trim().slice(0, 32).toLowerCase(), old = shelf[key];
+    if (!old || s.t > old.t) { shelf[key] = { n: s.n.trim().slice(0, 32), h: CAST[s.h] ? s.h : 'capita', t: s.t }; changed = true; }
+  }
+  if (changed) { try { localStorage.setItem(SHELF_KEY, JSON.stringify(shelf)); } catch (_) { /* sem armazenamento */ } }
+}
+const shelfList = () => Object.values(readShelf()).filter((s) => s && s.n).sort((a, b) => b.t - a.t).slice(0, 40);
+
 // ---------- peças do pote ----------
 function dustTexture() {
   const c = document.createElement('canvas'); c.width = 256; c.height = 256;
@@ -175,7 +188,7 @@ function sync(list) {
   const shelf = remember(list), seen = new Set();
   const all = list.map((x) => Object.assign({ online: true }, x));
   const names = new Set(list.map((x) => (x.name || '').toLowerCase()));
-  Object.values(shelf).filter((s) => s && s.n && !names.has(s.n.toLowerCase())).sort((a, b) => b.t - a.t).slice(0, 16)
+  Object.values(shelf).filter((s) => s && s.n && !names.has(s.n.toLowerCase())).sort((a, b) => b.t - a.t).slice(0, 40)
     .forEach((s) => all.push({ id: 'fora:' + s.n.toLowerCase(), name: s.n, head: s.h, online: false, since: s.t }));
   const now = performance.now();
   for (const x of all) {
@@ -423,6 +436,6 @@ function measure() {
   if (api.onPose && now - lastSent > 80) { lastSent = now; api.onPose(mine); }
 }
 
-const api = { get pose() { return mine; }, shot: () => { draw(performance.now()); return canvas.toDataURL('image/jpeg', 0.88); }, CAST, mount, unmount, sync, watch, unwatch, onPose: null, get mounted() { return !!renderer; }, get people() { return people; } };
+const api = { get pose() { return mine; }, shot: () => { draw(performance.now()); return canvas.toDataURL('image/jpeg', 0.88); }, CAST, mount, unmount, sync, merge, shelf: shelfList, watch, unwatch, onPose: null, get mounted() { return !!renderer; }, get people() { return people; } };
 T.cena = api;
 window.dispatchEvent(new Event('brains-cena'));

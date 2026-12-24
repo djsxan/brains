@@ -2,11 +2,9 @@
 // Enquanto estiver vazio, o botão de login com Google fica escondido.
 window.TELEPATIA_CONFIG = {
   googleClientId: '',
-  // O servidor único do Brains e as chamadas que existem nele. Quem abre o site entra neste servidor.
+  // O Brains tem uma chamada só: quem entra vai direto para a prateleira.
   server: 'brains-principal',
   calls: [
-    { id: 'geral', name: 'Geral' },
-    { id: 'jogos', name: 'Jogos' },
-    { id: 'filmes', name: 'Filmes' },
+    { id: 'geral', name: 'Brains' },
   ],
 };
