@@ -1605,6 +1605,10 @@
       const open = $('who-pop').hidden;
       $('who-pop').hidden = !open; $('open-who').setAttribute('aria-expanded', String(open));
     });
+    $('open-tuner').addEventListener('click', () => {
+      closeWho();
+      if (!T.avatar || T.avatar.openTuner() === false) toast('Ligue a câmera com um personagem para afinar as expressões.');
+    });
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeWho(); });
     paintWho();
   }

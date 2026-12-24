@@ -11,6 +11,7 @@ const log = (text) => { if (T.log) T.log('avatar', text); };
 
 const NAMES = 'browDownLeft,browDownRight,browInnerUp,browOuterUpLeft,browOuterUpRight,cheekPuff,cheekSquintLeft,cheekSquintRight,eyeBlinkLeft,eyeBlinkRight,eyeLookDownLeft,eyeLookDownRight,eyeLookInLeft,eyeLookInRight,eyeLookOutLeft,eyeLookOutRight,eyeLookUpLeft,eyeLookUpRight,eyeSquintLeft,eyeSquintRight,eyeWideLeft,eyeWideRight,jawForward,jawLeft,jawOpen,jawRight,mouthClose,mouthDimpleLeft,mouthDimpleRight,mouthFrownLeft,mouthFrownRight,mouthFunnel,mouthLeft,mouthLowerDownLeft,mouthLowerDownRight,mouthPressLeft,mouthPressRight,mouthPucker,mouthRight,mouthRollLower,mouthRollUpper,mouthShrugLower,mouthShrugUpper,mouthSmileLeft,mouthSmileRight,mouthStretchLeft,mouthStretchRight,mouthUpperUpLeft,mouthUpperUpRight,noseSneerLeft,noseSneerRight,tongueOut'.split(',');
 const IDX = Object.fromEntries(NAMES.map((n, i) => [n, i]));
+const GROUP = NAMES.map(groupOf);
 const GAIN = { jawOpen: 1.3, mouthSmileLeft: 1.35, mouthSmileRight: 1.35, eyeBlinkLeft: 1.25, eyeBlinkRight: 1.25, browInnerUp: 1.3, browOuterUpLeft: 1.3, browOuterUpRight: 1.3, mouthPucker: 1.2, mouthFunnel: 1.2 };
 const CAST = { capita: 'A Capitã', forasteiro: 'O Forasteiro', cientista: 'A Cientista', viajante: 'A Viajante', diplomata: 'A Diplomata' };
 const SIZE = { 360: [640, 360], 480: [854, 480] };
@@ -22,6 +23,30 @@ let video = null, outTrack = null, ticker = null, lastVideoTime = -1, lastSeen =
 const target = new Float32Array(NAMES.length), now = new Float32Array(NAMES.length);
 let head = [0, 0, 0], headNow = [0, 0, 0];
 const mtx = new THREE.Matrix4(), euler = new THREE.Euler();
+
+// ---------- afinação ----------
+// Cada controle multiplica um grupo de expressões. Fica salvo neste aparelho.
+const TUNE_DEF = { exagero: 1, sorriso: 1, boca: 1, sobrancelha: 1, olhos: 1, cabeca: 1, rapidez: 0.45, limpeza: 0.05 };
+const TUNE_UI = [
+  ['exagero', 'Exagero geral', 0.5, 2.5, 'Do contido ao caricato: multiplica tudo.'],
+  ['sorriso', 'Sorriso', 0, 2.5, 'Cantos da boca e bochechas.'],
+  ['boca', 'Boca', 0, 2.5, 'Abrir, bico, careta, queixo.'],
+  ['sobrancelha', 'Sobrancelhas', 0, 2.5, 'Subir e franzir.'],
+  ['olhos', 'Olhos', 0, 2.5, 'Piscar, arregalar e direção do olhar.'],
+  ['cabeca', 'Giro da cabeça', 0, 2, 'Quanto a cabeça acompanha a sua.'],
+  ['rapidez', 'Rapidez', 0.1, 1, 'Alto: resposta seca. Baixo: movimento macio, com atraso.'],
+  ['limpeza', 'Limpeza', 0, 0.3, 'Ignora movimentos pequenos, que deixam o rosto tremido ou sonolento.'],
+];
+const tuning = Object.assign({}, TUNE_DEF);
+try { const saved = JSON.parse(localStorage.getItem('brains-afino') || '{}'); for (const k in TUNE_DEF) if (typeof saved[k] === 'number' && isFinite(saved[k])) tuning[k] = saved[k]; } catch (_) { /* sem ajuste salvo */ }
+function saveTuning() { try { localStorage.setItem('brains-afino', JSON.stringify(tuning)); } catch (_) { /* sem armazenamento */ } }
+function groupOf(name) {
+  if (/^mouthSmile|^cheekSquint|^mouthDimple/.test(name)) return 'sorriso';
+  if (/^brow/.test(name)) return 'sobrancelha';
+  if (/^eye/.test(name)) return 'olhos';
+  return 'boca';
+}
+let fpsNow = 0, fpsCount = 0, fpsMark = 0, costNow = 0;
 
 // Só a cabeça e o pescoço giram; ombros e tronco ficam parados.
 // Os personagens não têm ossos, então a rotação é aplicada no desenho de cada ponto: nada abaixo da base
@@ -135,9 +160,14 @@ function readFace(ms) {
   if (!shapes) return;
   lastSeen = ms;
   // Sem espelho: é a visão de quem está do outro lado, como numa câmera. O app espelha a sua própria prévia.
-  for (const c of shapes.categories) { const i = IDX[c.categoryName]; if (i !== undefined) target[i] = Math.min(1, c.score * (GAIN[c.categoryName] || 1)); }
+  const floor = tuning.limpeza;
+  for (const c of shapes.categories) {
+    const i = IDX[c.categoryName]; if (i === undefined) continue;
+    const clean = Math.max(0, c.score - floor) / (1 - floor);
+    target[i] = Math.min(1, clean * (GAIN[c.categoryName] || 1) * tuning[GROUP[i]] * tuning.exagero);
+  }
   const m = r.facialTransformationMatrixes && r.facialTransformationMatrixes[0];
-  if (m) { mtx.fromArray(m.data); euler.setFromRotationMatrix(mtx, 'YXZ'); head = [euler.x * 0.7, euler.y * 0.7, euler.z * 0.7]; }
+  if (m) { mtx.fromArray(m.data); euler.setFromRotationMatrix(mtx, 'YXZ'); const k = 0.7 * tuning.cabeca; head = [euler.x * k, euler.y * k, euler.z * k]; }
 }
 
 // Rosto fora da câmera: o personagem pisca e respira em vez de congelar.
@@ -152,12 +182,12 @@ function frame() {
   const ms = performance.now();
   readFace(ms);
   if (ms - lastSeen > 1500) idle(ms / 1000);
-  for (let i = 0; i < NAMES.length; i++) now[i] += (target[i] - now[i]) * 0.45;
+  for (let i = 0; i < NAMES.length; i++) now[i] += (target[i] - now[i]) * tuning.rapidez;
   for (const mesh of meshes) {
     const map = mesh.userData.map, inf = mesh.morphTargetInfluences;
     for (let i = 0; i < map.length; i++) if (map[i] >= 0) inf[map[i]] = now[i];
   }
-  for (let k = 0; k < 3; k++) headNow[k] += (head[k] - headNow[k]) * 0.3;
+  for (let k = 0; k < 3; k++) headNow[k] += (head[k] - headNow[k]) * Math.min(1, tuning.rapidez * 0.67);
   if (T.avatar.debugHead) headNow = T.avatar.debugHead.slice();     // só para testes
   headEuler.set(headNow[0], headNow[1], headNow[2], 'YXZ');
   headU.uHeadRot.value.setFromMatrix4(headMtx.makeRotationFromEuler(headEuler));
@@ -176,6 +206,8 @@ function startTicker() {
     if (!alive) return;
     const t0 = performance.now();
     try { frame(); } catch (_) { /* um quadro ruim não derruba o personagem */ }
+    costNow += (performance.now() - t0 - costNow) * 0.1; fpsCount++;
+    if (t0 - fpsMark >= 1000) { fpsNow = Math.round(fpsCount * 1000 / (t0 - fpsMark)); fpsCount = 0; fpsMark = t0; }
     const wait = Math.max(4, step - (performance.now() - t0));
     if (worker) worker.postMessage(wait); else setTimeout(run, wait);
   };
@@ -209,9 +241,57 @@ async function start(cameraStream, id, quality) {
 }
 
 function stop() {
+  closeTuner();
   stopTicker();
   if (outTrack) { outTrack.stop(); outTrack = null; }
   if (video) { video.srcObject = null; video = null; }
 }
 
-T.avatar = { CAST, start, stop, get active() { return !!outTrack; } };
+// ---------- bancada de afinação ----------
+// Sua câmera ao lado do personagem, com um controle por parte do rosto. Tudo muda na hora.
+let bench = null, benchTimer = null;
+function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; }
+function closeTuner() {
+  if (!bench) return;
+  clearInterval(benchTimer);
+  bench.querySelectorAll('video').forEach((v) => { v.srcObject = null; });
+  bench.remove(); bench = null;
+}
+function openTuner() {
+  if (bench) return closeTuner();
+  if (!outTrack || !video) return false;
+  bench = el('div'); bench.id = 'tuner'; bench.setAttribute('role', 'dialog'); bench.setAttribute('aria-label', 'Afinar expressões');
+  const head = el('div', 'tuner-head'); head.append(el('strong', '', 'Afinar expressões'));
+  const x = el('button', 'tuner-x', '×'); x.type = 'button'; x.title = 'Fechar'; x.addEventListener('click', closeTuner); head.append(x);
+  const views = el('div', 'tuner-views');
+  for (const [label, stream, cls] of [['Você', video.srcObject, 'espelho'], ['Personagem', new MediaStream([outTrack]), 'espelho']]) {
+    const fig = el('figure'), v = el('video', cls); v.muted = true; v.playsInline = true; v.autoplay = true; v.srcObject = stream;
+    fig.append(v, el('figcaption', '', label)); views.append(fig);
+  }
+  const meter = el('p', 'tuner-meter'), rows = el('div', 'tuner-rows'), inputs = {};
+  for (const [key, label, min, max, tip] of TUNE_UI) {
+    const row = el('label', 'tuner-row'); row.title = tip;
+    const name = el('span', '', label), val = el('output');
+    const inp = el('input'); inp.type = 'range'; inp.min = min; inp.max = max; inp.step = 0.05; inp.value = tuning[key];
+    const show = () => { val.textContent = Number(inp.value).toFixed(2); };
+    inp.addEventListener('input', () => { tuning[key] = Number(inp.value); show(); saveTuning(); });
+    show(); inputs[key] = { inp, show }; row.append(name, inp, val); rows.append(row);
+  }
+  const foot = el('div', 'tuner-foot');
+  const reset = el('button', '', 'Voltar ao padrão'); reset.type = 'button';
+  reset.addEventListener('click', () => { Object.assign(tuning, TUNE_DEF); saveTuning(); for (const k in inputs) { inputs[k].inp.value = tuning[k]; inputs[k].show(); } });
+  const copy = el('button', '', 'Copiar ajuste'); copy.type = 'button'; copy.title = 'Copia os números, para mandar a quem está afinando com você';
+  copy.addEventListener('click', async () => {
+    const text = JSON.stringify(Object.assign({ personagem: current }, tuning));
+    try { await navigator.clipboard.writeText(text); copy.textContent = 'Copiado'; } catch (_) { window.prompt('Copie o ajuste:', text); }
+    setTimeout(() => { copy.textContent = 'Copiar ajuste'; }, 1500);
+  });
+  foot.append(reset, copy);
+  bench.append(head, views, meter, rows, foot);
+  (document.getElementById('call') || document.body).append(bench);
+  const paint = () => { meter.textContent = fpsNow + ' quadros por segundo · ' + costNow.toFixed(0) + ' ms por quadro' + (performance.now() - lastSeen > 1500 ? ' · rosto fora da câmera' : ''); };
+  paint(); benchTimer = setInterval(paint, 500);
+  return true;
+}
+
+T.avatar = { CAST, start, stop, openTuner, closeTuner, tuning, get active() { return !!outTrack; }, get fps() { return fpsNow; } };
