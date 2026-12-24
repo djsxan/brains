@@ -542,3 +542,12 @@ body.tela #grid .tile { box-shadow: inset 0 0 30px #000; }
 .cena-label.objeto.mostra .cena-dica { opacity: 1; }
 .cena-dica:empty { display: none; }
 .cena-relogio .clock-call { display: inline-block; }
+
+/* TV: botões embaixo da tela em close; minimizada, a transmissão segue passando na TV da bancada */
+#tv-bar { position: fixed; z-index: 3; transform: translateX(-50%); display: flex; gap: 8px; }
+#tv-bar button { padding: 5px 12px; border-radius: 8px; border: 1px solid #0009; cursor: pointer; color: #f3e6c8; font: 700 12px/1.2 inherit; letter-spacing: .06em; text-transform: uppercase; background: linear-gradient(#5a3d25, #2b1b0f); box-shadow: 0 2px 0 #000a, inset 0 1px 0 #ffffff40; }
+#tv-bar button:active { transform: translateY(2px); box-shadow: none; }
+body.tela-mini #grid { cursor: zoom-in; }
+body.tela-mini #grid .tile > :not(video) { display: none !important; }
+body.tela-mini #grid .tile { pointer-events: none; }
+#grid.troca .tile::before { background: repeating-radial-gradient(circle at 37% 43%, #7d8683 0 1px, #1b1f1e 1px 2px, #a9b0ad 2px 3px, #0c0e0d 3px 4px); animation: tv-chuvisco .12s steps(3) infinite; }

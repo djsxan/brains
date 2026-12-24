@@ -1207,7 +1207,15 @@
   }
 
   // A cena dos potes: uma cabeça por pessoa. Os quadros de pessoa somem; telas transmitidas continuam no mosaico.
-  let jarUi = null;
+  let jarUi = null, tvList = [], tvNow = null, tvMini = false;
+  function tvNext() {
+    if (tvList.length < 2) return;
+    tvNow = tvList[(tvList.indexOf(tvNow) + 1) % tvList.length];
+    $('grid').classList.add('troca'); setTimeout(() => $('grid').classList.remove('troca'), 350);     // chuvisco de troca de canal
+    sceneSync();
+  }
+  function tvSize(mini) { tvMini = mini; sceneSync(); }
+  setInterval(() => { if (room && !document.hidden) tvNext(); }, 15000);
   function propSync() {
     if (!T.cena || !T.cena.mounted) return;
     const badge = $('chat-badge');
@@ -1218,13 +1226,15 @@
     T.cena.mount($('cena'), $('cena-ui'));
     T.cena.onAct = (act) => {
       if (!room) return;
-      if (act === 'chat') $('open-chat').click(); else if (act === 'radio') $('open-music').click(); else if (act === 'tv') toggleScreen();
+      if (act === 'chat') $('open-chat').click(); else if (act === 'radio') $('open-music').click(); else if (act === 'tv') { if (tvList.length) tvSize(!tvMini); else toggleScreen(); }
     };
     // A transmissão é encaixada em cima da tela da TV 3D.
     T.cena.onLayout = () => {
       const r = T.cena.tvRect, g = $('grid');
-      if (!r || !document.body.classList.contains('tela')) { ['left', 'top', 'width', 'height'].forEach((k) => { g.style[k] = ''; }); return; }
+      const bar = $('tv-bar');
+      if (!r || !document.body.classList.contains('tela')) { ['left', 'top', 'width', 'height'].forEach((k) => { g.style[k] = ''; }); bar.hidden = true; return; }
       g.style.left = r.left + 'px'; g.style.top = r.top + 'px'; g.style.width = r.width + 'px'; g.style.height = r.height + 'px';
+      bar.hidden = tvMini; bar.style.left = (r.left + r.width / 2) + 'px'; bar.style.top = (r.top + r.height + 10) + 'px';
     };
     if (!T.cena.clockSlot.firstChild) { const t = el('span', 'clock-call'); t.dataset.callTime = ''; T.cena.clockSlot.append(t); }
     jarUi = jarUi || $('jar-ui');
@@ -1240,7 +1250,7 @@
       if (presence) presence.list().filter((p) => !p.me).forEach((p) => list.push({ id: 'p:' + p.id, name: p.name, head: p.avatar, fake: mime(p.id) }));
       document.body.classList.remove('tela');
       T.cena.sync(list);
-      T.cena.setProps({ tela: false }); propSync();
+      T.cena.setProps({ tela: false, big: false }); propSync();
       return;
     }
     T.cena.onPose = (pose) => { if (room) room.sendFace(pose); };
@@ -1250,13 +1260,18 @@
     T.cena.sync(list);
     const mine = T.cena.shelf();
     if (!room.state.shelf || room.state.shelf.length !== mine.length) room.setState({ shelf: mine }); else room.state.shelf = mine;
-    let shown = 0;
-    tiles.forEach((tile, id) => { const person = id === 'me' || room.peers.has(id); tile.style.display = person ? 'none' : ''; if (!person) shown++; });
-    $('grid').hidden = !shown;
-    $('grid').style.setProperty('--cols', Math.ceil(Math.sqrt(shown || 1)));
+    // Na TV passa uma transmissão por vez. Com mais de uma, o canal muda sozinho de tempos em tempos.
+    tvList = [];
+    tiles.forEach((tile, id) => { tile.style.display = 'none'; if (id.endsWith(SCREEN)) tvList.push(id); });
+    if (tvList.length) { if (!tvList.includes(tvNow)) tvNow = tvList[0]; tiles.get(tvNow).style.display = ''; } else { tvNow = null; tvMini = false; }
+    const on = tvList.length > 0;
+    $('grid').hidden = !on;
+    $('grid').style.setProperty('--cols', 1);
     $('grid').style.setProperty('--cols-narrow', 1);
-    document.body.classList.toggle('tela', shown > 0);
-    T.cena.setProps({ tela: shown > 0 }); propSync();
+    document.body.classList.toggle('tela', on);
+    document.body.classList.toggle('tela-mini', on && tvMini);
+    $('tv-next').hidden = tvList.length < 2;
+    T.cena.setProps({ tela: on, big: on && !tvMini }); propSync();
     $('alone').hidden = true;
   }
   // Vista de fora não há som: enquanto a pessoa está falando, a boca faz uma mímica de fala.
@@ -1692,6 +1707,10 @@
       $('in-name').focus();
     });
     $('go-offline').addEventListener('click', goOffline);
+    $('tv-min').addEventListener('click', () => tvSize(true));
+    $('tv-next').addEventListener('click', tvNext);
+    // TV minimizada: a transmissão continua passando nela; um clique na tela traz o close de volta.
+    $('grid').addEventListener('click', (e) => { if (tvMini) { e.stopPropagation(); e.preventDefault(); tvSize(false); } }, true);
     // Controles na base do meu pote: nome, trocar de cabeça, entrar e sair.
     $('jar-name').value = cfg.name || '';
     const power = () => {
