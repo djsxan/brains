@@ -76,7 +76,7 @@ function parts() {
   shared = {
     base: new THREE.CylinderGeometry(0.195, 0.21, 0.075, 40),
     rim: new THREE.CylinderGeometry(0.183, 0.183, 0.018, 40),
-    collar: new THREE.CylinderGeometry(0.07, 0.085, 0.05, 28),
+    collar: new THREE.CylinderGeometry(0.082, 0.1, 0.05, 28),
     water: new THREE.CylinderGeometry(0.166, 0.166, 0.42, 40, 1, false),
     glass: new THREE.CylinderGeometry(0.176, 0.176, 0.45, 40, 1, true),
     cap: new THREE.SphereGeometry(0.176, 40, 10, 0, Math.PI * 2, 0, Math.PI / 2),
@@ -96,7 +96,7 @@ function parts() {
 function buildJar(p) {
   const s = parts(), g = new THREE.Group();
   const add = (geo, mat, y, order) => { const m = new THREE.Mesh(geo, mat); m.position.y = y; if (order) m.renderOrder = order; g.add(m); return m; };
-  add(s.base, s.metal, -0.345); add(s.rim, s.steel, -0.3); add(s.collar, s.steel, -0.285);
+  add(s.base, s.metal, -0.345); add(s.rim, s.steel, -0.3); add(s.collar, s.steel, -0.296);
   p.waterMat = new THREE.MeshBasicMaterial({ color: WATER.clone(), transparent: true, opacity: 0.2, depthWrite: false, side: THREE.DoubleSide });
   add(s.water, p.waterMat, -0.09, 5);
   add(s.glass, s.glassMat, -0.075, 6);
@@ -113,11 +113,23 @@ function buildJar(p) {
 }
 
 // ---------- cabeças ----------
+// O arquivo é um busto: acha onde fica a cabeça (do queixo para cima) para centrar ela no pote.
+function measureHead(root) {
+  root.updateMatrixWorld(true);
+  const top = new THREE.Box3().setFromObject(root).max.y, box = new THREE.Box3(), v = new THREE.Vector3();
+  root.traverse((o) => {
+    if (!o.isMesh || !/body|base|skin/i.test((o.material && o.material.name) || o.name)) return;
+    const pos = o.geometry.attributes.position;
+    for (let i = 0; i < pos.count; i += 3) { v.fromBufferAttribute(pos, i).applyMatrix4(o.matrixWorld); if (v.y > top - 0.21) box.expandByPoint(v); }
+  });
+  root.userData.head = box.isEmpty() ? { x: 0, z: 0, top } : { x: (box.min.x + box.max.x) / 2, z: (box.min.z + box.max.z) / 2, top };
+  return root;
+}
 function loadModel(id) {
   if (!CAST[id]) id = 'capita';
   if (!models.has(id)) {
     models.set(id, new Promise((resolve, reject) => {
-      loader.load('avatars/' + id + '.glb', (gltf) => resolve(gltf.scene), undefined, () => { models.delete(id); reject(new Error('não carregou ' + id)); });
+      loader.load('avatars/' + id + '.glb', (gltf) => resolve(measureHead(gltf.scene)), undefined, () => { models.delete(id); reject(new Error('não carregou ' + id)); });
     }));
   }
   return models.get(id);
@@ -128,8 +140,8 @@ async function dress(p) {
   try { src = await loadModel(want); } catch (err) { log(err.message); return; }
   if (p.token !== token || !people.has(p.id)) return;
   undress(p);
-  const model = src.clone(true), top = new THREE.Box3().setFromObject(src).max.y;
-  model.position.y = 0.24 - top;                       // topo da cabeça na altura 0 do pote
+  const model = src.clone(true), at = src.userData.head;
+  model.position.set(-at.x, 0.24 - at.top, -at.z);     // topo da cabeça na altura 0 do pote, centrada
   p.meshes = [];
   model.traverse((o) => {
     if (!o.isMesh) return;
@@ -142,6 +154,7 @@ async function dress(p) {
     else if (/brow|lash/i.test(n)) { m.transparent = true; m.depthWrite = false; m.alphaTest = 0.02; o.renderOrder = 2; }
     else if (/hair|ponytail|bob|afro|braid|long|short/i.test(n)) { m.transparent = false; m.alphaTest = 0.35; m.depthWrite = true; m.side = THREE.DoubleSide; }
     else { m.transparent = false; m.depthWrite = true; m.alphaTest = 0; m.side = THREE.FrontSide; }
+    if (/teeth/i.test(n)) m.color.multiplyScalar(0.38);    // dentes brancos demais chamam mais atenção que a boca
     m.clippingPlanes = [p.clip];                       // o pote corta no pescoço
     m.needsUpdate = true;
   });
@@ -202,6 +215,7 @@ function sync(list) {
       // Quem entra acorda: arregala os olhos por um instante.
       if (x.online) p.wake = now;
     }
+    if (x.fake) p.fake = x.fake; if (x.quiet) p.spoke = now - x.quiet;
     Object.assign(p, { name: x.name || '?', head: x.head, online: x.online, me: !!x.me, peer: x.peer || null, track: x.track || null, since: x.since || 0 });
     p.plate.textContent = p.name; p.label.classList.toggle('fora', !p.online); p.label.classList.toggle('eu', p.me);
     if (p.dressed !== (CAST[p.head] ? p.head : 'capita')) dress(p);
@@ -260,11 +274,15 @@ function span(ms) {
   if (m < 48 * 60) return Math.floor(m / 60) + ' h';
   return Math.floor(m / 1440) + ' d';
 }
-function animate(p, now, dt, speakerX) {
+function puff(p, size) {
+  const b = p.bubbles.find((x) => x.userData.life <= 0); if (!b) return;
+  b.userData.life = 1; b.position.set((Math.random() - 0.5) * 0.07, -0.19, 0.1 + Math.random() * 0.03); b.scale.setScalar(size); b.visible = true;
+}
+function animate(p, now, dt, speaker) {
   const t = now / 1000 + p.seed, tg = p.tg || (p.tg = new Float32Array(USED.length));
   tg.fill(0);
-  let yaw = 0, pitch = 0, roll = 0, bob = Math.sin(t * 0.9) * 0.006;
-  if (p.online) hear(p); else p.jaw = p.round = p.wide = 0;
+  let yaw = 0, pitch = 0, roll = 0, bob = Math.sin(t * 0.6) * 0.004;
+  if (p.fake) Object.assign(p, p.fake(now)); else if (p.online) hear(p); else p.jaw = p.round = p.wide = 0;
   if (p.jaw > 0.12) p.spoke = now;
   const quiet = now - p.spoke;
   const face = p.me ? mine : (p.peer && p.peer.face);
@@ -278,8 +296,9 @@ function animate(p, now, dt, speakerX) {
   if (mood === 'sono') {
     tg[U.eyeBlinkLeft] = tg[U.eyeBlinkRight] = 1;
     const breath = Math.sin(t * 0.55);
-    pitch = 0.3 + breath * 0.025; roll = 0.13 * (p.seed % 2 < 1 ? 1 : -1); yaw = 0.08 * Math.sin(p.seed);
-    tg[U.jawOpen] = 0.1 + Math.max(0, breath) * 0.08; bob = breath * 0.004;
+    pitch = 0.22 + breath * 0.025; roll = 0.13 * (p.seed % 2 < 1 ? 1 : -1); yaw = 0.08 * Math.sin(p.seed);
+    tg[U.jawOpen] = 0.06 + Math.max(0, breath) * 0.1; bob = breath * 0.004;
+    if (breath > 0.2 && !p.puff) { p.puff = true; puff(p, 1.6); } else if (breath < -0.2) p.puff = false;
   } else if (live) {
     const s = p.me ? -1 : 1, f = face;                  // na minha tela eu me vejo como num espelho
     yaw = f[0] * s; pitch = f[1]; roll = f[2] * s;
@@ -290,43 +309,82 @@ function animate(p, now, dt, speakerX) {
     look(tg, f[8] * s, f[9]);
     tg[U.eyeWideLeft] = tg[U.eyeWideRight] = f[10]; tg[U.mouthPucker] = f[11]; tg[U.jawOpen] = f[12] || 0;
   } else {
-    // Câmera desligada: vida própria. Pisca, olha em volta e vira para quem fala.
-    if (now > p.blinkAt) { p.blink = now; p.blinkAt = now + 1800 + Math.random() * 4200; }
+    // Câmera desligada: vida própria. Fica quieta a maior parte do tempo; de vez em quando muda o olhar,
+    // e a cabeça vai atrás dos olhos com atraso. Quem fala atrai a atenção, cada um no seu tempo.
     const tired = mood === 'cansado' ? clamp((quiet - TIRED_MS) / (SLEEP_MS - TIRED_MS)) : 0;
-    let lid = now - p.blink < 130 ? 1 : 0;
-    lid = Math.max(lid, tired ? 0.35 + tired * 0.4 + Math.max(0, Math.sin(t * 0.5)) * 0.15 : 0);
-    tg[U.eyeBlinkLeft] = tg[U.eyeBlinkRight] = lid;
-    const toward = speakerX === null || p.jaw > 0.12 ? 0 : clamp((speakerX - p.x) * 0.9, -0.55, 0.55);
-    yaw = toward + Math.sin(t * 0.31) * 0.14 * (1 - tired) + Math.sin(t * 0.13 + 2) * 0.08;
-    pitch = Math.sin(t * 0.23 + 1) * 0.05 + tired * 0.16; roll = Math.sin(t * 0.19 + 4) * 0.04 + tired * 0.06;
-    look(tg, clamp(toward * 0.8 + Math.sin(t * 0.47) * 0.25, -0.7, 0.7), Math.sin(t * 0.37) * 0.15 - tired * 0.3);
-    tg[U.mouthSmileLeft] = tg[U.mouthSmileRight] = 0.12 * (1 - tired);
-    if (tired) {                                        // bocejo de vez em quando
-      if (!p.yawnAt) p.yawnAt = now + 15000 + Math.random() * 25000;
-      const y = (now - p.yawnAt) / 2600;
+    const talking = p.jaw > 0.12, other = speaker && speaker !== p ? speaker : null;
+    if ((other ? other.id : null) !== p.attn) {         // alguém começou ou parou de falar: reage daqui a pouco
+      p.attn = other ? other.id : null;
+      p.gazeUntil = Math.min(p.gazeUntil || 0, now + 220 + Math.random() * (other ? 900 : 1800) * (1 + tired * 2));
+      if (other && Math.random() < 0.3) p.exp = { kind: 'brow', at: p.gazeUntil, dur: 900, amp: 0.3 };
+    }
+    if (now > (p.gazeUntil || 0)) {
+      const r = Math.random();
+      let hold = 1800 + Math.random() * 3800;
+      if (other && r < 0.8) { p.gyaw = clamp((other.x - p.x) * 0.95, -0.62, 0.62); p.gpitch = clamp((p.y - other.y) * 0.55, -0.3, 0.3); hold = 2500 + Math.random() * 4500; }
+      else if (talking ? r < 0.65 : r < 0.3) { p.gyaw = (Math.random() - 0.5) * 0.08; p.gpitch = (Math.random() - 0.5) * 0.05; }      // para quem assiste
+      else { const a = talking ? 0.3 : 0.5; p.gyaw = (Math.random() - 0.5) * 2 * a * (1 - tired * 0.6); p.gpitch = (Math.random() - 0.45) * 0.26; if (other) hold = 700 + Math.random() * 1100; }
+      p.gazeUntil = now + hold * (1 + tired * 1.5);
+      if (Math.random() < 0.45) p.blink = now;          // piscar ao mudar o olhar
+    }
+    if (now > p.blinkAt) { p.blink = now; p.blinkAt = now + (Math.random() < 0.15 ? 320 : 2200 + Math.random() * 4800); }
+    let lid = now - p.blink < 140 ? 1 : 0;
+    yaw = (p.gyaw || 0) * 0.62 + Math.sin(t * 0.11) * 0.02;
+    pitch = (p.gpitch || 0) * 0.6 + Math.sin(t * 0.087 + 1) * 0.015;
+    roll = Math.sin(t * 0.071 + 4) * 0.02 - yaw * 0.08;
+    look(tg, clamp(((p.gyaw || 0) - p.yaw) * 1.9, -0.8, 0.8), clamp((p.pitch - (p.gpitch || 0)) * 1.9, -0.6, 0.6));
+    // Uma expressão pequena de vez em quando, diferente a cada vez.
+    if (!p.expAt) p.expAt = now + 9000 + Math.random() * 30000;
+    if (now > p.expAt && !tired) { p.exp = { kind: ['brow', 'smile', 'press', 'squint', 'smile'][Math.floor(Math.random() * 5)], at: now, dur: 1400 + Math.random() * 1800, amp: 0.2 + Math.random() * 0.2 }; p.expAt = now + 16000 + Math.random() * 34000; }
+    if (p.exp) {
+      const e = (now - p.exp.at) / p.exp.dur;
+      if (e > 1) p.exp = null;
+      else if (e > 0) {
+        const a = Math.sin(e * Math.PI) ** 0.7 * p.exp.amp;
+        if (p.exp.kind === 'brow') tg[U.browInnerUp] = tg[U.browOuterUpLeft] = tg[U.browOuterUpRight] = a * 1.3;
+        else if (p.exp.kind === 'smile') { tg[U.mouthSmileLeft] = tg[U.mouthSmileRight] = a; tg[U.cheekSquintLeft] = tg[U.cheekSquintRight] = a * 0.5; }
+        else if (p.exp.kind === 'press') tg[U.mouthPucker] = a * 0.7;
+        else { tg[U.browDownLeft] = tg[U.browDownRight] = a; lid = Math.max(lid, a * 0.5); }
+      }
+    }
+    if (tired) {
+      lid = Math.max(lid, 0.3 + tired * 0.35);
+      pitch += tired * 0.1;
+      // Pescando: a cabeça vai caindo devagar e volta num susto.
+      const cycle = 9000 - tired * 3000, ph = ((now + p.seed * 1000) % cycle) / cycle;
+      if (tired > 0.35 && ph > 0.45) { const d = (ph - 0.45) / 0.55; const fall = d < 0.9 ? d / 0.9 : 1 - (d - 0.9) / 0.1; pitch += fall * 0.24 * tired; lid = Math.max(lid, 0.5 + fall * 0.5); if (d > 0.9) tg[U.eyeWideLeft] = tg[U.eyeWideRight] = 0.6; }
+      if (!p.yawnAt) p.yawnAt = now + 30000 + Math.random() * 50000;
+      const y = (now - p.yawnAt) / 3200;
       if (y > 1) p.yawnAt = 0;
-      else if (y > 0) { const k = Math.sin(y * Math.PI); tg[U.jawOpen] = k * 0.85; tg[U.mouthFunnel] = k * 0.4; tg[U.eyeBlinkLeft] = tg[U.eyeBlinkRight] = Math.max(lid, k); pitch -= k * 0.12; }
+      else if (y > 0) { const a = Math.sin(y * Math.PI); tg[U.jawOpen] = a * 0.8; tg[U.mouthFunnel] = a * 0.35; lid = Math.max(lid, a); pitch -= a * 0.1; tg[U.browInnerUp] = a * 0.4; }
     } else p.yawnAt = 0;
+    tg[U.eyeBlinkLeft] = tg[U.eyeBlinkRight] = lid;
   }
-  // Acabou de entrar: arregala os olhos e sacode a cabeça por um instante.
-  if (p.wake && now - p.wake < 1600) { const k = 1 - (now - p.wake) / 1600; tg[U.eyeWideLeft] = tg[U.eyeWideRight] = k; tg[U.browInnerUp] = Math.max(tg[U.browInnerUp], k); roll += Math.sin((now - p.wake) / 60) * 0.12 * k; }
-  // A boca é da voz.
+  // Acabou de entrar: olhos arregalados, duas piscadas, e olha para os lados.
+  if (p.wake && now - p.wake < 2600) {
+    const w = now - p.wake, a = clamp(1 - w / 900);
+    tg[U.eyeWideLeft] = tg[U.eyeWideRight] = Math.max(tg[U.eyeWideLeft], a); tg[U.browInnerUp] = Math.max(tg[U.browInnerUp], a * 0.7);
+    if ((w > 950 && w < 1080) || (w > 1250 && w < 1380)) tg[U.eyeBlinkLeft] = tg[U.eyeBlinkRight] = 1;
+    if (!live && mood === 'on') { p.gyaw = w < 1500 ? 0 : w < 2050 ? -0.4 : 0.4; p.gpitch = 0; p.gazeUntil = Math.max(p.gazeUntil || 0, p.wake + 2600); }
+  }
+  // A boca é da voz. Nas sílabas fortes a cabeça acena de leve e as sobrancelhas sobem.
   if (p.jaw > 0) {
-    tg[U.jawOpen] = Math.max(tg[U.jawOpen], p.jaw * 0.75);
-    tg[U.mouthFunnel] = Math.max(tg[U.mouthFunnel], p.round * 0.8); tg[U.mouthPucker] = Math.max(tg[U.mouthPucker], p.round * 0.35);
-    tg[U.mouthStretchLeft] = tg[U.mouthStretchRight] = p.wide * 0.6;
-    bob += p.jaw * 0.004 * Math.sin(now / 45);
+    tg[U.jawOpen] = Math.max(tg[U.jawOpen], p.jaw * 0.55);
+    tg[U.mouthFunnel] = Math.max(tg[U.mouthFunnel], p.round * 0.6); tg[U.mouthPucker] = Math.max(tg[U.mouthPucker], p.round * 0.25);
+    tg[U.mouthStretchLeft] = tg[U.mouthStretchRight] = p.wide * 0.22;
+    if (!live) { const hit = clamp((p.jaw - 0.55) * 2.2); pitch += hit * 0.035; tg[U.browInnerUp] = Math.max(tg[U.browInnerUp], hit * 0.3); }
   }
   const k = 1 - Math.pow(0.0000004, dt), kh = 1 - Math.pow(0.002, dt);
   for (let i = 0; i < USED.length; i++) p.cur[i] += (clamp(tg[i]) - p.cur[i]) * (i === U.jawOpen ? Math.min(1, k * 1.4) : k);
   for (const mesh of p.meshes) { const map = mesh.userData.map, inf = mesh.morphTargetInfluences; for (let i = 0; i < map.length; i++) if (map[i] >= 0) inf[map[i]] = p.cur[i]; }
+  if (p.force) for (const mesh of p.meshes) for (const k in p.force) { const i = mesh.morphTargetDictionary[k]; if (i !== undefined) mesh.morphTargetInfluences[i] = p.force[k]; }
   p.yaw += (clamp(yaw, -0.9, 0.9) - p.yaw) * kh; p.pitch += (clamp(pitch, -0.45, 0.5) - p.pitch) * kh; p.roll += (clamp(roll, -0.4, 0.4) - p.roll) * kh;
   p.pivot.rotation.set(p.pitch, p.yaw, p.roll, 'YXZ'); p.pivot.position.y = -0.24 + bob;
   p.pivot.updateMatrixWorld(true);
   p.clip.set(euler0, -(NECK + 0.24)).applyMatrix4(mat4.copy(p.pivot.matrixWorld));
 
   // Bolhas ao falar.
-  if (p.jaw > 0.3 && Math.random() < dt * 9) { const b = p.bubbles.find((x) => x.userData.life <= 0); if (b) { b.userData.life = 1; b.position.set((Math.random() - 0.5) * 0.09, -0.19, 0.09 + Math.random() * 0.04); b.scale.setScalar(0.6 + Math.random() * 1.3); b.visible = true; } }
+  if (p.jaw > 0.3 && Math.random() < dt * 5) puff(p, 0.5 + Math.random() * 1.1);
   for (const b of p.bubbles) if (b.userData.life > 0) { b.userData.life -= dt * 0.55; b.position.y += dt * 0.19; b.position.x += Math.sin(now / 130 + b.position.y * 40) * dt * 0.02; if (b.userData.life <= 0 || b.position.y > 0.1) { b.userData.life = 0; b.visible = false; } }
 
   // Poeira e água velha, pelo tempo fora.
@@ -348,11 +406,15 @@ function look(tg, x, y) {       // x: para a direita de quem olha a tela; y: par
   tg[U.eyeLookOutLeft] = r; tg[U.eyeLookInRight] = r; tg[U.eyeLookInLeft] = l; tg[U.eyeLookOutRight] = l;
   tg[U.eyeLookUpLeft] = tg[U.eyeLookUpRight] = Math.max(0, y); tg[U.eyeLookDownLeft] = tg[U.eyeLookDownRight] = Math.max(0, -y);
 }
+let floor = null, floorAt = 0;
 function draw(now) {
   const dt = Math.min(0.1, (now - lastDraw) / 1000 || 0.016); lastDraw = now;
-  let speakerX = null, loudest = 0.12;
-  for (const p of people.values()) if (p.online && (p.jaw || 0) > loudest) { loudest = p.jaw; speakerX = p.x; }
-  for (const p of people.values()) animate(p, now, dt, speakerX);
+  // Quem está com a palavra: o mais alto, e continua sendo por um instante depois de parar (pausas entre frases).
+  let loud = null;
+  for (const p of people.values()) if (p.online && (p.jaw || 0) > 0.12 && (!loud || p.jaw > loud.jaw)) loud = p;
+  if (loud) { if (!floor || floor === loud || loud.jaw > (floor.jaw || 0) + 0.25) floor = loud; floorAt = now; }
+  else if (floor && (now - floorAt > 1400 || !people.has(floor.id))) floor = null;
+  for (const p of people.values()) animate(p, now, dt, floor);
   renderer.render(scene, camera);
 }
 function loop(now) {
@@ -436,6 +498,6 @@ function measure() {
   if (api.onPose && now - lastSent > 80) { lastSent = now; api.onPose(mine); }
 }
 
-const api = { get pose() { return mine; }, shot: () => { draw(performance.now()); return canvas.toDataURL('image/jpeg', 0.88); }, CAST, mount, unmount, sync, merge, shelf: shelfList, watch, unwatch, onPose: null, get mounted() { return !!renderer; }, get people() { return people; } };
+const api = { pause: () => { cancelAnimationFrame(raf); raf = 0; }, step: (now) => draw(now), get pose() { return mine; }, shot: (now) => { draw(now === undefined ? performance.now() : now); return canvas.toDataURL('image/jpeg', 0.88); }, CAST, mount, unmount, sync, merge, shelf: shelfList, watch, unwatch, onPose: null, get mounted() { return !!renderer; }, get people() { return people; } };
 T.cena = api;
 window.dispatchEvent(new Event('brains-cena'));
