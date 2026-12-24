@@ -1,26 +1,29 @@
 # Brains
 
-Chamadas em que cada pessoa aparece como um personagem 3D que copia o rosto dela ao vivo.
+Chamadas de voz, vídeo e chat em que cada pessoa pode aparecer como um personagem 3D que copia o rosto dela ao vivo.
 
-Este repositório guarda, por enquanto, o **protótipo do Face Link**: uma página em que a câmera move as expressões e a cabeça de um personagem. Ainda não é uma chamada: cada pessoa vê só o próprio personagem.
+**Abrir:** https://djsxan.github.io/brains/ (Chrome ou Edge)
 
-## Testar
+## Como usar
 
-Abra a página publicada no GitHub Pages em Chrome ou Edge, clique em **Ligar a câmera** e permita o acesso. Sem câmera, o personagem fica em modo demonstração.
+1. Escreva seu nome, clique em **Criar** e depois em **Entrar na sala**.
+2. Copie o link de convite e mande para os amigos.
+3. Na engrenagem, em **Vídeo > Aparecer como**, escolha um personagem. Ligue a câmera.
 
-A imagem da câmera não sai do aparelho: o rastreio facial roda no navegador.
+Com um personagem escolhido, a imagem da sua câmera não sai do aparelho: ela só mede o seu rosto, e o que os amigos recebem é o vídeo do personagem.
 
 ## Como funciona
 
-- `index.html` e `app.js`: a página e a lógica (JavaScript puro, sem etapa de build).
-- `models/face_landmarker.task`: modelo do MediaPipe Face Landmarker, que mede 52 expressões e a pose da cabeça.
-- `avatars/*.glb`: cinco personagens com as mesmas 52 expressões (padrão ARKit). Cada medida da câmera move a expressão de mesmo nome.
-- `vendor/`: three.js e MediaPipe Tasks Vision, copiados dos pacotes oficiais do npm.
+- A chamada (voz, vídeo, tela, chat, música) vem do Brainstorm Telepatia: ligação direta entre os aparelhos por WebRTC, com o encontro inicial por servidores MQTT públicos e mensagens cifradas pelo código da sala. Não há servidor próprio.
+- `js/avatar.js` é o Face Link: o MediaPipe Face Landmarker mede 52 expressões e a pose da cabeça, esses números movem as expressões de mesmo nome (padrão ARKit) no personagem, e o desenho vira a faixa de vídeo enviada no lugar da câmera.
+- `avatars/*.glb`: os personagens. `models/`: o modelo de rastreio. `vendor/`: three.js, MediaPipe Tasks Vision e MQTT.js.
+- Sem etapa de build: JavaScript puro. Para rodar localmente, sirva a pasta por HTTP (`python -m http.server`).
 
-Para rodar localmente, sirva a pasta por HTTP, por exemplo `python -m http.server`, e abra `http://localhost:8000`.
+Ao publicar uma mudança, troque o valor `brains-0.1.0` no `index.html` e no `version.json` para os navegadores buscarem os arquivos novos.
 
 ## Créditos e licenças
 
-- [three.js](https://github.com/mrdoob/three.js) 0.188.0, licença MIT.
+- Chamada, chat e áudio: [Brainstorm Telepatia](https://github.com/GuigaToledo/brainstorm-telepatia), de Guiga Toledo, usado com autorização dele.
+- [three.js](https://github.com/mrdoob/three.js) 0.188.0 e [MQTT.js](https://github.com/mqttjs/MQTT.js), licença MIT.
 - [MediaPipe Tasks Vision](https://www.npmjs.com/package/@mediapipe/tasks-vision) 1.5.0 e o modelo Face Landmarker, do Google, licença Apache 2.0.
-- Personagem gerado com o [MPFB / MakeHuman](https://github.com/makehumancommunity/mpfb2); malha, pele, cabelo, roupa e expressões faciais vêm de pacotes da comunidade MakeHuman publicados em CC0.
+- Personagens gerados com o [MPFB / MakeHuman](https://github.com/makehumancommunity/mpfb2); malha, pele, cabelo, roupa e expressões faciais vêm de pacotes da comunidade MakeHuman publicados em CC0.

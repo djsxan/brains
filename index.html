@@ -1,72 +1,387 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Brains: protótipo do Face Link</title>
-<meta name="claude:search" content="Protótipo do Face Link do Brains. A pessoa liga a câmera e um personagem 3D, escolhido entre cinco, copia as expressões e o movimento da cabeça dela em tempo real, sobre um fundo de rio na floresta com painéis de vidro. Teste de avatar com rastreio facial, parecido com um filtro de rosto ou VTuber.">
-<style>
-:root{--ink:#ffffff;--soft:#dff5ee;--accent:#7dffe0;--glass:#06201d5c;--edge:#d6fff566;--deep:#06201d}
-*{box-sizing:border-box}
-html,body{height:100%;margin:0}
-body{background:#143d31 url(bg/rio.jpg) center/cover no-repeat fixed;color:var(--ink);font:16px/1.4 'Outfit',system-ui,sans-serif;overflow:hidden}
-button{font:inherit;cursor:pointer}
-.glass{background:var(--glass);-webkit-backdrop-filter:blur(10px) saturate(170%);backdrop-filter:blur(10px) saturate(170%);border:1px solid var(--edge);box-shadow:inset 0 1px 0 #ffffff66,0 16px 36px #02100e80}
-@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-</style>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@200;300;400;500;600&display=swap">
-<script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b2a26">
+<meta name="numero" content="0.1.0">
+<meta name="versao" content="brains-0.1.0">
+<meta name="referrer" content="no-referrer">
+<!-- Scripts só do próprio site e dos players de música (YouTube, SoundCloud, Spotify):
+     um script injetado por outro caminho não roda. 'unsafe-eval': o player do Spotify usa eval.
+     worker-src blob:: o MQTT mantém a conexão viva num Worker criado pela própria página. -->
+<meta http-equiv="Content-Security-Policy" content="script-src 'self' 'unsafe-eval' https://*.youtube.com https://*.ytimg.com https://*.soundcloud.com https://*.sndcdn.com https://*.spotify.com https://*.spotifycdn.com https://*.scdn.co; worker-src 'self' blob:; object-src 'none'; base-uri 'self'">
+<title>Brains</title>
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Brains">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="icon" href="img/icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="style.css?v=brains-0.1.0">
 </head>
 <body>
+<svg xmlns="http://www.w3.org/2000/svg" style="display:none">
+  <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3M8 21h8"/></symbol>
+  <symbol id="i-mic-off" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3M8 21h8M4 3l16 18"/></symbol>
+  <symbol id="i-head" viewBox="0 0 24 24"><path d="M4 15v-3a8 8 0 0 1 16 0v3"/><rect x="3" y="14" width="4" height="6" rx="2"/><rect x="17" y="14" width="4" height="6" rx="2"/></symbol>
+  <symbol id="i-head-off" viewBox="0 0 24 24"><path d="M4 15v-3a8 8 0 0 1 16 0v3"/><rect x="3" y="14" width="4" height="6" rx="2"/><rect x="17" y="14" width="4" height="6" rx="2"/><path d="M4 3l16 18"/></symbol>
+  <symbol id="i-cam" viewBox="0 0 24 24"><rect x="3" y="6" width="12" height="12" rx="2"/><path d="M15 10l6-3v10l-6-3"/></symbol>
+  <symbol id="i-cam-off" viewBox="0 0 24 24"><rect x="3" y="6" width="12" height="12" rx="2"/><path d="M15 10l6-3v10l-6-3M4 3l16 18"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9L7 7M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></symbol>
+  <symbol id="i-leave" viewBox="0 0 24 24"><path d="M3 15c0-8 18-8 18 0v2l-5-1v-3c-2-1-6-1-8 0v3l-5 1z"/></symbol>
+  <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-1 1M14 10a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l1-1"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-screen" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4M9 11l3-3 3 3M12 8v5"/></symbol>
+  <symbol id="i-clip" viewBox="0 0 24 24"><path d="M20 11l-8 8a5 5 0 0 1-7-7l9-9a3.5 3.5 0 0 1 5 5l-9 9a2 2 0 0 1-3-3l8-8"/></symbol>
+  <symbol id="i-chat" viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></symbol>
+  <symbol id="i-music" viewBox="0 0 24 24"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></symbol>
+  <symbol id="i-cast" viewBox="0 0 24 24"><path d="M4 10v4h3l5 4V6L7 10zM15.5 9a4 4 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/></symbol>
+  <symbol id="i-expand"viewBox="0 0 24 24"><path d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5"/></symbol>
+</svg>
 
-<style>
-#stage{position:fixed;inset:0;width:100%;height:100%;display:block}
-header{position:fixed;left:24px;right:24px;top:20px;display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;pointer-events:none}
-header>*{pointer-events:auto}
-.brand{display:flex;align-items:center;gap:12px;padding:8px 22px 8px 12px;border-radius:999px}
-.brand strong{font-size:24px;font-weight:300;letter-spacing:7px}
-.tag{padding:10px 20px;border-radius:999px;font-weight:300}
-</style>
-<canvas id="stage" aria-label="Personagem 3D"></canvas>
-<header>
-  <div class="brand glass">
-    <svg viewBox="0 0 48 40" width="42" height="34" role="img" aria-label="Logo Brains"><path d="M24 6C20 1 11 2 10 9C4 9 2 16 6 20C2 24 5 32 12 31C14 37 22 37 24 32C26 37 34 37 36 31C43 32 46 24 42 20C46 16 44 9 38 9C37 2 28 1 24 6Z" fill="#ff7fbf" stroke="#ffd0e8" stroke-width="1.5" stroke-linejoin="round"/><path d="M24 7V32M14 14c4 0 5 3 3 6M34 14c-4 0-5 3-3 6M12 24c3-2 6-1 7 2M36 24c-3-2-6-1-7 2" fill="none" stroke="#b02a72" stroke-width="2" stroke-linecap="round"/></svg>
-    <strong>BRAINS</strong>
+<div id="app">
+  <nav id="rail" aria-label="Salas recentes">
+    <button id="rail-new" class="rail-btn" title="Nova sala"><svg class="ico"><use href="#i-plus"/></svg></button>
+    <div id="rail-rooms"></div>
+  </nav>
+
+  <aside id="sidebar">
+    <header>
+      <span class="side-head"><strong id="side-title">Brains</strong> <small class="version" data-version></small></span>
+      <button id="copy-link" class="icon-btn" title="Copiar link de convite" hidden><svg class="ico"><use href="#i-link"/></svg></button>
+    </header>
+    <div id="channel">
+      <div id="text-channels" hidden>
+        <div class="channel-name">Canais de texto <button type="button" id="add-channel" class="icon-btn" title="Criar canal"><svg class="ico"><use href="#i-plus"/></svg></button></div>
+        <form id="new-channel" hidden autocomplete="off"><input id="new-channel-name" maxlength="24" placeholder="nome do canal"><button class="btn small">Criar</button></form>
+        <ul id="channel-list"></ul>
+      </div>
+      <button type="button" class="channel-btn active" id="voice-channel">🎙️ Sala de voz</button>
+      <ul id="members"></ul>
+      <p id="side-empty" class="muted-text">Entre em uma sala para ver quem está nela.</p>
+    </div>
+    <div id="status" hidden><span class="dot"></span><span id="status-text"></span><span class="call-time" title="Tempo de chamada" data-call-time></span></div>
+    <div id="user-panel">
+      <div class="avatar" id="me-avatar">?</div>
+      <div class="me-name"><strong id="me-name">Você</strong><small id="me-mode">fora da sala</small></div>
+      <button class="icon-btn" data-act="mute" title="Microfone"><svg class="ico"><use href="#i-mic"/></svg></button>
+      <button class="icon-btn" data-act="deaf" title="Áudio dos outros"><svg class="ico"><use href="#i-head"/></svg></button>
+      <button class="icon-btn" data-act="settings" title="Voz e vídeo"><svg class="ico"><use href="#i-gear"/></svg></button>
+    </div>
+  </aside>
+
+  <main id="main">
+    <section id="lobby">
+      <form id="join-form" autocomplete="off">
+        <img src="img/icon-192.png" alt="" width="84" height="84">
+        <h1>Brains <small class="version" data-version></small></h1>
+        <p>Chamadas em que você aparece como um personagem.</p>
+        <div id="downloads" hidden>
+          <span class="muted-text">Baixar o aplicativo:</span>
+          <a class="btn download" id="dl-windows" href="https://github.com/GuigaToledo/brains/releases/latest/download/BrainstormTelepatia-Setup.exe">⬇ Windows <small>151 MB</small></a>
+          <a class="btn download" id="dl-android" href="https://github.com/GuigaToledo/brains/releases/latest/download/BrainstormTelepatia.apk">⬇ Android <small>APK</small></a>
+        </div>
+        <div id="account" hidden>
+          <button type="button" class="btn google" id="google-in">
+            <svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.4 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.9 6.2C12.4 13.7 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.1 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.4c-.5 2.9-2.2 5.3-4.6 6.9l7.4 5.8c4.3-4 6.9-9.9 6.9-17.2z"/><path fill="#FBBC05" d="M10.5 28.6c-.5-1.4-.8-3-.8-4.6s.3-3.2.8-4.6l-7.9-6.2C.9 16.5 0 20.1 0 24s.9 7.500 2.600 10.800l7.900-6.200z"/><path fill="#34A853" d="M24 48c6.500 0 11.900-2.100 15.900-5.800l-7.400-5.800c-2.200 1.400-4.900 2.300-8.500 2.300-6.300 0-11.600-4.200-13.5-9.9l-7.900 6.200C6.500 42.600 14.600 48 24 48z"/></svg>
+            Entrar com Google
+          </button>
+          <div id="account-user" hidden>
+            <div class="avatar" id="account-photo"></div>
+            <span><strong id="account-name"></strong><small id="account-email" class="muted-text"></small></span>
+            <button type="button" class="btn" id="google-out">Sair</button>
+          </div>
+        </div>
+        <label>Seu nome
+          <input id="in-name" maxlength="32" required placeholder="Como os amigos vão te ver">
+        </label>
+        <label>Código da sala
+          <span class="row">
+            <input id="in-room" maxlength="60" required placeholder="cole o código ou crie um novo">
+            <button type="button" id="new-code" class="btn">Criar</button>
+          </span>
+        </label>
+        <button type="submit" class="btn primary big">Entrar na sala</button>
+        <button type="button" class="btn ghost" data-act="settings">Testar microfone, fone e câmera</button>
+        <p class="muted-text">Quem tiver o código ou o link entra na sala. Compartilhe só com seus amigos.</p>
+        <p id="lobby-error" class="error" role="alert"></p>
+        <p id="ios-hint" class="hint" hidden><strong>Instalar no iPhone:</strong> no Safari, toque em <em>Compartilhar</em> e depois em <em>Adicionar à Tela de Início</em>.</p>
+      </form>
+    </section>
+
+    <section id="music" hidden aria-label="Música">
+      <div id="music-player"></div>
+      <div id="music-side">
+        <div id="music-now"><strong id="music-title"></strong><small id="music-by" class="muted-text"></small></div>
+        <div id="music-buttons">
+          <button type="button" class="btn small" id="music-prev" title="Anterior">⏮</button>
+          <button type="button" class="btn small" id="music-toggle" title="Tocar ou pausar">▶</button>
+          <button type="button" class="btn small" id="music-next" title="Pular">⏭</button>
+          <button type="button" class="btn small" id="music-stop" title="Parar e limpar a fila">⏹</button>
+          <input type="range" id="music-vol" min="0" max="100" aria-label="Volume da música (só para você)">
+        </div>
+        <form id="music-form" autocomplete="off"><input id="music-input" maxlength="500" placeholder="link ou nome da música"><button class="btn small primary">Adicionar</button></form>
+        <details id="music-details"><summary id="music-count">Fila</summary><ol id="music-queue"></ol></details>
+        <details><summary>Buscar pelo nome (opcional)</summary>
+          <input id="music-key" type="password" autocomplete="off" placeholder="Chave da API do YouTube">
+          <small class="muted-text">Com uma chave gratuita da "YouTube Data API v3" dá para pedir músicas pelo nome. Ela fica só neste aparelho.</small>
+        </details>
+      </div>
+    </section>
+
+    <section id="chat" hidden>
+      <header>
+        <button type="button" class="btn small" id="chat-back">← Sala</button>
+        <strong id="chat-title"># geral</strong>
+      </header>
+      <div id="chat-scroll">
+        <p id="chat-empty" class="muted-text">Nenhuma mensagem ainda. As mensagens ficam guardadas nos aparelhos de quem participa.</p>
+        <div id="chat-list"></div>
+      </div>
+      <div id="record-bar" hidden>
+        <span class="rec-dot"></span> Gravando <strong id="record-time">0:00</strong>
+        <button type="button" class="btn" id="record-cancel">Cancelar</button>
+        <button type="button" class="btn primary" id="record-send">Enviar</button>
+      </div>
+      <div id="composer">
+        <input type="file" id="chat-file" multiple hidden>
+        <button type="button" class="icon-btn" id="chat-attach" title="Enviar foto, vídeo ou arquivo"><svg class="ico"><use href="#i-clip"/></svg></button>
+        <button type="button" class="icon-btn" id="chat-voice" title="Gravar mensagem de voz"><svg class="ico"><use href="#i-mic"/></svg></button>
+        <textarea id="chat-input" rows="1" maxlength="4000"></textarea>
+        <button type="button" class="btn primary" id="chat-send">Enviar</button>
+      </div>
+    </section>
+
+    <section id="call" hidden>
+      <div class="call-clock" title="Tempo de chamada">⏱ <span data-call-time></span></div>
+      <div id="grid"></div>
+      <p id="alone" class="muted-text">Você está só na sala. <button type="button" class="link" id="copy-link-2">Copie o link de convite</button> e mande para os amigos.</p>
+      <div id="controls">
+        <button class="ctl" data-act="mute" title="Microfone"><svg class="ico"><use href="#i-mic"/></svg></button>
+        <button class="ctl" data-act="deaf" title="Áudio dos outros"><svg class="ico"><use href="#i-head"/></svg></button>
+        <button class="ctl" data-act="cam" title="Câmera"><svg class="ico"><use href="#i-cam-off"/></svg></button>
+        <button class="ctl" data-act="screen" title="Compartilhar tela"><svg class="ico"><use href="#i-screen"/></svg></button>
+        <button class="ctl" data-act="appaudio" title="Transmitir o som de outro programa"><svg class="ico"><use href="#i-cast"/></svg></button>
+        <button class="ctl" id="open-music" type="button" title="Música"><svg class="ico"><use href="#i-music"/></svg></button>
+        <button class="ctl" id="open-chat" type="button" title="Chat"><svg class="ico"><use href="#i-chat"/></svg><b class="badge" id="chat-badge" hidden></b></button>
+        <button class="ctl" id="open-theater" type="button" title="Tela cheia"><svg class="ico"><use href="#i-expand"/></svg></button>
+        <button class="ctl" data-act="settings" title="Voz e vídeo"><svg class="ico"><use href="#i-gear"/></svg></button>
+        <button class="ctl danger" data-act="leave" title="Sair da sala"><svg class="ico"><use href="#i-leave"/></svg></button>
+        <button class="ctl talk" id="ptt-btn" hidden>Segure para falar</button>
+      </div>
+    </section>
+  </main>
+</div>
+
+<div id="settings" role="dialog" aria-modal="true" aria-label="Voz e vídeo" hidden>
+  <div class="sheet">
+    <header>
+      <h2>Voz e vídeo</h2>
+      <button id="close-settings" class="btn">Fechar (Esc)</button>
+    </header>
+    <p id="settings-error" class="error" role="alert"></p>
+
+    <div class="cols">
+      <label>Dispositivo de entrada (microfone)
+        <select id="sel-mic"></select>
+        <small id="mic-warning" class="error" role="alert"></small>
+      </label>
+      <label>Dispositivo de saída (fone / caixa)
+        <select id="sel-out"></select>
+        <small id="out-note" class="muted-text"></small>
+      </label>
+      <label>Volume de entrada <output id="out-ingain"></output>
+        <input type="range" id="rng-ingain" min="0" max="300" step="5">
+      </label>
+      <label>Volume de saída <output id="out-outvol"></output>
+        <input type="range" id="rng-outvol" min="0" max="100" step="1">
+      </label>
+      <label>Canal da entrada (placas de áudio)
+        <select id="sel-channel">
+          <option value="mix">Misturar os dois canais</option>
+          <option value="left">Somente entrada 1 (esquerdo)</option>
+          <option value="right">Somente entrada 2 (direito)</option>
+        </select>
+        <small id="channel-note" class="muted-text"></small>
+      </label>
+      <div class="field">Teste de saída
+        <button type="button" class="btn" id="test-out">Tocar som de teste</button>
+      </div>
+    </div>
+
+    <h3>Teste de microfone</h3>
+    <div class="row">
+      <button type="button" class="btn primary" id="test-mic">Ouvir meu microfone</button>
+      <div id="meter"><div id="meter-fill"></div><div id="meter-mark"></div></div>
+    </div>
+    <small class="muted-text">Use fone de ouvido durante o teste para não dar microfonia.</small>
+
+    <h3>Modo de entrada</h3>
+    <div class="radios">
+      <label><input type="radio" name="mode" value="voice"> Detecção de voz</label>
+      <label><input type="radio" name="mode" value="ptt"> Aperte para falar</label>
+      <label><input type="radio" name="mode" value="open"> Sempre aberto</label>
+    </div>
+    <label id="row-threshold">Sensibilidade: abre acima de <output id="out-threshold"></output>
+      <input type="range" id="rng-threshold" min="-80" max="-10" step="1">
+    </label>
+    <div id="row-ptt" class="row">
+      <button type="button" class="btn" id="set-ptt"></button>
+      <small class="muted-text">A tecla funciona enquanto a janela do Brains estiver em foco.</small>
+    </div>
+
+    <h3>Tratamento de voz</h3>
+    <label class="check"><input type="checkbox" id="chk-echo"> Cancelamento de eco</label>
+    <label class="check"><input type="checkbox" id="chk-noise"> Supressão de ruído</label>
+    <label class="check"><input type="checkbox" id="chk-agc"> Ganho automático</label>
+    <small class="muted-text">Com placa de áudio ou microfone profissional, desligue os três para ter o som puro (e usar os dois canais separados).</small>
+
+    <h3>Microfonia</h3>
+    <label class="check"><input type="checkbox" id="chk-feedback"> Anti-microfonia automática</label>
+    <small class="muted-text">Quando percebe um apito contínuo no seu microfone, abaixa só aquela frequência por 5 minutos. Assobiar ou segurar uma nota pura também pode acionar.</small>
+    <div class="row">
+      <small id="notch-list" class="muted-text">Nenhuma frequência abaixada.</small>
+      <button type="button" class="btn small" id="notch-release" hidden>Liberar agora</button>
+    </div>
+
+    <h3>Falhas na internet</h3>
+    <label>Folga do som recebido
+      <select id="sel-buffer">
+        <option value="0">Mínima (menos atraso, pode estalar)</option>
+        <option value="200">Normal (recomendado)</option>
+        <option value="500">Alta (internet instável)</option>
+        <option value="1000">Máxima (1 segundo de atraso)</option>
+      </select>
+    </label>
+    <label class="check"><input type="checkbox" id="chk-autoreplay"> Tocar sozinho os trechos recuperados</label>
+    <small class="muted-text">Quando a conexão engasga, o que seu amigo falou é buscado de novo e fica disponível em um aviso. Também há "ouvir de novo" embaixo do nome de cada um.</small>
+
+    <h3>Vídeo</h3>
+    <div class="cols">
+      <label>Câmera
+        <select id="sel-cam"></select>
+      </label>
+      <label>Aparecer como
+        <select id="sel-avatar">
+          <option value="">Eu mesmo (câmera)</option>
+          <option value="capita">A Capitã</option>
+          <option value="forasteiro">O Forasteiro</option>
+          <option value="cientista">A Cientista</option>
+          <option value="viajante">A Viajante</option>
+          <option value="diplomata">A Diplomata</option>
+        </select>
+      </label>
+      <label>Qualidade
+        <select id="sel-quality">
+          <option value="360">360p (internet fraca)</option>
+          <option value="480">480p</option>
+          <option value="720">720p (recomendado)</option>
+          <option value="1080">1080p</option>
+        </select>
+      </label>
+    </div>
+    <div id="preview-box">
+      <video id="preview" autoplay playsinline muted></video>
+      <button type="button" class="btn" id="test-cam">Ver prévia da câmera</button>
+    </div>
+    <label class="check"><input type="checkbox" id="chk-mirror"> Espelhar minha imagem (só para mim)</label>
+    <label class="check"><input type="checkbox" id="chk-mini-chat"> Mostrar o chat por cima do vídeo na janela pequena</label>
+
+    <h3>Transmissão de tela</h3>
+    <label>Qualidade que você envia
+      <select id="sel-screen"></select>
+    </label>
+    <small class="muted-text">Se alguém tiver lag, a imagem (tela e câmera) baixa sozinha só para essa pessoa e volta quando melhorar. O som nunca baixa: vai sempre no máximo.</small>
+
+    <div id="gpu-row" hidden>
+      <label class="check"><input type="checkbox" id="chk-gpu"> Desenhar a tela pela placa de vídeo</label>
+      <small class="muted-text">Desligado evita partes da tela piscando de preto. Ligado usa menos processador. O programa reinicia ao mudar.</small>
+    </div>
+
+    <details id="logs-box">
+      <summary>Registros (para investigar problemas)</summary>
+      <small class="muted-text">O que aconteceu na chamada: conexões, microfone, câmera, qualidade e erros. Não guarda o código da sala, mensagens nem endereços de internet.</small>
+      <textarea id="logs-view" readonly rows="14" spellcheck="false" aria-label="Registros"></textarea>
+      <div class="row wrap">
+        <button type="button" class="btn small" id="logs-copy">Copiar tudo</button>
+        <button type="button" class="btn small" id="logs-save">Salvar arquivo</button>
+        <button type="button" class="btn small" id="logs-open" hidden>Abrir pasta</button>
+        <button type="button" class="btn small" id="logs-clear">Limpar</button>
+      </div>
+    </details>
+
+    <details>
+      <summary>Avançado: retransmissor (TURN)</summary>
+      <small class="muted-text">Algumas redes (principalmente internet móvel) não deixam ligar direto: a voz passa pelo servidor, mas sem vídeo. Para ter vídeo, uma pessoa preenche aqui os dados de um serviço TURN: aplica na hora e vale para a sala toda.</small>
+      <div class="cols">
+        <label>Endereço <input id="turn-url" placeholder="turn:servidor:80, turns:servidor:443"></label>
+        <label>Usuário <input id="turn-user" autocomplete="off"></label>
+        <label>Senha <input id="turn-pass" type="password" autocomplete="off"></label>
+      </div>
+    </details>
   </div>
-  <div class="tag glass">Protótipo · Face Link · <span id="who">A Capitã</span></div>
-</header>
+</div>
 
-<style>
-#panel{position:fixed;left:24px;bottom:24px;width:300px;max-width:calc(100vw - 48px);padding:18px 20px;border-radius:26px;display:flex;flex-direction:column;gap:12px}
-#panel h1{margin:0;font-size:13px;font-weight:500;letter-spacing:4px}
-#status{margin:0;font-weight:300;color:var(--soft);min-height:2.8em}
-.meter{display:flex;align-items:center;gap:10px;font-size:14px;font-weight:300}
-.meter span{flex:0 0 64px}
-.meter i{flex:1;height:5px;border-radius:999px;background:#ffffff40;overflow:hidden}
-.meter b{display:block;height:5px;width:0;border-radius:999px;background:var(--accent)}
-#go{min-height:48px;border-radius:999px;border:0;background:var(--accent);color:var(--deep);font-weight:600;letter-spacing:1px}
-#go[disabled]{opacity:.55;cursor:default}
-#mirror{min-height:44px;border-radius:999px;border:1px solid #d6fff580;background:#c8fff01f;color:#fff}
-#cam{position:fixed;right:24px;bottom:24px;width:220px;aspect-ratio:4/3;border-radius:22px;overflow:hidden;display:none}
-#cam video{width:100%;height:100%;object-fit:cover;transform:scaleX(-1);display:block}
-#cast{display:flex;flex-wrap:wrap;gap:8px}
-#cast button{width:46px;height:46px;padding:0;border-radius:50%;overflow:hidden;border:2px solid #d6fff580;background:#06201d}
-#cast button[aria-pressed=true]{border-color:var(--accent);box-shadow:0 0 0 4px #7dffe02e}
-#cast img{width:100%;height:100%;object-fit:cover;display:block}
-#cam small{position:absolute;left:10px;top:8px;padding:2px 10px;border-radius:999px;background:#06201dcc;font-size:12px}
-</style>
-<section id="panel" class="glass" aria-label="Face Link">
-  <h1>FACE LINK</h1>
-  <div id="cast" role="group" aria-label="Personagem"></div>
-  <p id="status" role="status">Carregando o personagem…</p>
-  <div class="meter"><span>Boca</span><i><b id="m-jaw"></b></i></div>
-  <div class="meter"><span>Sorriso</span><i><b id="m-smile"></b></i></div>
-  <div class="meter"><span>Olhos</span><i><b id="m-eyes"></b></i></div>
-  <button id="go" type="button" disabled>Ligar a câmera</button>
-  <button id="mirror" type="button" aria-pressed="true">Sua câmera: mostrando</button>
-</section>
-<div id="cam" class="glass"><video id="video" playsinline muted></video><small>só você vê</small></div>
+<div id="theater-bar">
+  <button type="button" class="btn small" id="theater-prev" title="Tela anterior (seta esquerda)">‹</button>
+  <span id="theater-name"></span>
+  <button type="button" class="btn small" id="theater-next" title="Próxima tela (seta direita)">›</button>
+  <button type="button" class="btn small" id="theater-all" title="Todas juntas (tecla T)">Todas</button>
+  <button type="button" class="btn small" id="theater-chat" title="Abrir ou fechar o chat">💬 Chat</button>
+  <button type="button" class="btn small" id="theater-exit" title="Sair (Esc)">Sair</button>
+</div>
 
-<script type="module" src="app.js"></script>
+<div id="mini-chat">
+  <div id="mini-chat-list" aria-live="polite"></div>
+  <form id="mini-chat-form" autocomplete="off"><input id="mini-chat-input" maxlength="4000" placeholder="Escrever no #geral" aria-label="Escrever no chat"></form>
+</div>
+
+<div id="mini-bar">
+  <button class="icon-btn" id="mini-chat-toggle" title="Chat por cima do vídeo"><svg class="ico"><use href="#i-chat"/></svg></button>
+  <button class="icon-btn" data-act="mute" title="Microfone"><svg class="ico"><use href="#i-mic"/></svg></button>
+  <button class="icon-btn" id="mini-expand" title="Voltar à janela grande"><svg class="ico"><use href="#i-expand"/></svg></button>
+</div>
+
+<div id="recovery" role="status" hidden>
+  <span id="recovery-text"></span>
+  <button type="button" class="btn small primary" id="recovery-play">▶ Ouvir</button>
+  <button type="button" class="icon-btn" id="recovery-close" title="Dispensar">✕</button>
+</div>
+
+<div id="app-picker" role="dialog" aria-modal="true" aria-label="Escolher o programa" hidden>
+  <div class="sheet">
+    <header><h2>De qual programa?</h2><button type="button" class="btn" id="app-picker-cancel">Cancelar</button></header>
+    <p class="muted-text">Os amigos ouvirão o som desse programa pelo participante "Música" e podem ajustar o volume. Você continua ouvindo normalmente.</p>
+    <div id="app-picker-list"></div>
+  </div>
+</div>
+
+<div id="update" role="status" hidden>
+  <span id="update-text"></span>
+  <button type="button" class="btn small primary" id="update-now"></button>
+  <button type="button" class="icon-btn" id="update-close" title="Depois">✕</button>
+</div>
+<button type="button" class="btn primary" id="sound-on" hidden>🔊 Toque para ativar o som</button>
+
+<div id="toast" role="status"></div>
+
+<script src="vendor/mqtt.min.js?v=brains-0.1.0"></script>
+<script src="js/logs.js?v=brains-0.1.0"></script>
+<script src="js/config.js?v=brains-0.1.0"></script>
+<script src="js/login.js?v=brains-0.1.0"></script>
+<script src="js/media.js?v=brains-0.1.0"></script>
+<script src="js/quality.js?v=brains-0.1.0"></script>
+<script src="js/net.js?v=brains-0.1.0"></script>
+<script src="js/chat.js?v=brains-0.1.0"></script>
+<script src="js/chat-ui.js?v=brains-0.1.0"></script>
+<script src="js/music.js?v=brains-0.1.0"></script>
+<script src="js/recovery.js?v=brains-0.1.0"></script>
+<script src="js/appaudio.js?v=brains-0.1.0"></script>
+<script src="js/update.js?v=brains-0.1.0"></script>
+<script src="js/fallback.js?v=brains-0.1.0"></script>
+<script src="js/app.js?v=brains-0.1.0"></script>
+<script type="module" src="js/avatar.js?v=brains-0.1.0"></script>
 </body>
 </html>
