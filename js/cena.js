@@ -206,16 +206,23 @@ function listen(p) {
   } catch (err) { log('sem medidor de voz: ' + err.message); }
 }
 // Abertura da boca e formato (mais "ó" com graves, mais "ê" com agudos), a partir do som.
+// O volume é medido na onda em si. O ruído de fundo de cada pessoa é aprendido e descontado, para a boca
+// fechar de verdade entre uma fala e outra.
 function hear(p) {
   p.jaw = p.round = p.wide = 0;
   if (!p.analyser) return;
+  if (!p.wave) { p.wave = new Float32Array(p.analyser.fftSize); p.noise = 0.004; }
+  p.analyser.getFloatTimeDomainData(p.wave);
+  let sum = 0; for (let i = 0; i < p.wave.length; i++) sum += p.wave[i] * p.wave[i];
+  const rms = Math.sqrt(sum / p.wave.length);
+  p.noise = rms < p.noise ? rms * 0.3 + p.noise * 0.7 : Math.min(0.03, p.noise * 1.0015 + 1e-6);      // desce rápido, sobe bem devagar
+  const gate = Math.max(0.01, p.noise * 3), db = 20 * Math.log10(Math.max(rms, 1e-5) / gate);
+  if (db <= 0) return;
+  const loud = clamp(db / 20);                           // 20 dB acima do piso: boca toda aberta
   p.analyser.getByteFrequencyData(p.bins);
-  const hz = audioCtx.sampleRate / 512, band = (a, b) => { let s = 0, i0 = Math.round(a / hz), i1 = Math.round(b / hz); for (let i = i0; i < i1; i++) s += p.bins[i]; return s / (i1 - i0) / 255; };
-  const low = band(180, 700), mid = band(700, 2500), high = band(2500, 6000);
-  const loud = clamp((low * 0.9 + mid * 1.2 + high * 0.6 - 0.22) * 1.9);
-  if (loud < 0.06) return;
-  const sum = low + mid + high + 1e-3;
-  p.jaw = clamp(loud * 1.15); p.round = clamp((low / sum - 0.36) * 3) * loud; p.wide = clamp((high / sum - 0.2) * 3.5) * loud;
+  const hz = audioCtx.sampleRate / 512, band = (a, b) => { let t = 0, i0 = Math.round(a / hz), i1 = Math.round(b / hz); for (let i = i0; i < i1; i++) t += Math.pow(10, (p.bins[i] / 255 * 70 - 100) / 20); return t / (i1 - i0); };
+  const low = band(180, 700), mid = band(700, 2500), high = band(2500, 6000), all = low + mid + high + 1e-9;
+  p.jaw = loud; p.round = clamp((low / all - 0.55) * 3) * loud; p.wide = clamp((high / all - 0.12) * 4) * loud;
 }
 
 // ---------- quem está na prateleira ----------
@@ -523,41 +530,58 @@ function setShow(patch) {
   const was = directing(); Object.assign(show, patch); paintSign();
   if (was !== directing()) { shot = null; if (!directing() && camera) { camera.position.copy(wide.pos); camera.lookAt(wide.look); if (api.onShot) api.onShot('fora', '', false); arrange(); } }
 }
+// Regras tiradas de como se dirige programa de entrevista e podcast com várias câmeras:
+//  - poucas posições de câmera e sempre as mesmas (uma fechada e uma média por pessoa, mais o plano aberto);
+//  - cada pessoa é filmada sempre do mesmo lado, o de dentro, para ninguém "trocar de lado" na tela;
+//  - a câmera fica em quem fala; não corta para quem só soltou um "aham";
+//  - nenhum plano dura menos que alguns segundos; fala longa segura o plano e só de vez em quando abre uma reação;
+//  - muita gente falando junto ou troca rápida: plano aberto;
+//  - na mesma pessoa, só troca de plano mudando bem o tamanho do quadro.
+const PACE = { take: 1500, min: 4000, hold: [9000, 15000], react: [3000, 4200], wideHold: [6000, 9000], tour: [6000, 9000] };
+const between = ([a, b]) => a + Math.random() * (b - a);
+let swaps = [], overlap = 0;
 function cut(kind, p, q, now, dur) {
   const t12 = Math.tan(THREE.MathUtils.degToRad(12)), aspect = camera.aspect;
-  if (kind === 'aberto' || !p) shot = { kind: 'aberto', subj: null, at: now, dur: dur || 3500, a: wide.pos.clone(), b: wide.pos.clone().lerp(wide.look, 0.07), look: wide.look.clone() };
+  if (kind === 'aberto' || !p) shot = { kind: 'aberto', subj: null, at: now, dur: dur || between(PACE.wideHold), a: wide.pos.clone(), b: wide.pos.clone().lerp(wide.look, 0.04), look: wide.look.clone() };
   else {
     const c = new THREE.Vector3(p.x, p.y - 0.115, 0);
-    let half = kind === 'close' ? 0.2 : 0.31;                                   // meia altura do quadro, em metros
+    let half = kind === 'close' ? 0.21 : 0.33;                                  // meia altura do quadro, em metros
     if (q) { c.set((p.x + q.x) / 2, (p.y + q.y) / 2 - 0.1, 0); half = Math.max(0.33, (Math.abs(p.x - q.x) + 0.52) / 2 / aspect, (Math.abs(p.y - q.y) + 0.64) / 2); }
     half = Math.max(half, 0.19 / aspect);                                       // janela estreita: não corta o rosto
-    const d = half / t12, ang = (Math.random() < 0.3 ? 0 : Math.random() < 0.5 ? -1 : 1) * (0.2 + Math.random() * 0.22) * (q ? 0.5 : 1), lift = (Math.random() - 0.4) * 0.14;
-    const a = new THREE.Vector3(c.x + Math.sin(ang) * d, c.y + lift, Math.cos(ang) * d);
-    shot = { kind, subj: p, at: now, dur, a, b: a.clone().lerp(c, kind === 'reacao' ? 0.03 : 0.09), look: c };
+    // Lado fixo: a câmera fica do lado de dentro da prateleira. Quem está no meio é filmado de frente.
+    const side = Math.abs(p.x) < 0.1 ? 0 : -Math.sign(p.x), ang = q ? 0 : side * (kind === 'close' ? 0.3 : 0.2);
+    const d = half / t12, a = new THREE.Vector3(c.x + Math.sin(ang) * d, c.y + 0.03, Math.cos(ang) * d);
+    shot = { kind, subj: p, at: now, dur, a, b: a.clone().lerp(c, 0.045), look: c };
   }
   if (api.onShot) api.onShot(shot.kind, shot.subj ? shot.subj.name : '', !!(shot.subj && !shot.subj.online));
 }
 function direct(now) {
   const sp = floor && floor.online ? floor : null;
-  if (sp !== lastFloor) { lastFloor = sp; floorSince = now; }
+  if (sp !== lastFloor) { if (sp && lastFloor && sp !== lastFloor) swaps.push(now); lastFloor = sp; floorSince = now; }
+  swaps = swaps.filter((t) => now - t < 9000);
   const on = [...people.values()].filter((p) => p.online), off = [...people.values()].filter((p) => !p.online && !p.lobby);
+  const talking = on.filter((p) => (p.jaw || 0) > 0.25).length;
+  overlap = talking >= 2 ? overlap || now : 0;                                  // duas pessoas ao mesmo tempo, e desde quando
   const any = (list, not) => { const l = list.filter((p) => p !== not); return l.length ? l[Math.floor(Math.random() * l.length)] : null; };
-  if (!shot) cut('aberto', null, null, now, 3200);
-  const age = now - shot.at, tight = () => (Math.random() < 0.6 ? 'close' : 'medio');
-  if (sp && shot.speaker !== sp && now - floorSince > 450 && age > 1300) {       // outra pessoa pegou a palavra
+  if (!shot) { cut('aberto', null, null, now); shot.speaker = null; }
+  const age = now - shot.at;
+  const speakerShot = (who) => { cut(Math.random() < 0.5 ? 'close' : 'medio', who, null, now, between(PACE.hold)); shot.speaker = who; shot.since = now; lastSpeaker = who; };
+  // Bate-boca (várias trocas seguidas ou gente falando junto): abre o plano e segura.
+  if ((swaps.length >= 3 || (overlap && now - overlap > 1200)) && shot.kind !== 'aberto' && age > 2500) { cut('aberto', null, null, now); shot.speaker = sp; swaps = []; }
+  // Outra pessoa pegou a palavra de verdade (não foi só um "aham"), e o plano atual já durou o mínimo.
+  else if (sp && shot.speaker !== sp && now - floorSince > PACE.take && age > (shot.kind === 'reacao' ? 2000 : PACE.min) && !(shot.kind === 'aberto' && swaps.length >= 2)) {
     const prev = lastSpeaker && lastSpeaker !== sp && people.has(lastSpeaker.id) && lastSpeaker.online ? lastSpeaker : null;
-    if (prev && Math.random() < 0.28) cut('dupla', sp, prev, now, 4500); else cut(tight(), sp, null, now, 5000 + Math.random() * 4000);
-    shot.speaker = sp; lastSpeaker = sp;
+    if (prev && Math.abs(prev.x - sp.x) < DX * 1.2 && prev.y === sp.y && Math.random() < 0.25) { cut('dupla', sp, prev, now, between(PACE.hold)); shot.speaker = sp; lastSpeaker = sp; } else speakerShot(sp);
   } else if (age >= shot.dur) {
     if (sp) {
-      const r = Math.random();
-      if (shot.subj !== sp) cut(tight(), sp, null, now, 4500 + Math.random() * 4000);                 // volta para quem fala
-      else if (r < 0.42 && (on.length > 1 || off.length)) cut('reacao', (Math.random() < 0.15 && any(off)) || any(on, sp) || any(off), null, now, 2200 + Math.random() * 1400);
-      else if (r < 0.78) cut(shot.kind === 'close' ? 'medio' : 'close', sp, null, now, 4500 + Math.random() * 3500);   // outro ângulo
-      else cut('aberto', null, null, now, 3000);
-      shot.speaker = sp;
-    } else if (shot.kind !== 'aberto' && Math.random() < 0.5) cut('aberto', null, null, now, 4000);
-    else cut('reacao', (Math.random() < 0.25 && any(off)) || any(on, shot.subj) || any(on), null, now, 3000 + Math.random() * 2000);   // silêncio: passeia pelos rostos
+      const r = Math.random(), longTalk = now - floorSince > 12000;
+      if (shot.subj !== sp) speakerShot(sp);                                                          // volta para quem fala
+      else if (longTalk && r < 0.5 && (on.length > 1 || off.length)) { cut('reacao', (Math.random() < 0.12 && any(off)) || any(on, sp) || any(off), null, now, between(PACE.react)); shot.speaker = sp; }
+      else if (longTalk && r < 0.75) { cut(shot.kind === 'close' ? 'medio' : 'close', sp, null, now, between(PACE.hold)); shot.speaker = sp; }   // muda o tamanho do quadro
+      else if (longTalk && on.length > 2) { cut('aberto', null, null, now, 5000); shot.speaker = sp; }
+      else shot.dur += 4000;                                                                          // fala ainda curta: segura o plano
+    } else if (shot.kind !== 'aberto') { cut('aberto', null, null, now); shot.speaker = null; }       // silêncio: abre
+    else { cut('reacao', (Math.random() < 0.2 && any(off)) || any(on) || any(off), null, now, between(PACE.tour)); shot.speaker = null; }   // e passeia devagar pelos rostos
   }
   const k = clamp((now - shot.at) / shot.dur);
   camera.position.lerpVectors(shot.a, shot.b, k); camera.lookAt(shot.look);
@@ -580,7 +604,7 @@ function animate(p, now, dt, speaker) {
   tg.fill(0);
   let yaw = 0, pitch = 0, roll = 0, bob = Math.sin(t * 0.6) * 0.004;
   if (p.fake) Object.assign(p, p.fake(now)); else if (p.online) hear(p); else p.jaw = p.round = p.wide = 0;
-  if (p.jaw > 0.12) p.spoke = now;
+  if (p.jaw > 0.2) p.spoke = now;
   const quiet = now - p.spoke;
   const face = p.me ? mine : (p.peer && p.peer.face);
   const faceAt = p.me ? mineAt : (p.peer && p.peer.faceAt) || 0;
