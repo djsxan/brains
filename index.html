@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0b2a26">
-<meta name="numero" content="0.4.2">
-<meta name="versao" content="brains-0.4.2">
+<meta name="numero" content="0.5.0">
+<meta name="versao" content="brains-0.5.0">
 <meta name="referrer" content="no-referrer">
 <!-- Scripts só do próprio site e dos players de música (YouTube, SoundCloud, Spotify):
      um script injetado por outro caminho não roda. 'unsafe-eval': o player do Spotify usa eval.
@@ -19,7 +19,7 @@
 <link rel="apple-touch-icon" href="img/apple-touch-icon.png">
 <link rel="icon" href="img/icon-192.png">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="stylesheet" href="style.css?v=brains-0.4.2">
+<link rel="stylesheet" href="style.css?v=brains-0.5.0">
 </head>
 <body>
 <svg xmlns="http://www.w3.org/2000/svg" style="display:none">
@@ -41,6 +41,19 @@
   <symbol id="i-expand"viewBox="0 0 24 24"><path d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5"/></symbol>
 </svg>
 
+<div id="cena"></div>
+<div id="cena-ui"></div>
+<div id="jar-ui" hidden>
+  <input id="jar-name" maxlength="24" placeholder="seu nome" autocomplete="nickname" aria-label="Seu nome">
+  <div class="jar-row">
+    <button type="button" class="jar-btn" id="jar-prev" title="Cabeça anterior">‹</button>
+    <button type="button" class="jar-btn so-dentro" data-act="mute" title="Microfone"><svg class="ico"><use href="#i-mic"/></svg></button>
+    <button type="button" class="jar-btn so-dentro" data-act="deaf" title="Áudio dos outros"><svg class="ico"><use href="#i-head"/></svg></button>
+    <button type="button" id="jar-power"><i></i><span>Entrar</span></button>
+    <button type="button" class="jar-btn so-dentro" data-act="cam" title="Câmera: move a sua cabeça"><svg class="ico"><use href="#i-cam-off"/></svg></button>
+    <button type="button" class="jar-btn" id="jar-next" title="Próxima cabeça">›</button>
+  </div>
+</div>
 <div id="app">
   <nav id="rail" aria-label="Salas recentes">
     <button id="rail-new" class="rail-btn" title="Nova sala"><svg class="ico"><use href="#i-plus"/></svg></button>
@@ -170,7 +183,6 @@
     <section id="call" hidden>
       <div class="call-clock" title="Tempo de chamada">⏱ <span data-call-time></span></div>
       <div id="grid"></div>
-      <div id="cena" hidden></div>
       <p id="alone" class="muted-text">Você está só nesta chamada. <button type="button" class="link" id="copy-link-2" hidden></button></p>
       <div id="who-pop" role="dialog" aria-label="Aparecer como" hidden>
         <strong>Aparecer como</strong>
@@ -387,22 +399,22 @@
 
 <div id="toast" role="status"></div>
 
-<script src="vendor/mqtt.min.js?v=brains-0.4.2"></script>
-<script src="js/logs.js?v=brains-0.4.2"></script>
-<script src="js/config.js?v=brains-0.4.2"></script>
-<script src="js/login.js?v=brains-0.4.2"></script>
-<script src="js/media.js?v=brains-0.4.2"></script>
-<script src="js/quality.js?v=brains-0.4.2"></script>
-<script src="js/net.js?v=brains-0.4.2"></script>
-<script src="js/chat.js?v=brains-0.4.2"></script>
-<script src="js/chat-ui.js?v=brains-0.4.2"></script>
-<script src="js/music.js?v=brains-0.4.2"></script>
-<script src="js/recovery.js?v=brains-0.4.2"></script>
-<script src="js/appaudio.js?v=brains-0.4.2"></script>
-<script src="js/update.js?v=brains-0.4.2"></script>
-<script src="js/fallback.js?v=brains-0.4.2"></script>
-<script src="js/presence.js?v=brains-0.4.2"></script>
-<script src="js/app.js?v=brains-0.4.2"></script>
-<script type="module" src="js/cena.js?v=brains-0.4.2"></script>
+<script src="vendor/mqtt.min.js?v=brains-0.5.0"></script>
+<script src="js/logs.js?v=brains-0.5.0"></script>
+<script src="js/config.js?v=brains-0.5.0"></script>
+<script src="js/login.js?v=brains-0.5.0"></script>
+<script src="js/media.js?v=brains-0.5.0"></script>
+<script src="js/quality.js?v=brains-0.5.0"></script>
+<script src="js/net.js?v=brains-0.5.0"></script>
+<script src="js/chat.js?v=brains-0.5.0"></script>
+<script src="js/chat-ui.js?v=brains-0.5.0"></script>
+<script src="js/music.js?v=brains-0.5.0"></script>
+<script src="js/recovery.js?v=brains-0.5.0"></script>
+<script src="js/appaudio.js?v=brains-0.5.0"></script>
+<script src="js/update.js?v=brains-0.5.0"></script>
+<script src="js/fallback.js?v=brains-0.5.0"></script>
+<script src="js/presence.js?v=brains-0.5.0"></script>
+<script src="js/app.js?v=brains-0.5.0"></script>
+<script type="module" src="js/cena.js?v=brains-0.5.0"></script>
 </body>
 </html>

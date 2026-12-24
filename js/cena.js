@@ -38,7 +38,7 @@ const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls)
 function readShelf() { try { const s = JSON.parse(localStorage.getItem(SHELF_KEY) || '{}'); return s && typeof s === 'object' ? s : {}; } catch (_) { return {}; } }
 function remember(list) {
   const shelf = readShelf(), now = Date.now();
-  for (const p of list) if (p.name) shelf[p.name.toLowerCase()] = { n: p.name, h: p.head, t: now };
+  for (const p of list) if (p.name && p.online !== false) shelf[p.name.toLowerCase()] = { n: p.name, h: p.head, t: now };
   try { localStorage.setItem(SHELF_KEY, JSON.stringify(shelf)); } catch (_) { /* sem armazenamento */ }
   return shelf;
 }
@@ -216,8 +216,11 @@ function sync(list) {
       if (x.online) p.wake = now;
     }
     if (x.fake) p.fake = x.fake; if (x.quiet) p.spoke = now - x.quiet;
+    if (x.online && p.online === false) { p.wake = now; p.spoke = now; }      // estava dormindo na prateleira e entrou
     Object.assign(p, { name: x.name || '?', head: x.head, online: x.online, me: !!x.me, peer: x.peer || null, track: x.track || null, since: x.since || 0 });
-    p.plate.textContent = p.name; p.label.classList.toggle('fora', !p.online); p.label.classList.toggle('eu', p.me);
+    p.lobby = !!x.lobby;
+    p.plate.textContent = p.name; p.label.classList.toggle('fora', !p.online); p.label.classList.toggle('eu', p.me); p.label.classList.toggle('entrada', p.lobby);
+    if (p.me && slot.parentNode !== p.label) p.label.append(slot);      // os controles ficam na base do meu pote
     if (p.dressed !== (CAST[p.head] ? p.head : 'capita')) dress(p);
     if (p.online) listen(p);
   }
@@ -388,14 +391,15 @@ function animate(p, now, dt, speaker) {
   for (const b of p.bubbles) if (b.userData.life > 0) { b.userData.life -= dt * 0.55; b.position.y += dt * 0.19; b.position.x += Math.sin(now / 130 + b.position.y * 40) * dt * 0.02; if (b.userData.life <= 0 || b.position.y > 0.1) { b.userData.life = 0; b.visible = false; } }
 
   // Poeira e água velha, pelo tempo fora.
-  const days = p.online ? 0 : (Date.now() - p.since) / DAY;
+  const days = p.online || p.lobby ? 0 : (Date.now() - p.since) / DAY;
   p.dustMat.opacity = clamp((days - DUST_FROM) / (DUST_FULL - DUST_FROM)) * 0.85;
   const old = clamp((days - YELLOW_FROM) / (YELLOW_FULL - YELLOW_FROM));
   p.waterMat.color.copy(WATER).lerp(STALE, old); p.waterMat.opacity = 0.2 + old * 0.22;
 
   // Tempo discreto embaixo do nome.
   let text = '';
-  if (!p.online) text = 'fora há ' + (Date.now() - p.since < 60e3 ? 'instantes' : span(Date.now() - p.since));
+  if (p.lobby) text = '';
+  else if (!p.online) text = 'fora há ' + (Date.now() - p.since < 60e3 ? 'instantes' : span(Date.now() - p.since));
   else if (quiet >= 60e3) text = (mood === 'sono' ? 'dormindo · ' : '') + span(quiet) + ' sem falar';
   if (text !== p.shown) { p.shown = text; p.time.textContent = text; }
   p.label.classList.toggle('fala', p.jaw > 0.12);
@@ -424,13 +428,13 @@ function loop(now) {
 }
 
 // ---------- montar e desmontar ----------
-function mount(box) {
+function mount(box, uiBox) {
   if (host === box && renderer) return;
   unmount();
   host = box; host.hidden = false;
   canvas = document.createElement('canvas');
   labels = el('div', 'cena-labels');
-  host.append(canvas, labels);
+  host.append(canvas); (uiBox || host).append(labels);
   renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
   renderer.localClippingEnabled = true;
   scene = new THREE.Scene();
@@ -450,6 +454,7 @@ function unmount() {
   for (const p of [...people.values()]) drop(p);
   order = []; shelves = [];
   if (renderer) { renderer.dispose(); renderer = null; }
+  if (labels) labels.remove();
   if (host) { host.replaceChildren(); host.hidden = true; }
   scene = camera = canvas = labels = host = null;
 }
@@ -498,6 +503,7 @@ function measure() {
   if (api.onPose && now - lastSent > 80) { lastSent = now; api.onPose(mine); }
 }
 
-const api = { pause: () => { cancelAnimationFrame(raf); raf = 0; }, step: (now) => draw(now), get pose() { return mine; }, shot: (now) => { draw(now === undefined ? performance.now() : now); return canvas.toDataURL('image/jpeg', 0.88); }, CAST, mount, unmount, sync, merge, shelf: shelfList, watch, unwatch, onPose: null, get mounted() { return !!renderer; }, get people() { return people; } };
+const slot = el('div', 'cena-slot');
+const api = { slot, pause: () => { cancelAnimationFrame(raf); raf = 0; }, step: (now) => draw(now), get pose() { return mine; }, shot: (now) => { draw(now === undefined ? performance.now() : now); return canvas.toDataURL('image/jpeg', 0.88); }, CAST, mount, unmount, sync, merge, shelf: shelfList, watch, unwatch, onPose: null, get mounted() { return !!renderer; }, get people() { return people; } };
 T.cena = api;
 window.dispatchEvent(new Event('brains-cena'));

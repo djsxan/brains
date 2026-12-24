@@ -21,8 +21,10 @@
       this.lastBeat = 0;
     }
 
-    async start(me) {
+    // quiet: só escuta, sem se anunciar (tela de entrada, vendo a chamada de fora).
+    async start(me, quiet) {
       Object.assign(this.me, me);
+      this.quiet = !!quiet;
       const { topic, key } = await T.deriveRoom(this.code);
       if (this.closed) return;
       this.topic = topic + '/presenca';
@@ -35,6 +37,15 @@
         this.clients.push(client);
       });
       this.timer = setInterval(() => { this._beat(); this._sweep(); }, BEAT);
+    }
+
+    announce(me) { this.quiet = false; this.set(me); }
+    hush() { clearTimeout(this.speakTimer); this.me.speak = false; this._beat(true); this.quiet = true; this.onChange(); }
+    // Falando ou não: começa na hora; o fim espera um pouco, para pausas entre frases não virarem um pisca-pisca.
+    speak(on) {
+      clearTimeout(this.speakTimer);
+      if (on === !!this.me.speak) return;
+      if (on) { this.me.speak = true; this._beat(); } else this.speakTimer = setTimeout(() => { this.me.speak = false; this._beat(); }, 1500);
     }
 
     set(patch) {
@@ -50,9 +61,9 @@
     }
 
     async _beat(gone) {
-      if (!this.key) return;
+      if (!this.key || (this.quiet && !gone)) return;
       this.lastBeat = Date.now();
-      const body = { id: this.id, n: this.me.name, a: this.me.avatar, c: this.me.call, gone: gone ? 1 : 0 };
+      const body = { id: this.id, n: this.me.name, a: this.me.avatar, c: this.me.call, s: this.me.speak ? 1 : 0, gone: gone ? 1 : 0 };
       const iv = crypto.getRandomValues(new Uint8Array(12));
       const data = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, this.key, enc.encode(JSON.stringify(body))));
       const packet = new Uint8Array(iv.length + data.length);
@@ -76,10 +87,10 @@
         return;
       }
       const fresh = !this.people.has(msg.id);
-      const next = { id: msg.id, name: String(msg.n || 'Convidado').slice(0, 32), avatar: String(msg.a || ''), call: String(msg.c || ''), seen: Date.now() };
+      const next = { id: msg.id, name: String(msg.n || 'Convidado').slice(0, 32), avatar: String(msg.a || ''), call: String(msg.c || ''), speak: !!msg.s, seen: Date.now() };
       const old = this.people.get(msg.id);
       this.people.set(msg.id, next);
-      if (fresh || old.name !== next.name || old.avatar !== next.avatar || old.call !== next.call) this.onChange();
+      if (fresh || old.name !== next.name || old.avatar !== next.avatar || old.call !== next.call || old.speak !== next.speak) this.onChange();
       // Quem acabou de chegar me vê logo, sem esperar o próximo anúncio.
       if (fresh && Date.now() - this.lastBeat > 1000) this._beat();
     }

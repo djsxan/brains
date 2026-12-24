@@ -279,6 +279,7 @@
       if (room) {
         room.setState({ speaking });
         paintSpeaking('me', speaking);
+        if (presence) presence.speak(speaking);
       }
       $('me-avatar').classList.toggle('speaking', speaking && !!room);
     }
@@ -699,7 +700,7 @@
     stopStream(camStream);
     camStream = null;
     camTrack = null;
-    if (T.cena) T.cena.unmount();
+    if (T.cena) T.cena.unwatch();
     if ($('settings').hidden) mic.close();
     audios.forEach((a, id) => { a.srcObject = null; mic.dropVoice(id); });
     audios.clear();
@@ -713,7 +714,7 @@
     if (wakeLock) wakeLock.release().catch(() => {});
     wakeLock = null;
     history.replaceState(null, '', location.pathname + location.search);
-    if (presence) presence.set({ call: '' });
+    if (presence) { presence.speak(false); presence.set({ call: '' }); }
     showCall(false);
   }
 
@@ -764,18 +765,23 @@
     presence.set({ call: id });
     join(code, cfg.name);
   }
+  // A presença fica ligada desde que o site abre, só escutando: é ela que mostra a chamada ao fundo na entrada.
+  function watchServer() {
+    if (presence) return;
+    presence = new T.Presence(SERVER, () => { renderServerSoon(); if (!room) sceneSync(); });
+    presence.start({ name: cfg.name || '', avatar: cfg.avatar || 'capita', call: '' }, true).catch(() => {});
+  }
   function goOnline(name) {
     if (online) return;
     cfg.name = name; save();
     online = true;
-    presence = new T.Presence(SERVER, renderServerSoon);
-    presence.start({ name, avatar: cfg.avatar || '', call: '' }).catch((err) => toast('Não consegui avisar que você está online: ' + (err.message || err)));
+    watchServer();
+    presence.announce({ name, avatar: cfg.avatar || 'capita', call: '' });
     showCall(false);
   }
   function goOffline() {
     if (room) leave();
-    if (presence) presence.stop();
-    presence = null;
+    if (presence) presence.hush();
     online = false;
     showCall(false);
   }
@@ -1142,7 +1148,7 @@
     const key = cfg.pttKey.replace(/^Key|^Digit/, '');
     $('me-mode').textContent = !room ? 'fora da sala' : { voice: 'detecção de voz', ptt: `aperte ${key} para falar`, open: 'microfone aberto' }[cfg.mode];
     $('ptt-btn').hidden = cfg.mode !== 'ptt';
-    if (!room) return;
+    if (!room) { sceneSync(); return; }
 
     paint('me', {
       name, photo: myPhoto(), muted: silent, deaf, speaking, cam: !!camStream,
@@ -1201,11 +1207,27 @@
   }
 
   // A cena dos potes: uma cabeça por pessoa. Os quadros de pessoa somem; telas transmitidas continuam no mosaico.
+  let jarUi = null;
   function sceneSync() {
-    if (!T.cena || !room) return;
-    T.cena.mount($('cena'));
+    if (!T.cena) return;
+    T.cena.mount($('cena'), $('cena-ui'));
+    jarUi = jarUi || $('jar-ui');
+    if (jarUi.parentNode !== T.cena.slot) { T.cena.slot.append(jarUi); jarUi.hidden = false; }
+    document.body.classList.toggle('na-chamada', !!room);
+    const power = jarUi.querySelector('#jar-power');
+    power.title = room ? 'Sair da chamada' : 'Entrar na chamada';
+    power.querySelector('span').textContent = room ? 'Sair' : 'Entrar';
+    const head = cfg.avatar || 'capita';
+    if (!room) {
+      // Fora da chamada: ela continua ao fundo, sem som. Quem está lá aparece acordado, e a boca mexe quando fala.
+      const list = [{ id: 'me', me: true, name: cfg.name || '', head, online: false, lobby: true }];
+      if (presence) presence.list().filter((p) => !p.me).forEach((p) => list.push({ id: 'p:' + p.id, name: p.name, head: p.avatar, fake: mime(p.id) }));
+      T.cena.sync(list);
+      document.body.classList.remove('tela');
+      return;
+    }
     T.cena.onPose = (pose) => { if (room) room.sendFace(pose); };
-    const list = [{ id: 'me', me: true, name: cfg.name || 'Você', head: cfg.avatar || 'capita', track: muted || deaf ? null : mic.track }];
+    const list = [{ id: 'me', me: true, name: cfg.name || 'Você', head, track: muted || deaf ? null : mic.track }];
     room.peers.forEach((peer) => T.cena.merge(peer.state.shelf));   // cada aparelho conta quem já viu
     room.peers.forEach((peer) => list.push({ id: peer.id, name: peer.name, head: peer.state.head, peer, track: peer.state.muted ? null : room.voiceOf(peer).track }));
     T.cena.sync(list);
@@ -1214,7 +1236,22 @@
     let shown = 0;
     tiles.forEach((tile, id) => { const person = id === 'me' || room.peers.has(id); tile.style.display = person ? 'none' : ''; if (!person) shown++; });
     $('grid').hidden = !shown;
+    document.body.classList.toggle('tela', shown > 0);
     $('alone').hidden = true;
+  }
+  // Vista de fora não há som: enquanto a pessoa está falando, a boca faz uma mímica de fala.
+  const mimes = new Map();
+  function mime(id) {
+    if (!mimes.has(id)) {
+      const seed = Math.random() * 10;
+      mimes.set(id, (now) => {
+        const p = presence && presence.people.get(id), t = now / 1000 + seed;
+        if (!p || !p.speak) return { jaw: 0, round: 0, wide: 0 };
+        const phrase = Math.sin(t * 0.9) > -0.55 ? 1 : 0, jaw = phrase * Math.max(0, 0.2 + 0.6 * Math.abs(Math.sin(t * 8.3)) * (0.55 + 0.45 * Math.sin(t * 2.1)));
+        return { jaw, round: jaw * (Math.sin(t * 3.1) > 0.3 ? 0.35 : 0), wide: 0 };
+      });
+    }
+    return mimes.get(id);
   }
   window.addEventListener('brains-cena', () => renderSoon());
 
@@ -1594,7 +1631,7 @@
     cfg.avatar = WHO.some((w) => w[0] === id) ? id : 'capita';
     save(); paintWho(); closeWho();
     if (presence) presence.set({ avatar: cfg.avatar });
-    if (!room) return;
+    if (!room) return sceneSync();
     room.setState({ head: cfg.avatar });
     render();
   }
@@ -1635,6 +1672,23 @@
       $('in-name').focus();
     });
     $('go-offline').addEventListener('click', goOffline);
+    // Controles na base do meu pote: nome, trocar de cabeça, entrar e sair.
+    $('jar-name').value = cfg.name || '';
+    const power = () => {
+      if (room || online) return goOffline();
+      const name = $('jar-name').value.trim();
+      if (!name) { $('jar-name').focus(); return toast('Escreva seu nome na plaquinha.'); }
+      mic.unlock(); goOnline(name); enterCall(CALLS[0].id);
+    };
+    $('jar-power').addEventListener('click', power);
+    $('jar-name').addEventListener('keydown', (e) => { if (e.key === 'Enter') power(); });
+    const turn = (step) => { const i = WHO.findIndex((w) => w[0] === (cfg.avatar || 'capita')); setWho(WHO[(i + step + WHO.length) % WHO.length][0]); };
+    $('jar-prev').addEventListener('click', () => turn(-1));
+    $('jar-next').addEventListener('click', () => turn(1));
+    $('main').append($('status'));
+    let barTimer = 0;
+    addEventListener('mousemove', (e) => { if (e.clientY < innerHeight - 110) return; document.body.classList.add('barra'); clearTimeout(barTimer); barTimer = setTimeout(() => document.body.classList.remove('barra'), 2500); });
+    watchServer();
     addEventListener('pagehide', () => { if (presence) presence.stop(); });
     $('copy-link').addEventListener('click', copyInvite);
     $('copy-link-2').addEventListener('click', copyInvite);

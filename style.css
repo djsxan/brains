@@ -409,3 +409,50 @@ body.mini #tuner, body.theater #tuner { display: none; }
 
 /* Uma chamada só: a lista de chamadas não tem o que mostrar */
 #server-box { display: none; }
+
+/* ---------- A cena é o app: fica atrás de tudo, do começo ao fim ---------- */
+body { background: #06201d; }
+#cena, #cena-ui { position: fixed; inset: 0; }
+#cena { z-index: -1; flex: none; }
+#cena-ui { z-index: 2; pointer-events: none; }
+#grid:not([hidden]) + #cena { flex: none; }
+body:has(#main.split) #cena, body:has(#main.split) #cena-ui { right: clamp(280px, 30vw, 380px); }
+body.tela #cena, body.tela #cena-ui { top: 62vh; }
+body.tela #grid { max-height: 60vh; flex: none; height: 60vh; }
+#app { grid-template-columns: 1fr; background: none; }
+#sidebar, #rail, #lobby, #home { display: none !important; }
+#main, #call { background: none; }
+#call { pointer-events: none; }
+#call > * { pointer-events: auto; }
+#chat, #music { position: relative; z-index: 3; background: #0b2a26f2; }
+#status { position: fixed; left: 12px; top: 10px; z-index: 3; border: 0; padding: 3px 10px; border-radius: 999px; background: #0007; font-size: 12px; opacity: .8; pointer-events: none; }
+.call-clock { display: none; }
+
+/* Controles na base do meu pote */
+.cena-slot { pointer-events: auto; margin-top: 4px; }
+.cena-label.eu { z-index: 1; }
+.cena-label.entrada .cena-plate { display: none; }
+#jar-ui { display: flex; flex-direction: column; align-items: center; gap: 7px; font-size: 14px; }
+#jar-name { width: 9.5em; text-align: center; padding: .2em .6em; border-radius: 999px; border: 2px solid #33001a55; background: #ff8fc7; color: #33001a; font: 800 1em/1.3 inherit; letter-spacing: .06em; text-transform: uppercase; box-shadow: 0 1px 0 #0006, inset 0 -2px 0 #0002; }
+#jar-name::placeholder { color: #33001a88; text-transform: none; letter-spacing: 0; font-weight: 600; }
+body.na-chamada #jar-name, body.na-chamada .so-fora, body:not(.na-chamada) .so-dentro { display: none; }
+.jar-row { display: flex; align-items: center; gap: 6px; }
+.jar-btn { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; padding: 0; font-size: 20px; line-height: 1; color: #d9fff6; cursor: pointer;
+  border: 1px solid #0009; background: radial-gradient(circle at 35% 30%, #56706a, #23332f 70%); box-shadow: 0 2px 0 #000a, inset 0 1px 0 #ffffff40; }
+.jar-btn .ico { width: 17px; height: 17px; }
+.jar-btn:active, #jar-power:active { transform: translateY(2px); box-shadow: 0 0 0 #000a; }
+.jar-btn.off { color: #ff6b6b; box-shadow: 0 2px 0 #000a, inset 0 1px 0 #ffffff40, 0 0 10px #ff5a5a99; }
+.jar-btn.on { color: #7dffe0; box-shadow: 0 2px 0 #000a, inset 0 1px 0 #ffffff40, 0 0 10px #7dffe099; }
+#jar-power { display: flex; align-items: center; gap: 7px; height: 34px; padding: 0 14px 0 10px; border-radius: 8px; cursor: pointer; color: #eafff9; font: 800 12px/1 inherit; letter-spacing: .1em; text-transform: uppercase;
+  border: 1px solid #0009; background: linear-gradient(#4d6660, #22322e); box-shadow: 0 2px 0 #000a, inset 0 1px 0 #ffffff40; }
+#jar-power i { width: 10px; height: 10px; border-radius: 50%; background: #7dffe0; box-shadow: 0 0 8px #7dffe0; animation: jar-pulse 1.6s ease-in-out infinite; }
+body.na-chamada #jar-power i { background: #ff5a5a; box-shadow: 0 0 8px #ff5a5a; animation: none; }
+@keyframes jar-pulse { 50% { opacity: .35; } }
+
+/* O que sobrou da barra: fina, some sozinha e volta quando o mouse chega embaixo */
+#controls { position: fixed; left: 50%; bottom: 0; transform: translate(-50%, calc(100% - 14px)); z-index: 4; gap: 8px; padding: 22px 16px 10px; border-radius: 16px 16px 0 0; background: #0b2a26cc; backdrop-filter: blur(8px); transition: transform .25s; flex-wrap: nowrap; }
+#controls::before { content: ''; position: absolute; top: 5px; left: 50%; width: 44px; height: 4px; margin-left: -22px; border-radius: 4px; background: #ffffff55; }
+#controls:hover, #controls:focus-within, body.barra #controls { transform: translate(-50%, 0); }
+#controls .ctl { width: 42px; height: 42px; }
+#controls [data-act=mute], #controls [data-act=deaf], #controls [data-act=cam], #controls [data-act=leave], #controls #open-who { display: none; }
+#who-pop { display: none; }
