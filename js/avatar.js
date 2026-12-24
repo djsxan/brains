@@ -23,6 +23,34 @@ const target = new Float32Array(NAMES.length), now = new Float32Array(NAMES.leng
 let head = [0, 0, 0], headNow = [0, 0, 0];
 const mtx = new THREE.Matrix4(), euler = new THREE.Euler();
 
+// Só a cabeça e o pescoço giram; ombros e tronco ficam parados.
+// Os personagens não têm ossos, então a rotação é aplicada no desenho de cada ponto: nada abaixo da base
+// do pescoço, tudo acima do queixo, e uma passagem suave entre os dois. As alturas são em metros, com o
+// topo da cabeça em y = 0.
+const headU = {
+  uHeadRot: { value: new THREE.Matrix3() },
+  uHeadPivot: { value: new THREE.Vector3(0, -0.245, -0.01) },
+  uNeck: { value: new THREE.Vector2(-0.315, -0.2) },
+};
+const headMtx = new THREE.Matrix4(), headEuler = new THREE.Euler();
+function bendNeck(material) {
+  material.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, headU);
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nuniform mat3 uHeadRot;\nuniform vec3 uHeadPivot;\nuniform vec2 uNeck;')
+      .replace('#include <defaultnormal_vertex>', `#include <defaultnormal_vertex>
+        float headN = smoothstep(uNeck.x, uNeck.y, (modelMatrix * vec4(position, 1.0)).y);
+        mat3 headView = mat3(viewMatrix);
+        transformedNormal = normalize(mix(transformedNormal, headView * uHeadRot * transpose(headView) * transformedNormal, headN));`)
+      .replace('#include <project_vertex>', `vec4 headW = modelMatrix * vec4(transformed, 1.0);
+        float headK = smoothstep(uNeck.x, uNeck.y, headW.y);
+        headW.xyz = mix(headW.xyz, uHeadRot * (headW.xyz - uHeadPivot) + uHeadPivot, headK);
+        vec4 mvPosition = viewMatrix * headW;
+        gl_Position = projectionMatrix * mvPosition;`);
+  };
+  material.customProgramCacheKey = () => 'brains-pescoco';
+}
+
 function setup(width, height) {
   if (!renderer) {
     canvas = document.createElement('canvas');
@@ -33,7 +61,7 @@ function setup(width, height) {
     scene.add(new THREE.HemisphereLight(0xdfffee, 0x12332a, 1.5));
     const key = new THREE.DirectionalLight(0xfff4e2, 2.4); key.position.set(1.2, 1.6, 2.2); scene.add(key);
     const rim = new THREE.DirectionalLight(0x8fffe6, 1.6); rim.position.set(-1.4, 1.2, -1.6); scene.add(rim);
-    pivot = new THREE.Group(); pivot.position.y = -0.26; scene.add(pivot);       // gira no pescoço
+    pivot = new THREE.Group(); pivot.position.y = -0.26; scene.add(pivot);
     loader = new GLTFLoader();
     // Cena de fundo: o rio na floresta.
     new THREE.TextureLoader().load('bg/rio.jpg', (tex) => { tex.colorSpace = THREE.SRGBColorSpace; scene.background = tex; fitBackground(); });
@@ -65,6 +93,7 @@ function tune(model) {
     else if (/brow|lash/i.test(n)) { m.transparent = true; m.depthWrite = false; m.alphaTest = 0.02; o.renderOrder = 2; }
     else if (/hair|ponytail|bob|afro|braid|long|short/i.test(n)) { m.transparent = false; m.alphaTest = 0.35; m.depthWrite = true; m.side = THREE.DoubleSide; }
     else { m.transparent = false; m.depthWrite = true; m.alphaTest = 0; m.side = THREE.FrontSide; }
+    bendNeck(m);
     m.needsUpdate = true;
   });
 }
@@ -129,8 +158,12 @@ function frame() {
     for (let i = 0; i < map.length; i++) if (map[i] >= 0) inf[map[i]] = now[i];
   }
   for (let k = 0; k < 3; k++) headNow[k] += (head[k] - headNow[k]) * 0.3;
-  pivot.rotation.set(headNow[0], headNow[1], headNow[2], 'YXZ');
+  if (T.avatar.debugHead) headNow = T.avatar.debugHead.slice();     // só para testes
+  headEuler.set(headNow[0], headNow[1], headNow[2], 'YXZ');
+  headU.uHeadRot.value.setFromMatrix4(headMtx.makeRotationFromEuler(headEuler));
   renderer.render(scene, camera);
+  // Pede o quadro à mão: com a janela minimizada o navegador não entrega os quadros sozinho e o vídeo congelava.
+  if (outTrack && outTrack.requestFrame) outTrack.requestFrame();
 }
 
 // O relógio fica num worker: com a aba em segundo plano, o do próprio navegador para e o personagem congelaria.
@@ -167,7 +200,9 @@ async function start(cameraStream, id, quality) {
   await video.play().catch(() => {});
   lastVideoTime = -1; lastSeen = -1e9;
   frame();
-  outTrack = canvas.captureStream(FPS).getVideoTracks()[0];
+  outTrack = canvas.captureStream(0).getVideoTracks()[0];
+  if (!outTrack.requestFrame) { outTrack.stop(); outTrack = canvas.captureStream(FPS).getVideoTracks()[0]; }
+  frame();
   startTicker();
   log('ligado: ' + (CAST[id] || id) + ' ' + w + 'x' + h);
   return outTrack;
