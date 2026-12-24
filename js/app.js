@@ -1260,7 +1260,7 @@
   // Com o chat aberto e alguma imagem na sala, os vídeos ficam ao lado da conversa.
   function layout() {
     const chatting = !!T.chatUi.channel;
-    const split = !!room && chatting && (theater || !!$('grid').querySelector('.tile.has-video, .tile.closed'));
+    const split = !!room && chatting;      // a cena nunca some: o terminal do chat abre sempre ao lado
     // Na tela cheia o chat fica ao lado enquanto estiver aberto.
     document.body.classList.toggle('theater-chat', theater && chatting);
     $('theater-chat').classList.toggle('active', chatting);
@@ -1688,6 +1688,16 @@
     $('jar-prev').addEventListener('click', () => turn(-1));
     $('jar-next').addEventListener('click', () => turn(1));
     $('main').append($('status'));
+    // Objetos da cena: o terminal abre o chat, o rádio abre a música, o relógio mostra a hora e o tempo de chamada.
+    $('prop-chat').append($('chat-badge'));
+    $('prop-chat').addEventListener('click', () => $('open-chat').click());
+    $('prop-radio').addEventListener('click', () => $('open-music').click());
+    document.querySelector('#chat header').append($('text-channels'));     // os canais de texto moram no terminal
+    const hands = () => {
+      const d = new Date(), s = d.getSeconds(), m = d.getMinutes() + s / 60, h = (d.getHours() % 12) + m / 60;
+      [['clock-h', h * 30], ['clock-m', m * 6], ['clock-s', s * 6]].forEach(([id, deg]) => $(id).setAttribute('transform', `rotate(${deg} 50 50)`));
+    };
+    hands(); setInterval(hands, 1000);
     let barTimer = 0;
     addEventListener('mousemove', (e) => { if (e.clientY < innerHeight - 110) return; document.body.classList.add('barra'); clearTimeout(barTimer); barTimer = setTimeout(() => document.body.classList.remove('barra'), 2500); });
     watchServer();
@@ -1790,7 +1800,7 @@
     youtubeKey: () => cfg.youtubeKey,
     setYoutubeKey: (v) => { cfg.youtubeKey = v; save(); },
   });
-  T.musicButton = (on) => $('open-music').classList.toggle('on', on);
+  T.musicButton = (on) => { $('open-music').classList.toggle('on', on); $('prop-radio').classList.toggle('on', on); };
   $('open-music').addEventListener('click', () => T.music.toggleAdd());
   T.recovery.init({
     toast,

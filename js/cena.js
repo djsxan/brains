@@ -242,16 +242,23 @@ function arrange() {
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
   renderer.setSize(w, h, false);
   const aspect = w / h;
-  let cols = 1, best = 1e9;
+  const fov = 24, tan = Math.tan(THREE.MathUtils.degToRad(fov / 2));
   const room = Math.min(0.34, 96 / h);                  // parte de baixo da tela guardada para as plaquinhas e os botões
-  for (let c = 1; c <= Math.min(n, 8); c++) {           // a grade que deixa os potes maiores
-    const r = Math.ceil(n / c), need = Math.max((r * DY + 0.1) / 2 / (1 - room), (c * DX + 0.1) / 2 / aspect);
-    if (need < best - 1e-6) { best = need; cols = c; }
+  // Entre uma prateleira e outra também precisa caber a plaquinha com os botões: o vão é medido em pixels,
+  // então depende do tamanho final dos potes. Duas passadas bastam.
+  let cols = 1, best = 1e9, gap = 0.1, rowH = DY;
+  for (let pass = 0; pass < 3; pass++) {
+    rowH = DY + gap; cols = 1; best = 1e9;
+    for (let c = 1; c <= Math.min(n, 8); c++) {         // a grade que deixa os potes maiores
+      const r = Math.ceil(n / c), need = Math.max((r * rowH - gap + 0.1) / 2 / (1 - room), (c * DX + 0.1) / 2 / aspect);
+      if (need < best - 1e-6) { best = need; cols = c; }
+    }
+    gap = Math.ceil(n / cols) > 1 ? 64 * (2 * Math.max(best, 0.42) * 1.04 / h) : 0;
   }
-  const rows = Math.ceil(n / cols), fov = 24;
+  const rows = Math.ceil(n / cols);
   camera.fov = fov; camera.aspect = aspect;
-  const dist = Math.max(best, 0.42) / Math.tan(THREE.MathUtils.degToRad(fov / 2)) * 1.04;
-  const drop = room * dist * Math.tan(THREE.MathUtils.degToRad(fov / 2));
+  const dist = Math.max(best, 0.42) / tan * 1.04;
+  const drop = room * dist * tan;
   camera.position.set(0, 0.03 - drop, dist); camera.lookAt(0, -drop, 0); camera.updateProjectionMatrix(); camera.updateMatrixWorld();
   for (const s of shelves) scene.remove(s);
   shelves = [];
@@ -259,15 +266,16 @@ function arrange() {
   order.forEach((id, i) => {
     const p = people.get(id); if (!p) return;
     const r = Math.floor(i / cols), inRow = r === rows - 1 ? n - r * cols : cols, c = i - r * cols;
-    p.x = (c - (inRow - 1) / 2) * DX; p.y = ((rows - 1) / 2 - r) * DY + 0.115;
+    p.x = (c - (inRow - 1) / 2) * DX; p.y = ((rows - 1) / 2 - r) * rowH + 0.115;
     p.jar.position.set(p.x, p.y, 0);
     v.set(p.x, p.y - 0.4, 0.2).project(camera);
-    p.label.style.left = ((v.x + 1) / 2 * w) + 'px'; p.label.style.top = ((1 - v.y) / 2 * h) + 'px';
+    const lx = (v.x + 1) / 2 * w;
+    p.label.style.left = (p.me ? clamp(lx, Math.min(150, w / 2), Math.max(w - 150, w / 2)) : lx) + 'px';   // meus botões não podem sair da tela p.label.style.top = ((1 - v.y) / 2 * h) + 'px';
     p.label.style.fontSize = clamp(h / (rows * 30), 10, 15) + 'px';
   });
   for (let r = 0; r < rows; r++) {
     const plank = new THREE.Mesh(new THREE.BoxGeometry(cols * DX + 0.3, 0.035, 0.52), parts().wood);
-    plank.position.set(0, ((rows - 1) / 2 - r) * DY + 0.115 - 0.4, 0); scene.add(plank); shelves.push(plank);
+    plank.position.set(0, ((rows - 1) / 2 - r) * rowH + 0.115 - 0.4, 0); scene.add(plank); shelves.push(plank);
   }
 }
 

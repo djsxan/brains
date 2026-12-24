@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0b2a26">
-<meta name="numero" content="0.5.1">
-<meta name="versao" content="brains-0.5.1">
+<meta name="numero" content="0.6.0">
+<meta name="versao" content="brains-0.6.0">
 <meta name="referrer" content="no-referrer">
 <!-- Scripts só do próprio site e dos players de música (YouTube, SoundCloud, Spotify):
      um script injetado por outro caminho não roda. 'unsafe-eval': o player do Spotify usa eval.
@@ -19,7 +19,7 @@
 <link rel="apple-touch-icon" href="img/apple-touch-icon.png">
 <link rel="icon" href="img/icon-192.png">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="stylesheet" href="style.css?v=brains-0.5.1">
+<link rel="stylesheet" href="style.css?v=brains-0.6.0">
 </head>
 <body>
 <svg xmlns="http://www.w3.org/2000/svg" style="display:none">
@@ -53,6 +53,45 @@
     <button type="button" class="jar-btn so-dentro" data-act="cam" title="Câmera: move a sua cabeça"><svg class="ico"><use href="#i-cam-off"/></svg></button>
     <button type="button" class="jar-btn" id="jar-next" title="Próxima cabeça">›</button>
   </div>
+</div>
+<div id="props">
+  <div id="prop-clock" title="Hora e tempo de chamada">
+    <svg viewBox="0 0 100 100" aria-hidden="true">
+      <circle cx="50" cy="50" r="47" fill="#2b1b0f" stroke="#6b4a2e" stroke-width="5"/>
+      <circle cx="50" cy="50" r="40" fill="#efe6cf"/>
+      <g stroke="#3d2817" stroke-width="3" stroke-linecap="round"><path d="M50 14v7M50 79v7M14 50h7M79 50h7"/></g>
+      <g stroke="#3d2817" stroke-width="1.5" stroke-linecap="round"><path d="M68 18.8l-3 5.2M81.2 32l-5.2 3M81.2 68l-5.2-3M68 81.2l-3-5.2M32 81.2l3-5.2M18.8 68l5.2-3M18.8 32l5.2 3M32 18.8l3 5.2"/></g>
+      <line id="clock-h" x1="50" y1="50" x2="50" y2="30" stroke="#22150b" stroke-width="4.5" stroke-linecap="round"/>
+      <line id="clock-m" x1="50" y1="50" x2="50" y2="19" stroke="#22150b" stroke-width="3" stroke-linecap="round"/>
+      <line id="clock-s" x1="50" y1="56" x2="50" y2="17" stroke="#d0453a" stroke-width="1.2" stroke-linecap="round"/>
+      <circle cx="50" cy="50" r="3" fill="#d0453a"/>
+    </svg>
+    <span class="clock-call" data-call-time></span>
+  </div>
+  <button type="button" id="prop-chat" class="prop so-dentro" title="Chat">
+    <svg viewBox="0 0 120 104" aria-hidden="true">
+      <rect x="8" y="4" width="104" height="72" rx="10" fill="#cfc6ad" stroke="#8d8676" stroke-width="2"/>
+      <rect x="17" y="12" width="86" height="54" rx="9" fill="#04140c"/>
+      <rect class="term-glow" x="17" y="12" width="86" height="54" rx="9" fill="#39ff9c" opacity=".08"/>
+      <path d="M27 30l9 7-9 7" fill="none" stroke="#5dffae" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+      <rect class="term-cursor" x="42" y="40" width="13" height="4" fill="#5dffae"/>
+      <path d="M40 76h40l5 9H35z" fill="#b5ac94"/>
+      <rect x="14" y="85" width="92" height="15" rx="4" fill="#cfc6ad" stroke="#8d8676" stroke-width="2"/>
+      <g fill="#8d8676"><rect x="20" y="89" width="80" height="2.5" rx="1"/><rect x="20" y="94" width="80" height="2.5" rx="1"/></g>
+    </svg>
+  </button>
+  <button type="button" id="prop-radio" class="prop so-dentro" title="Música">
+    <svg viewBox="0 0 130 104" aria-hidden="true">
+      <path d="M34 26L96 4" stroke="#b9c4c0" stroke-width="2.5" stroke-linecap="round"/><circle cx="96" cy="4" r="3" fill="#b9c4c0"/>
+      <rect x="6" y="24" width="118" height="72" rx="12" fill="#5a3d25" stroke="#2b1b0f" stroke-width="3"/>
+      <rect x="14" y="32" width="56" height="56" rx="8" fill="#22170d"/>
+      <g stroke="#8a6a48" stroke-width="2.5" stroke-linecap="round"><path d="M22 42h40M22 50h40M22 58h40M22 66h40M22 74h40M22 82h34"/></g>
+      <rect x="78" y="34" width="38" height="16" rx="3" fill="#f0e2b8"/><rect class="radio-needle" x="94" y="34" width="2" height="16" fill="#d0453a"/>
+      <circle cx="88" cy="72" r="9" fill="#d8ccb0" stroke="#2b1b0f" stroke-width="2"/><circle cx="108" cy="72" r="9" fill="#d8ccb0" stroke="#2b1b0f" stroke-width="2"/>
+      <rect x="20" y="96" width="14" height="5" rx="2" fill="#2b1b0f"/><rect x="96" y="96" width="14" height="5" rx="2" fill="#2b1b0f"/>
+    </svg>
+    <span class="radio-notes" aria-hidden="true">♪ ♫</span>
+  </button>
 </div>
 <div id="app">
   <nav id="rail" aria-label="Salas recentes">
@@ -399,22 +438,22 @@
 
 <div id="toast" role="status"></div>
 
-<script src="vendor/mqtt.min.js?v=brains-0.5.1"></script>
-<script src="js/logs.js?v=brains-0.5.1"></script>
-<script src="js/config.js?v=brains-0.5.1"></script>
-<script src="js/login.js?v=brains-0.5.1"></script>
-<script src="js/media.js?v=brains-0.5.1"></script>
-<script src="js/quality.js?v=brains-0.5.1"></script>
-<script src="js/net.js?v=brains-0.5.1"></script>
-<script src="js/chat.js?v=brains-0.5.1"></script>
-<script src="js/chat-ui.js?v=brains-0.5.1"></script>
-<script src="js/music.js?v=brains-0.5.1"></script>
-<script src="js/recovery.js?v=brains-0.5.1"></script>
-<script src="js/appaudio.js?v=brains-0.5.1"></script>
-<script src="js/update.js?v=brains-0.5.1"></script>
-<script src="js/fallback.js?v=brains-0.5.1"></script>
-<script src="js/presence.js?v=brains-0.5.1"></script>
-<script src="js/app.js?v=brains-0.5.1"></script>
-<script type="module" src="js/cena.js?v=brains-0.5.1"></script>
+<script src="vendor/mqtt.min.js?v=brains-0.6.0"></script>
+<script src="js/logs.js?v=brains-0.6.0"></script>
+<script src="js/config.js?v=brains-0.6.0"></script>
+<script src="js/login.js?v=brains-0.6.0"></script>
+<script src="js/media.js?v=brains-0.6.0"></script>
+<script src="js/quality.js?v=brains-0.6.0"></script>
+<script src="js/net.js?v=brains-0.6.0"></script>
+<script src="js/chat.js?v=brains-0.6.0"></script>
+<script src="js/chat-ui.js?v=brains-0.6.0"></script>
+<script src="js/music.js?v=brains-0.6.0"></script>
+<script src="js/recovery.js?v=brains-0.6.0"></script>
+<script src="js/appaudio.js?v=brains-0.6.0"></script>
+<script src="js/update.js?v=brains-0.6.0"></script>
+<script src="js/fallback.js?v=brains-0.6.0"></script>
+<script src="js/presence.js?v=brains-0.6.0"></script>
+<script src="js/app.js?v=brains-0.6.0"></script>
+<script type="module" src="js/cena.js?v=brains-0.6.0"></script>
 </body>
 </html>
