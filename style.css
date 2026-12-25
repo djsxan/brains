@@ -474,8 +474,6 @@ body.tela #grid::before { content: 'BRAINS'; position: absolute; left: 0; right:
 /* o tubo: cantos bem arredondados, linhas de varredura e escurecido nas bordas */
 body.tela #grid .tile { border-radius: 34px / 26px; background: #050807; box-shadow: 0 0 0 5px #15100b, 0 0 0 7px #00000080, inset 0 0 40px #000; }
 body.tela #grid .tile::after { border-radius: 34px / 26px; }
-body.tela #grid .tile::before { content: ''; position: absolute; inset: 0; z-index: 1; pointer-events: none; border-radius: 34px / 26px;
-  background: repeating-linear-gradient(#0000 0 2px, #00000026 2px 3px), radial-gradient(ellipse at center, #0000 55%, #000000b0 100%), linear-gradient(115deg, #ffffff14 0 18%, #0000 32%); }
 body.tela #grid .tile > :not(video) { z-index: 2; }
 /* transmissão que ainda não abri: chuvisco, até clicar em Assistir */
 body.tela #grid .tile.closed { background: repeating-radial-gradient(circle at 37% 43%, #7d8683 0 1px, #1b1f1e 1px 2px, #a9b0ad 2px 3px, #0c0e0d 3px 4px); animation: tv-chuvisco .25s steps(3) infinite; }
@@ -535,8 +533,9 @@ body:has(#main.split) #music { right: calc(clamp(280px, 30vw, 380px) + 18px); }
 body.tela #cena, body.tela #cena-ui { top: 0; }
 body.tela #grid { position: fixed; margin: 0; padding: 0; gap: 3px; background: none; box-shadow: none; border-radius: 0; max-height: none; z-index: 1; }
 body.tela #grid::before, body.tela #grid::after { display: none; }
-body.tela #grid .tile, body.tela #grid .tile::after, body.tela #grid .tile::before { border-radius: 7% / 9%; }
-body.tela #grid .tile { box-shadow: inset 0 0 30px #000; }
+/* a transmissão passa limpa: nenhuma camada por cima da imagem */
+body.tela #grid .tile, body.tela #grid .tile::after { border-radius: 1.2% / 2.1%; }
+body.tela #grid .tile { box-shadow: none; }
 .cena-label.objeto { gap: 0; }
 .cena-dica { padding: .1em .7em; border-radius: 6px; background: #000a; color: #eafff9; font-size: 12px; opacity: 0; transition: opacity .12s; }
 .cena-label.objeto.mostra .cena-dica { opacity: 1; }
@@ -550,7 +549,7 @@ body.tela #grid .tile { box-shadow: inset 0 0 30px #000; }
 body.tela-mini #grid { cursor: zoom-in; }
 body.tela-mini #grid .tile > :not(video) { display: none !important; }
 body.tela-mini #grid .tile { pointer-events: none; }
-#grid.troca .tile::before { background: repeating-radial-gradient(circle at 37% 43%, #7d8683 0 1px, #1b1f1e 1px 2px, #a9b0ad 2px 3px, #0c0e0d 3px 4px); animation: tv-chuvisco .12s steps(3) infinite; }
+#grid.troca .tile::before { content: ''; position: absolute; inset: 0; z-index: 1; pointer-events: none; background: repeating-radial-gradient(circle at 37% 43%, #7d8683 0 1px, #1b1f1e 1px 2px, #a9b0ad 2px 3px, #0c0e0d 3px 4px); animation: tv-chuvisco .12s steps(3) infinite; }
 
 /* ---------- Programa no ar ---------- */
 #no-ar { position: fixed; left: 14px; top: 44px; z-index: 3; display: flex; align-items: center; gap: 7px; padding: 4px 10px; border-radius: 6px; background: #d0221c; color: #fff; font: 800 12px/1.2 var(--fonte); letter-spacing: .12em; box-shadow: 0 3px 10px #0008; pointer-events: none; }

@@ -29,6 +29,9 @@
     save();
   }
 
+  // A transmissão passou a sair a 30 quadros por segundo. Só muda quem estava no padrão antigo (1080p a 15), uma vez.
+  if (!isPhone && !cfg.tela30) { cfg.tela30 = true; if (cfg.screenQuality === '1080') cfg.screenQuality = '1080f'; save(); }
+
   const mic = new T.Microphone();
   let devices = { mics: [], speakers: [], cameras: [] };
   let room = null;
@@ -492,7 +495,7 @@
     const video = share.stream.getVideoTracks()[0];
     if (!room) { share.stop(); stopStream(share.stream); return; }
     screenShare = share;
-    video.contentHint = 'detail';
+    video.contentHint = screenPreset().fps >= 30 ? 'motion' : 'detail';      // 30 quadros: movimento fluido; 15: texto nítido
     video.onended = () => stopScreen(); // botão "parar" do próprio sistema
     room.setScreenTracks(video, share.stream.getAudioTracks()[0] || null);
     room.setState({ screen: true });
@@ -1318,7 +1321,7 @@
       const bar = $('tv-bar');
       if (!r || !document.body.classList.contains('tela')) { ['left', 'top', 'width', 'height'].forEach((k) => { g.style[k] = ''; }); bar.hidden = true; return; }
       g.style.left = r.left + 'px'; g.style.top = r.top + 'px'; g.style.width = r.width + 'px'; g.style.height = r.height + 'px';
-      bar.hidden = tvMini; bar.style.left = (r.left + r.width / 2) + 'px'; bar.style.top = (r.top + r.height + 10) + 'px';
+      bar.hidden = tvMini; bar.style.left = (r.left + r.width / 2) + 'px'; bar.style.top = (r.top + r.height * 1.12) + 'px';      // abaixo do gabinete
     };
     // Legenda de quem está no quadro.
     T.cena.onShot = (kind, name, off) => {

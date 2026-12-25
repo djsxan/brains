@@ -6,7 +6,8 @@ import * as THREE from '../vendor/three.module.js';
 import { GLTFLoader } from '../vendor/jsm/loaders/GLTFLoader.js';
 import { RoundedBoxGeometry } from '../vendor/jsm/geometries/RoundedBoxGeometry.js';
 import { RoomEnvironment } from '../vendor/jsm/environments/RoomEnvironment.js';
-import { createBackdrop, createPost, jarKit, createNeon, createVines, createMotes, LOOKS, parseLook, makeLook, buildExtras, weatherAt, createLamp, createXmas } from './cenario.js?v=0.17.0';
+import { createBackdrop, createPost, jarKit, createNeon, createVines, createMotes, LOOKS, parseLook, makeLook, buildExtras, weatherAt, createLamp, createXmas } from './cenario.js?v=0.18.0';
+import * as objetos from './objetos.js?v=0.18.0';
 
 const T = (window.Telepatia = window.Telepatia || {});
 const log = (text) => { if (T.log) T.log('cena', text); };
@@ -91,17 +92,6 @@ function dustTexture() {
   const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(3, 1.5); t.colorSpace = THREE.SRGBColorSpace;
   return t;
 }
-function woodTexture(base, dark) {
-  const c = document.createElement('canvas'); c.width = 512; c.height = 256; const g = c.getContext('2d');
-  g.fillStyle = base; g.fillRect(0, 0, 512, 256);
-  for (let i = 0; i < 150; i++) {                        // veios
-    const y = Math.random() * 256, a = Math.random() * 0.2 + 0.04; g.strokeStyle = Math.random() < 0.7 ? `rgba(${dark},${a})` : `rgba(255,220,170,${a * 0.5})`; g.lineWidth = Math.random() * 2.2 + 0.4;
-    g.beginPath(); g.moveTo(0, y); for (let x = 0; x <= 512; x += 32) g.lineTo(x, y + Math.sin(x * 0.012 + i) * 4 + (Math.random() - 0.5) * 2); g.stroke();
-  }
-  for (let i = 0; i < 5; i++) { const x = Math.random() * 512, y = Math.random() * 256; g.strokeStyle = `rgba(${dark},0.3)`; g.lineWidth = 1.2; for (let r = 3; r < 16; r += 4) { g.beginPath(); g.ellipse(x, y, r * 2.4, r, 0, 0, 7); g.stroke(); } }   // nós
-  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
-  return t;
-}
 const lathe = (pts, seg = 56) => new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(r, y)), seg);
 function parts() {
   if (shared) return shared;
@@ -134,7 +124,7 @@ function parts() {
     glassMat: new THREE.MeshBasicMaterial({ color: 0xe9fffb, transparent: true, opacity: 0.03, depthWrite: false, side: THREE.DoubleSide }),
     shineMat: std({ color: 0xffffff, metalness: 1, roughness: 0.04, transparent: true, opacity: 0.11, blending: THREE.AdditiveBlending, depthWrite: false, envMapIntensity: 3 }),
     bubbleMat: std({ color: 0xffffff, metalness: 1, roughness: 0.1, transparent: true, opacity: 0.3, blending: THREE.AdditiveBlending, depthWrite: false, envMapIntensity: 2 }),
-    wood: std({ map: woodTexture('#4a2f1b', '20,10,4'), roughness: 0.62, metalness: 0.05 }),
+    wood: std({ map: objetos.woodTexture('#5c3b23', '26,13,6', 1024), roughness: 0.62, metalness: 0.05 }),
     post: std({ color: 0x1b2422, metalness: 0.8, roughness: 0.45 }),
     dust: dustTexture(),
   };
@@ -242,7 +232,7 @@ function loadModel(id) {
   if (!CAST[id]) id = 'capita';
   if (!models.has(id)) {
     models.set(id, new Promise((resolve, reject) => {
-      loader.load('avatars/' + id + '.glb?v=0.17.0', (gltf) => resolve(measureHead(gltf.scene)), undefined, () => { models.delete(id); reject(new Error('não carregou ' + id)); });
+      loader.load('avatars/' + id + '.glb?v=0.18.0', (gltf) => resolve(measureHead(gltf.scene)), undefined, () => { models.delete(id); reject(new Error('não carregou ' + id)); });
     }));
   }
   return models.get(id);
@@ -405,142 +395,52 @@ function drop(p) {
 // ---------- objetos da cena ----------
 // Tudo 3D, na mesma luz dos potes, em cima de uma bancada embaixo das prateleiras:
 // o terminal (chat), a TV (transmissão), o despertador (hora e tempo de chamada) e o rádio (música).
-const props = {}, state = { inCall: false, tela: false, big: false, music: false, unread: 0 };
+const props = {}, state = { inCall: false, tela: false, big: false, music: false, unread: 0 }; debug.props = props; debug.camera = () => camera;
 let desk = null, hover = null, tvRect = null;
 const show = { on: false, brk: false };
-function canvasTex(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return { c, g: c.getContext('2d'), t }; }
-function box(g, w, h, d, mat, x, y, z) { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); g.add(m); return m; }
-function cyl(g, r1, r2, h, mat, x, y, z, seg = 24) { const m = new THREE.Mesh(new THREE.CylinderGeometry(r1, r2, h, seg), mat); m.position.set(x, y, z); g.add(m); return m; }
-function stripes(w, h, a, b) { const k = canvasTex(64, 64); k.g.fillStyle = a; k.g.fillRect(0, 0, 64, 64); k.g.fillStyle = b; for (let y = 4; y < 64; y += 9) k.g.fillRect(4, y, 56, 4); return new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: k.t, roughness: 0.9 })); }
-function rbox(g, w, h, d, mat, x, y, z, r = 0.012) { const m = new THREE.Mesh(new RoundedBoxGeometry(w, h, d, 3, Math.min(r, w / 2, h / 2, d / 2)), mat); m.position.set(x, y, z); m.castShadow = true; g.add(m); return m; }
-// Tela de tubo: levemente abaulada.
-function crt(w, h, bulge) { const geo = new THREE.PlaneGeometry(w, h, 14, 10), pos = geo.attributes.position; for (let i = 0; i < pos.count; i++) { const x = pos.getX(i) / (w / 2), y = pos.getY(i) / (h / 2); pos.setZ(i, bulge * (1 - x * x) * (1 - y * y)); } geo.computeVertexNormals(); return geo; }
-function knob(g, r, mat, rim, x, y, z) {
-  const k = new THREE.Group(); k.position.set(x, y, z); g.add(k);
-  const a = new THREE.Mesh(new THREE.CylinderGeometry(r, r * 1.08, 0.02, 28), mat); a.rotation.x = Math.PI / 2; a.castShadow = true; k.add(a);
-  const b = new THREE.Mesh(new THREE.CylinderGeometry(r * 1.2, r * 1.2, 0.006, 28), rim); b.rotation.x = Math.PI / 2; b.position.z = -0.008; k.add(b);
-  const mark = new THREE.Mesh(new THREE.BoxGeometry(r * 0.16, r * 0.8, 0.002), rim); mark.position.set(0, r * 0.5, 0.0105); k.add(mark);
-  return k;
-}
 function buildProps() {
-  const M = (color, rough = 0.65, metal = 0) => new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: metal });
-  const beige = M(0xd6ccb2, 0.55), beige2 = M(0xaaa087, 0.6), plastic = M(0x191a18, 0.4), cream = M(0xefe6cf, 0.5), steel = parts().steel, red = M(0xb5352b, 0.28, 0.35), brass = M(0xc9a45a, 0.3, 1);
-  const walnut = new THREE.MeshStandardMaterial({ map: woodTexture('#6f4526', '30,14,5'), roughness: 0.5, metalness: 0.05 }), walnut2 = new THREE.MeshStandardMaterial({ map: woodTexture('#3d2413', '10,5,2'), roughness: 0.6 });
-  const shine = parts().shineMat;
+  const m = objetos.materials(scene.environment, parts().metal.roughnessMap);
   const make = (name, act, tip) => { const g = new THREE.Group(); g.userData = { name, act, grow: 1 }; scene.add(g); const label = el('div', 'cena-label objeto'); label.append(el('span', 'cena-dica', tip)); labels.append(label); props[name] = { g, label, tip }; return g; };
-
-  // Terminal: monitor de fósforo verde, de tubo, com teclado de teclas soltas.
-  let g = make('chat', 'chat', 'Chat');
-  rbox(g, 0.24, 0.03, 0.2, beige2, 0, 0.015, 0, 0.008); cyl(g, 0.05, 0.06, 0.022, beige2, 0, 0.04, 0);
-  rbox(g, 0.31, 0.235, 0.21, beige, 0, 0.168, 0, 0.022); rbox(g, 0.272, 0.2, 0.014, plastic, 0, 0.175, 0.102, 0.016);
-  const term = canvasTex(256, 176); props.chat.term = term;
-  const scr = new THREE.Mesh(crt(0.236, 0.164, 0.007), new THREE.MeshBasicMaterial({ map: term.t })); scr.position.set(0, 0.175, 0.1095); g.add(scr);
-  const gl = new THREE.Mesh(crt(0.236, 0.164, 0.007), shine); gl.position.set(0, 0.175, 0.1105); g.add(gl);
-  for (let i = 0; i < 7; i++) box(g, 0.012, 0.004, 0.11, plastic, -0.09 + i * 0.03, 0.2855, -0.01);                   // respiros em cima
-  rbox(g, 0.05, 0.01, 0.004, brass, -0.1, 0.064, 0.106, 0.003);
-  const pled = new THREE.Mesh(new THREE.CircleGeometry(0.005, 12), new THREE.MeshBasicMaterial({ color: 0x143322 })); pled.position.set(0.12, 0.064, 0.1062); g.add(pled); props.chat.led = pled;
-  const kb = new THREE.Group(); kb.position.set(0, 0.012, 0.2); kb.rotation.x = 0.13; g.add(kb);
-  rbox(kb, 0.3, 0.02, 0.105, beige, 0, 0, 0, 0.007);
-  const keyGeo = new RoundedBoxGeometry(0.0185, 0.008, 0.0185, 2, 0.003), keysMesh = new THREE.InstancedMesh(keyGeo, cream, 53), m4 = new THREE.Matrix4(); let ki = 0;
-  for (let r = 0; r < 4; r++) for (let c = 0; c < 13; c++) { m4.makeTranslation(-0.132 + c * 0.022 + (r % 2) * 0.005, 0.013, -0.037 + r * 0.022); keysMesh.setMatrixAt(ki++, m4); }
-  m4.makeScale(5.5, 1, 1).setPosition(0, 0.013, 0.051); keysMesh.setMatrixAt(ki, m4); kb.add(keysMesh);
-
-  // TV de tubo, de madeira. A tela é um retângulo onde o app encaixa a transmissão.
-  g = make('tv', 'tv', 'TV: transmitir a tela');
-  rbox(g, 0.46, 0.25, 0.22, walnut, 0, 0.145, 0, 0.022);
-  for (const [x, z] of [[-0.18, 0.07], [0.18, 0.07], [-0.18, -0.07], [0.18, -0.07]]) cyl(g, 0.012, 0.007, 0.022, plastic, x, 0.011, z, 12);
-  rbox(g, 0.374, 0.236, 0.016, plastic, -0.04, 0.145, 0.106, 0.022);
-  const tvs = new THREE.Mesh(new THREE.PlaneGeometry(0.35, 0.215), new THREE.MeshBasicMaterial({ color: 0x060d0b })); tvs.position.set(-0.04, 0.145, 0.1145); g.add(tvs); props.tv.screen = tvs;
-  const tgl = new THREE.Mesh(crt(0.35, 0.215, 0.004), shine); tgl.position.set(-0.04, 0.145, 0.115); g.add(tgl); props.tv.glass = tgl;
-  rbox(g, 0.064, 0.236, 0.014, walnut2, 0.19, 0.145, 0.105, 0.01);
-  props.tv.knobs = [0.228, 0.183].map((y) => knob(g, 0.017, cream, steel, 0.19, y, 0.121));
-  for (let i = 0; i < 7; i++) rbox(g, 0.046, 0.005, 0.006, brass, 0.19, 0.142 - i * 0.012, 0.113, 0.002);
-  rbox(g, 0.04, 0.009, 0.003, brass, -0.04, 0.0335, 0.1115, 0.002);
-  const led = new THREE.Mesh(new THREE.CircleGeometry(0.006, 14), new THREE.MeshBasicMaterial({ color: 0x551111 })); led.position.set(0.19, 0.043, 0.1125); g.add(led); props.tv.led = led;
-  const dome = new THREE.Mesh(new THREE.SphereGeometry(0.03, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), plastic); dome.position.set(0, 0.27, -0.03); g.add(dome);
-  for (const sgn of [-1, 1]) { const a = cyl(g, 0.0028, 0.0028, 0.26, steel, sgn * 0.066, 0.4, -0.03, 8); a.rotation.z = -sgn * 0.5; const tip = new THREE.Mesh(new THREE.SphereGeometry(0.006, 10, 8), steel); tip.position.set(sgn * 0.128, 0.514, -0.03); g.add(tip); }
-
-  // Despertador de sino: a hora de verdade nos ponteiros.
-  g = make('clock', null, '');
-  const body = cyl(g, 0.088, 0.088, 0.062, red, 0, 0.118, 0, 48); body.rotation.x = Math.PI / 2; body.castShadow = true;
-  const rimT = new THREE.Mesh(new THREE.TorusGeometry(0.085, 0.008, 12, 48), steel); rimT.position.set(0, 0.118, 0.031); g.add(rimT);
-  const face = canvasTex(256, 256), fg = face.g;
-  fg.fillStyle = '#f3ebd6'; fg.beginPath(); fg.arc(128, 128, 128, 0, 7); fg.fill(); fg.fillStyle = '#2b1b0f'; fg.strokeStyle = '#2b1b0f'; fg.font = 'bold 30px Georgia, serif'; fg.textAlign = 'center'; fg.textBaseline = 'middle';
-  for (let n = 1; n <= 12; n++) { const a = n * Math.PI / 6; fg.fillText(String(n), 128 + Math.sin(a) * 92, 130 - Math.cos(a) * 92); }
-  for (let n = 0; n < 60; n++) { const a = n * Math.PI / 30, r0 = n % 5 ? 118 : 112; fg.lineWidth = n % 5 ? 1.5 : 3.5; fg.beginPath(); fg.moveTo(128 + Math.sin(a) * r0, 128 - Math.cos(a) * r0); fg.lineTo(128 + Math.sin(a) * 124, 128 - Math.cos(a) * 124); fg.stroke(); }
-  face.t.needsUpdate = true;
-  const fm = new THREE.Mesh(new THREE.CircleGeometry(0.079, 48), new THREE.MeshBasicMaterial({ map: face.t })); fm.position.set(0, 0.118, 0.0315); g.add(fm);
-  props.clock.hands = [[0.009, 0.042, 0x22150b], [0.006, 0.062, 0x22150b], [0.003, 0.068, 0xd0453a]].map(([w, len, color], n) => {
-    const pv = new THREE.Group(); pv.position.set(0, 0.118, 0.033 + n * 0.0012); const geo = new THREE.BoxGeometry(w, len, 0.001); geo.translate(0, len / 2 - 0.006, 0);
-    pv.add(new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color }))); g.add(pv); return pv;
-  });
-  const capMat = shine.clone(); capMat.opacity = 0.05;
-  const cap = new THREE.Mesh(new THREE.SphereGeometry(0.079, 32, 12, 0, Math.PI * 2, 0, Math.PI / 2), capMat); cap.rotation.x = Math.PI / 2; cap.scale.z = 0.14; cap.position.set(0, 0.118, 0.037); g.add(cap);   // vidro
-  for (const sgn of [-1, 1]) {
-    const bell = new THREE.Mesh(new THREE.SphereGeometry(0.036, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), steel); bell.position.set(sgn * 0.052, 0.203, 0); bell.rotation.z = -sgn * 0.5; bell.castShadow = true; g.add(bell);
-    const stem = cyl(g, 0.004, 0.004, 0.03, steel, sgn * 0.04, 0.2, 0, 8); stem.rotation.z = -sgn * 0.5;
-    const foot = cyl(g, 0.008, 0.005, 0.055, steel, sgn * 0.058, 0.024, 0.005, 10); foot.rotation.z = sgn * 0.45; foot.castShadow = true;
-  }
-  cyl(g, 0.0035, 0.0035, 0.05, steel, 0, 0.228, 0, 8); const hammer = new THREE.Mesh(new THREE.SphereGeometry(0.009, 12, 8), steel); hammer.position.set(0, 0.252, 0); g.add(hammer);
-  const hand = new THREE.Mesh(new THREE.TorusGeometry(0.02, 0.004, 8, 20, Math.PI), steel); hand.position.set(0, 0.255, 0); g.add(hand);
-
-  // Rádio de madeira com alça, tecido no alto-falante e dial iluminado.
-  g = make('radio', 'radio', 'Rádio: música');
-  rbox(g, 0.36, 0.2, 0.13, walnut, 0, 0.115, 0, 0.022);
-  for (const x of [-0.13, 0.13]) rbox(g, 0.045, 0.016, 0.1, plastic, x, 0.008, 0, 0.005);
-  const cloth = canvasTex(128, 128); cloth.g.fillStyle = '#3a2a18'; cloth.g.fillRect(0, 0, 128, 128); cloth.g.strokeStyle = 'rgba(214,180,120,.35)'; cloth.g.lineWidth = 1;
-  for (let k = 0; k < 128; k += 4) { cloth.g.beginPath(); cloth.g.moveTo(k, 0); cloth.g.lineTo(k, 128); cloth.g.moveTo(0, k); cloth.g.lineTo(128, k); cloth.g.stroke(); } cloth.t.needsUpdate = true;
-  const sp = new THREE.Mesh(new THREE.PlaneGeometry(0.16, 0.15), new THREE.MeshStandardMaterial({ map: cloth.t, roughness: 1 })); sp.position.set(-0.08, 0.115, 0.0655); g.add(sp);
-  for (let i = 0; i < 6; i++) rbox(g, 0.164, 0.006, 0.008, walnut2, -0.08, 0.055 + i * 0.024, 0.068, 0.003);
-  rbox(g, 0.136, 0.058, 0.008, plastic, 0.09, 0.158, 0.064, 0.008);
-  const dialTex = canvasTex(256, 96), dg = dialTex.g; dg.fillStyle = '#f0e2b8'; dg.fillRect(0, 0, 256, 96); dg.fillStyle = dg.strokeStyle = '#3d2817'; dg.font = 'bold 18px Georgia, serif'; dg.textAlign = 'center';
-  for (let k = 0; k <= 24; k++) { dg.lineWidth = k % 4 ? 1 : 2.5; dg.beginPath(); dg.moveTo(16 + k * 9.3, 60); dg.lineTo(16 + k * 9.3, k % 4 ? 72 : 80); dg.stroke(); if (k % 4 === 0) dg.fillText(String(54 + k * 4), 16 + k * 9.3, 44); } dialTex.t.needsUpdate = true;
-  const dial = new THREE.Mesh(new THREE.PlaneGeometry(0.122, 0.044), new THREE.MeshStandardMaterial({ map: dialTex.t, emissive: 0xffc860, emissiveMap: dialTex.t, emissiveIntensity: 0, roughness: 0.6 })); dial.position.set(0.09, 0.158, 0.0685); g.add(dial); props.radio.dial = dial;
-  props.radio.needle = box(g, 0.0025, 0.044, 0.002, new THREE.MeshBasicMaterial({ color: 0xd0453a }), 0.09, 0.158, 0.07);
-  props.radio.knobs = [0.058, 0.122].map((x) => knob(g, 0.021, cream, brass, x, 0.078, 0.076));
-  const handle = new THREE.Mesh(new THREE.TorusGeometry(0.085, 0.006, 10, 32, Math.PI), steel); handle.position.set(0, 0.212, 0); handle.castShadow = true; g.add(handle);
-  const ant = new THREE.Group(); ant.position.set(0.15, 0.215, -0.04); ant.rotation.z = -0.5; g.add(ant); props.radio.ant = ant;
-  cyl(ant, 0.0035, 0.0035, 0.16, steel, 0, 0.08, 0, 8); cyl(ant, 0.0022, 0.0022, 0.15, steel, 0, 0.235, 0, 8); const tip2 = new THREE.Mesh(new THREE.SphereGeometry(0.006, 10, 8), steel); tip2.position.y = 0.312; ant.add(tip2);
-  // Mesa de som do programa: dez botões de efeito, o botão vermelho que põe o programa no ar e o do intervalo.
-  g = make('mesa', null, '');
-  const deck = new THREE.Group(); deck.position.set(0, 0.058, 0); deck.rotation.x = 0.5; g.add(deck);
-  rbox(g, 0.46, 0.03, 0.2, plastic, 0, 0.015, -0.005, 0.01); rbox(deck, 0.46, 0.03, 0.21, M(0x24282a, 0.45, 0.3), 0, 0, 0, 0.01);
-  const colors = [0xff5d73, 0xffb347, 0xffe45c, 0x7dffe0, 0x6ec1ff, 0xb48cff, 0xff8fc7, 0x9be37a, 0xf0e2b8, 0xff7a45];
-  props.mesa.pads = (T.sons ? T.sons.lista : []).slice(0, 10).map((fx, i) => {
-    const pad = rbox(deck, 0.054, 0.016, 0.054, M(0x343c3e, 0.55), -0.185 + (i % 5) * 0.064, 0.021, -0.045 + Math.floor(i / 5) * 0.066, 0.006);
-    const k = canvasTex(96, 96); k.g.scale(4, 4); k.g.strokeStyle = '#' + colors[i].toString(16).padStart(6, '0'); k.g.lineWidth = 2.1; k.g.lineCap = k.g.lineJoin = 'round'; k.g.stroke(new Path2D(T.sons.traco[fx.id])); k.t.needsUpdate = true;
-    const face = new THREE.Mesh(new THREE.PlaneGeometry(0.042, 0.042), new THREE.MeshBasicMaterial({ map: k.t, transparent: true, color: new THREE.Color(1.25, 1.25, 1.25), toneMapped: false })); face.rotation.x = -Math.PI / 2; face.position.y = 0.0085; pad.add(face);
-    pad.userData = { act: 'sfx:' + fx.id, tip: fx.nome + ' (tecla ' + ((i + 1) % 10) + ')', rest: 0.021, press: 0 };
-    return pad;
-  });
-  const go = cyl(deck, 0.036, 0.04, 0.03, M(0xd0221c, 0.3, 0.1), 0.172, 0.03, -0.04, 32); go.castShadow = true; go.userData = { act: 'show', tip: 'Começar o programa', rest: 0.03, press: 0 }; props.mesa.go = go;
-  cyl(deck, 0.044, 0.044, 0.012, steel, 0.172, 0.017, -0.04, 32);
-  const brk = rbox(deck, 0.07, 0.016, 0.04, M(0xffe45c, 0.4), 0.172, 0.021, 0.05, 0.006); brk.userData = { act: 'break', tip: 'Intervalo comercial', rest: 0.021, press: 0 }; props.mesa.brk = brk;
-  const sign = canvasTex(256, 80); props.mesa.sign = sign;
-  rbox(g, 0.17, 0.06, 0.03, plastic, -0.1, 0.2, -0.085, 0.008); cyl(g, 0.004, 0.004, 0.1, steel, -0.16, 0.125, -0.085, 8); cyl(g, 0.004, 0.004, 0.1, steel, -0.04, 0.125, -0.085, 8);
-  const lit = new THREE.Mesh(new THREE.PlaneGeometry(0.155, 0.046), new THREE.MeshBasicMaterial({ map: sign.t, toneMapped: false })); lit.position.set(-0.1, 0.2, -0.0695); g.add(lit);
+  const g1 = make('chat', 'chat', 'Chat'); Object.assign(props.chat, objetos.terminal(g1, m));
+  const g2 = make('tv', 'tv', 'TV: transmitir a tela'); Object.assign(props.tv, objetos.tv(g2, m));
+  const g3 = make('clock', null, ''); Object.assign(props.clock, objetos.clock(g3, m));
+  const g4 = make('radio', 'radio', 'Rádio: música'); Object.assign(props.radio, objetos.radio(g4, m));
+  const g5 = make('mesa', null, ''); Object.assign(props.mesa, objetos.mesa(g5, m, (T.sons ? T.sons.lista : []).slice(0, 10), T.sons ? T.sons.traco : {}));
   paintSign();
   props.clock.label.append(clockSlot);
   paintTerm(true);
 }
 function paintSign() {
   const k = props.mesa && props.mesa.sign; if (!k) return;
-  const on = show.on && !show.brk, g = k.g;
-  g.fillStyle = on ? '#ff2a1f' : '#2a0c0a'; g.fillRect(0, 0, 256, 80); g.fillStyle = on ? '#fff' : '#5c2a26'; g.font = 'bold 50px Arial Black, Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-  g.fillText(show.brk ? 'INTERVALO' : 'NO AR', 128, 44, 236); k.t.needsUpdate = true;
+  const on = show.on && !show.brk, brk = show.on && show.brk, g = k.g, w = 640, h = 160;
+  const bg = g.createRadialGradient(w / 2, h / 2, 10, w / 2, h / 2, w * 0.55); if (on) { bg.addColorStop(0, '#ff5a48'); bg.addColorStop(1, '#c21a10'); } else if (brk) { bg.addColorStop(0, '#ffc25e'); bg.addColorStop(1, '#b8761a'); } else { bg.addColorStop(0, '#2b100e'); bg.addColorStop(1, '#160807'); }
+  g.fillStyle = bg; g.fillRect(0, 0, w, h); g.fillStyle = on ? '#fff6ef' : brk ? '#3a2205' : '#6e332d'; g.font = '700 96px "Segoe UI", system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; if ('letterSpacing' in g) g.letterSpacing = brk ? '2px' : '14px';
+  g.fillText(brk ? 'INTERVALO' : 'NO AR', w / 2 + (brk ? 1 : 7), h / 2 + 5, w - 60); k.t.needsUpdate = true;
 }
+// A tela do terminal: o que há para ler, e o convite.
 function paintTerm(cursor) {
   const t = props.chat && props.chat.term; if (!t) return;
-  const g = t.g; g.fillStyle = state.inCall ? '#04160d' : '#030806'; g.fillRect(0, 0, 256, 176);
+  const g = t.g, W = 512, Hh = 344, on = state.inCall; g.setTransform(1, 0, 0, 1, 0, 0);
+  const bg = g.createRadialGradient(W / 2, Hh / 2, 20, W / 2, Hh / 2, W * 0.62); bg.addColorStop(0, on ? '#0b2a1c' : '#07120d'); bg.addColorStop(1, on ? '#04120b' : '#030705'); g.fillStyle = bg; g.fillRect(0, 0, W, Hh);
+  g.textBaseline = 'alphabetic'; g.shadowColor = '#3dffa0'; g.shadowBlur = on ? 14 : 0; const F = (px, w = 600) => { g.font = `${w} ${px}px ui-monospace, "Cascadia Mono", Consolas, monospace`; };
+  if (on) {
+    g.fillStyle = '#3fbf83'; F(30); g.fillText('brains / geral', 36, 62);
+    g.fillStyle = '#8dffc4'; if (state.unread) { F(118, 700); g.fillText(state.unread > 99 ? '99+' : String(state.unread), 32, 204); F(36); g.fillText(state.unread === 1 ? 'mensagem nova' : 'mensagens novas', 36, 254); } else { F(46); g.fillText('tudo lido', 36, 168); }
+    F(42); g.fillText('>', 36, 308); if (cursor) g.fillRect(72, 278, 24, 34);
+  } else { g.fillStyle = '#1e5c40'; F(42); g.fillText('brains', 36, 190); }
+  g.shadowBlur = 0; t.t.needsUpdate = true;
+}
+// A tela da TV desligada: na chamada, convida a transmitir.
+function paintTv() {
+  const t = props.tv && props.tv.idle; if (!t || t.was === state.inCall) return; t.was = state.inCall;
+  const g = t.g, W = 768, Hh = 432, bg = g.createRadialGradient(W / 2, Hh / 2, 20, W / 2, Hh / 2, W * 0.6); g.setTransform(1, 0, 0, 1, 0, 0); bg.addColorStop(0, state.inCall ? '#123236' : '#0b1315'); bg.addColorStop(1, '#04080a'); g.fillStyle = bg; g.fillRect(0, 0, W, Hh);
   if (state.inCall) {
-    g.fillStyle = '#5dffae'; g.font = 'bold 30px ui-monospace, Consolas, monospace'; g.textBaseline = 'top';
-    if (state.unread) { g.fillText(state.unread > 99 ? '99+' : String(state.unread), 18, 22); g.font = 'bold 22px ui-monospace, Consolas, monospace'; g.fillText(state.unread === 1 ? 'nova' : 'novas', 18, 60); g.font = 'bold 30px ui-monospace, Consolas, monospace'; }
-    g.fillText('>', 18, state.unread ? 110 : 30); if (cursor) g.fillRect(46, state.unread ? 132 : 52, 20, 6);
-    g.fillStyle = 'rgba(0,0,0,.22)'; for (let y = 0; y < 176; y += 4) g.fillRect(0, y, 256, 1);
+    g.save(); g.translate(W / 2 - 66, 88); g.scale(5.5, 5.5); g.strokeStyle = '#8fe9da'; g.lineWidth = 1.5; g.lineCap = g.lineJoin = 'round'; g.stroke(new Path2D('M5 4h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM8 20h8M12 16v4M9 10.5l3-3 3 3M12 7.5V13')); g.restore();
+    g.fillStyle = '#d9fbf4'; g.font = '600 54px "Segoe UI", system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('Transmitir tela', W / 2, 296);
   }
   t.t.needsUpdate = true;
 }
-function setProps(patch) { const was = state.big + '|' + state.tela; Object.assign(state, patch); paintTerm(true); if (was !== state.big + '|' + state.tela) arrange(); }
+function setProps(patch) { const was = state.big + '|' + state.tela; Object.assign(state, patch); paintTerm(true); paintTv(); if (was !== state.big + '|' + state.tela) arrange(); }
 let blink = 0;
 function animateProps(now, dt) {
   if (!props.clock) return;
@@ -548,12 +448,16 @@ function animateProps(now, dt) {
   [hr * 30, min * 6, sec * 6].forEach((deg, n) => { props.clock.hands[n].rotation.z = -THREE.MathUtils.degToRad(deg); });
   const b = Math.floor(now / 500) % 2; if (b !== blink) { blink = b; paintTerm(!!b); }
   const r = props.radio, on = state.music && state.inCall, t = now / 1000;
-  r.dial.material.emissiveIntensity += ((on ? 0.7 : 0) - r.dial.material.emissiveIntensity) * 0.1;
-  r.needle.position.x = 0.085 + (on ? Math.sin(t * 0.7) * 0.045 : -0.03);
+  r.dial.material.emissiveIntensity += ((on ? 0.95 : state.inCall ? 0.16 : 0.03) - r.dial.material.emissiveIntensity) * 0.1;
+  r.glow = (r.glow || 0) + ((on ? 1 : 0) - (r.glow || 0)) * Math.min(1, dt * 3); r.wave(t, r.glow);
+  r.needle.position.x = 0.085 + (on ? Math.sin(t * 0.35) * 0.045 : -0.03);
   r.g.position.y = r.baseY + (on ? Math.abs(Math.sin(t * 6.2)) * 0.008 : 0);          // pula no ritmo
   r.ant.rotation.z = -0.5 + (on ? Math.sin(t * 12.4) * 0.05 : 0);
   if (on) r.knobs[0].rotation.z = Math.sin(t * 0.7) * 1.2;
   props.chat.led.material.color.setHex(state.inCall ? 0x4dff9a : 0x143322);
+  // medidores: a voz mais alta da sala; os dois ponteiros não andam colados
+  let loud = 0; for (const p of people.values()) if (p.online) loud = Math.max(loud, p.jaw || 0);
+  props.mesa.vu.forEach((v, i) => { const want = state.inCall ? clamp(loud * (i ? 0.92 : 1) + (on ? 0.25 + Math.abs(Math.sin(t * 5.4 + i)) * 0.25 : 0)) : 0; v.a += (want - v.a) * Math.min(1, dt * (want > v.a ? 14 : 5)); v.n.rotation.z = 0.8 - v.a * 1.55; v.face.material.color.setScalar(state.inCall ? 0.95 : 0.22); });
   props.tv.glass.visible = !state.tela;
   props.tv.led.material.color.setHex(state.tela ? 0xff4a3a : 0x551111);
   for (const k in props) { const p = props[k], want = (hover && hover.p === p && !hover.part ? 1.07 : 1) * (p.size || 1); p.g.userData.grow += (want - p.g.userData.grow) * Math.min(1, dt * 14); p.g.scale.setScalar(p.g.userData.grow); }
@@ -591,7 +495,7 @@ let sun = null;
 // ---------- arrumação ----------
 // De cima para baixo: o letreiro e a viga de cima (ou a TV em close, quando há transmissão), as prateleiras
 // de potes e a bancada dos objetos. O móvel só é refeito quando a arrumação muda de verdade.
-const DESK = 0.5, TV_BIG = 2.2, TV_W = 0.46, TV_H = 0.27;
+const DESK = 0.5, TV_BIG = 2.2, TV_W = objetos.TV.w, TV_H = objetos.TV.h;
 const strip = () => parts().strip || (parts().strip = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.5, 0.98, 0.5), toneMapped: false }));
 const brass = () => parts().brass || (parts().brass = new THREE.MeshStandardMaterial({ color: 0xb8924e, metalness: 1, roughness: 0.32 }));
 function arrange() {
@@ -673,11 +577,11 @@ function arrange() {
   const place = (k, x, y, size) => { const p = props[k]; p.size = size; p.baseY = y; p.g.userData.grow = size; p.g.position.set(x, y, state.big && k !== 'tv' ? 0 : 0.05); };
   if (tall2) { place('chat', -edge + 0.2, deskY, 1); place('tv', edge - 0.27, deskY, 1); place('mesa', -edge + 0.27, deskY2, 1); place('clock', 0.13, deskY2, 1); place('radio', edge - 0.2, deskY2, 1); }
   else {
-    place('chat', -edge + 0.22, deskY, 1); place('radio', edge - 0.22, deskY, 1); place('clock', edge - 0.53, deskY, 1);
+    place('chat', -edge + 0.22, deskY, 1); place('radio', edge - 0.4, deskY, 1); place('clock', edge - 0.7, deskY, 1);      // longe da trepadeira
     place('mesa', state.big ? -edge + 0.66 : 0.165, deskY, 1);
     if (state.big) place('tv', 0, tvTop - 0.07 - tvBig, tvBig / TV_H); else place('tv', -edge + 0.72, deskY, 1);
   }
-  props.tv.g.scale.setScalar(props.tv.size);
+  props.tv.g.scale.setScalar(props.tv.size); props.tv.stand.visible = !state.big; props.tv.hang.visible = state.big;
   project();
 }
 // Onde cada plaquinha e a tela da TV caem na janela, com a câmera como está agora.
@@ -698,7 +602,7 @@ function project() {
   for (const k in props) { const p = props[k], [lx, ly] = px(p.g.position.x, p.baseY - 0.03, 0.4); p.label.style.left = lx.toFixed(1) + 'px'; p.label.style.top = ly.toFixed(1) + 'px'; }
   const tv = props.tv; if (!tv) return;
   tv.g.updateMatrixWorld(true);
-  const corner = (sx, sy) => { pv3.set(sx * 0.175, sy * 0.1075, 0).applyMatrix4(tv.screen.matrixWorld).project(camera); return [(pv3.x + 1) / 2 * w, (1 - pv3.y) / 2 * h]; };
+  const corner = (sx, sy) => { pv3.set(sx * objetos.TV.sw / 2, sy * objetos.TV.sh / 2, 0).applyMatrix4(tv.screen.matrixWorld).project(camera); return [(pv3.x + 1) / 2 * w, (1 - pv3.y) / 2 * h]; };
   const a = corner(-1, 1), b = corner(1, -1), box0 = host.getBoundingClientRect();
   tvRect = { left: box0.left + a[0], top: box0.top + a[1], width: b[0] - a[0], height: b[1] - a[1] };
   if (api.onLayout) api.onLayout();

@@ -188,3 +188,6 @@ body.programa .cena-label.eu { bottom: 78px; } body.programa #caretas { bottom: 
   .sheet { padding: 0 18px 22px; border-radius: 22px; } .sheet > header { margin: 0 -18px; padding-left: 18px; }
 }
 @media (prefers-reduced-motion: reduce) { #music, #caretas, #camarim, .sheet { animation: none !important; } }
+/* transmissão: o nome de quem transmite só aparece com o mouse em cima, para não cobrir a imagem */
+body.tela #grid .tile .tag { opacity: 0; transition: opacity .18s; } body.tela #grid .tile:hover .tag, body.tela #grid .tile.closed .tag { opacity: 1; }
+body.tela #grid .tile.speaking::after { border-color: transparent; }
