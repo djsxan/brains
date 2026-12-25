@@ -248,7 +248,7 @@
   async function sendFiles(files) {
     for (const file of files) {
       try {
-        await chat.send(current, { blob: file, fileName: file.name || 'imagem.png', ...api.identity() });
+        await chat.send(current || 'geral', { blob: file, fileName: file.name || 'imagem.png', ...api.identity() });
       } catch (err) {
         api.toast(err.message);
       }
@@ -262,9 +262,15 @@
     input.value = '';
     input.style.height = '';
     stick = true;
-    await chat.send(current, { body, ...api.identity() });
+    await enviar(body);
+  }
+  // Também usado pelo terminal da cena, sem o painel aberto.
+  async function enviar(body) {
+    if (!body || !chat) return;
+    await chat.send(current || 'geral', { body, ...api.identity() });
     if (api.command) api.command(body);
   }
+  function lido() { if (unread.size) { unread.clear(); renderChannels(); } }
 
   // ---------- mensagem de voz ----------
   async function startRecording() {
@@ -367,7 +373,8 @@
     chat = new T.Chat(roomCode, {
       onChange: () => { renderChannels(); renderMessages(); overlay(); if (T.chatUi.aoMudar) T.chatUi.aoMudar(); },
       onMessage: (msg, live) => {
-        if (live && msg.author !== chat.me && (current !== msg.channel || document.hidden)) {
+        if (live && T.chatUi.aoChegar) T.chatUi.aoChegar(msg, msg.author === chat.me);
+        if (live && msg.author !== chat.me && ((current !== msg.channel && !T.chatUi.lendo) || document.hidden)) {
           unread.set(msg.channel, (unread.get(msg.channel) || 0) + 1);
           renderChannels();
         }
@@ -409,7 +416,7 @@
   }
 
   T.chatUi = {
-    init, start, stop, open, notice, overlay,
+    init, start, stop, open, notice, overlay, enviar, lido, enviarArquivos: (fs) => sendFiles(fs),
     get channel() { return current; },
     get chat() { return chat; },
   };

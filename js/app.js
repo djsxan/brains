@@ -1226,7 +1226,7 @@
     if (show.on && T.mostraMesa && !document.body.classList.contains('programa')) T.mostraMesa(4500);
     document.body.classList.toggle('programa', show.on);
     $('no-ar').hidden = !show.on; $('mesa-ui').hidden = !show.on; if (!show.on) $('gc').hidden = true;
-    if (T.cena) T.cena.setShow({ on: show.on, brk: inBreak });
+    if (T.cena) { T.cena.setShow({ on: show.on, brk: inBreak }); if (was.on !== show.on && tvList.length) { if (show.on) tvMini = false; setTimeout(sceneSync); } }
     clearTimeout(brkTimer); clearInterval(adTimer);
     $('comercial').hidden = !inBreak;
     if (inBreak) {
@@ -1257,6 +1257,52 @@
     if (typeof x.e === 'string' && T.cena && peer) T.cena.emote(peer.id, x.e);
     if (x.show && typeof x.show === 'object' && Number(x.show.v) > show.v) showApply({ v: Number(x.show.v), on: !!x.show.on, brk: Number(x.show.brk) || 0 }, true);
   }
+  // O vídeo fica por cima do desenho 3D; onde o terminal passa na frente dele, abro um recorte no vídeo.
+  function recorte(tr) {
+    const g = $('grid'); if (!tr || (!digitando && !g.style.clipPath) || g.hidden) { if (g.style.clipPath && !digitando) g.style.clipPath = ''; return; }
+    if (!digitando) { g.style.clipPath = ''; return; }
+    const b = g.getBoundingClientRect(), u = tr.width / 0.398, x = tr.left - b.left - u * 0.031, y = tr.top - b.top - u * 0.031, w = u * 0.46, h = u * 0.262, r = u * 0.05, k = u * 0.42;
+    const caixa = (X, Y, W, H, R) => `M${X + R} ${Y}h${W - 2 * R}a${R} ${R} 0 0 1 ${R} ${R}v${H - 2 * R}a${R} ${R} 0 0 1 ${-R} ${R}h${2 * R - W}a${R} ${R} 0 0 1 ${-R} ${-R}v${2 * R - H}a${R} ${R} 0 0 1 ${R} ${-R}z`;
+    g.style.clipPath = `path(evenodd, "M-9 -9H${b.width + 9}V${b.height + 9}H-9z${caixa(x, y, w, h, r)}${caixa(x + (w - k) / 2, y + h, k, u * 0.12, u * 0.01)}")`;
+  }
+
+  // ---------- Conversa na própria cena ----------
+  // Enter (ou um clique no terminal) traz o monitor para perto e eu escrevo nele. O campo de texto de verdade fica
+  // invisível por trás: é ele que recebe o teclado, o corretor e o colar. O que os outros escrevem vira balão no pote
+  // de cada um; com o programa no ar ou a TV em close, vira um recado no canto.
+  let digitando = false, recadoFim = 0;
+  function digitar(on) {
+    const campo = $('linha'); if (!campo || !T.cena || digitando === !!on && !on) return;
+    digitando = !!on && !!room; T.chatUi.lendo = digitando; document.body.classList.toggle('digitando', digitando); $('linha-acoes').hidden = !digitando;
+    T.cena.setProps({ digita: digitando, rola: 0, rascunho: digitando ? campo.value : '' });
+    if (digitando) { T.chatUi.lido(); campo.focus({ preventScroll: true }); } else campo.blur();
+  }
+  function recado(nome, texto) {
+    const r = $('recado'); r.firstChild.textContent = nome; r.lastChild.textContent = texto.length > 180 ? texto.slice(0, 178) + '…' : texto;
+    r.hidden = false; r.classList.remove('entra'); void r.offsetWidth; r.classList.add('entra'); clearTimeout(recadoFim); recadoFim = setTimeout(() => { r.hidden = true; }, 5000 + Math.min(6000, texto.length * 55));
+  }
+  function ligarLinha() {
+    const campo = $('linha');
+    campo.addEventListener('input', () => { T.cena.tecla(); T.cena.setProps({ rascunho: campo.value.replace(/\n/g, ' '), rola: 0 }); });
+    campo.addEventListener('keydown', (e) => {
+      if (e.isComposing) return;
+      if (e.key === 'Enter') { e.preventDefault(); const txt = campo.value.trim(); campo.value = ''; T.cena.tecla(); T.cena.setProps({ rascunho: '', rola: 0 }); if (txt) T.chatUi.enviar(txt).catch((err) => toast(err.message)); else digitar(false); }
+      else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); digitar(false); }
+      else if (e.key === 'PageUp' || e.key === 'ArrowUp') { e.preventDefault(); rolar(1); } else if (e.key === 'PageDown' || e.key === 'ArrowDown') { e.preventDefault(); rolar(-1); }
+    });
+    campo.addEventListener('paste', (e) => { const f = Array.from(e.clipboardData.files || []); if (f.length) { e.preventDefault(); T.chatUi.enviarArquivos(f); } });
+    let pos = 0; const rolar = (n) => { pos = Math.max(0, pos + n); T.cena.setProps({ rola: pos }); pos = T.cena.rola; };
+    addEventListener('wheel', (e) => { if (digitando) rolar(e.deltaY < 0 ? 1 : -1); }, { passive: true });
+    $('linha-arquivo').addEventListener('change', (e) => { T.chatUi.enviarArquivos(Array.from(e.target.files)); e.target.value = ''; campo.focus({ preventScroll: true }); });
+    $('linha-anexo').addEventListener('click', () => $('linha-arquivo').click());
+    $('linha-tudo').addEventListener('click', () => { digitar(false); $('open-chat').click(); });
+    $('linha-fecha').addEventListener('click', () => digitar(false));
+    addEventListener('keydown', (e) => { if (e.key !== 'Enter' || digitando || !room || e.ctrlKey || e.metaKey || e.altKey || !$('chat').hidden || (e.target && e.target.closest && e.target.closest('input, textarea, select, button, a, summary, [contenteditable]'))) return; e.preventDefault(); digitar(true); });
+    // clicar fora do terminal guarda ele de volta (o rascunho fica)
+    addEventListener('pointerdown', (e) => { if (!digitando || e.target.closest('#linha-acoes')) return; const r = T.cena.termRect; if (r && e.clientX > r.left - 30 && e.clientX < r.left + r.width + 30 && e.clientY > r.top - 40 && e.clientY < r.top + r.height + 110) { e.preventDefault(); campo.focus({ preventScroll: true }); return; } digitar(false); }, true);
+    T.chatUi.aoChegar = (m, meu) => { const txt = m.text || (m.file ? (m.file.voice ? 'mandou um áudio' : 'mandou ' + m.file.name) : ''); if (!txt || !T.cena) return; if (/^!\w/.test(txt)) return; if (!T.cena.balao(meu ? null : m.name, txt) && !meu && !digitando) recado(m.name, txt); };
+  }
+
   // ---------- Caretas ----------
   // Um rosto inteiro com um toque (ou uma tecla): vale para a minha cabeça em todas as telas.
   const CARETAS = [['riso', '😂', 'R', 'Gargalhada'], ['sorriso', '😊', 'S', 'Sorriso'], ['surpresa', '😮', 'O', 'Surpresa'], ['raiva', '😠', 'B', 'Bravo'], ['triste', '😢', 'T', 'Triste'], ['nojo', '🤢', 'N', 'Nojo'], ['duvida', '🤨', 'D', 'Desconfiado'],
@@ -1309,10 +1355,12 @@
     T.cena.onAct = (act) => {
       if (!room) return;
       if (act.startsWith('sfx:')) sfx(act.slice(4)); else if (act === 'show') showToggle(); else if (act === 'break') { if (show.on) breakToggle(); else toast('O intervalo é para quando o programa está no ar.'); }
-      else if (act === 'chat') $('open-chat').click(); else if (act === 'radio') $('open-music').click(); else if (act === 'tv') { if (tvList.length) tvSize(!tvMini); else toggleScreen(); }
+      else if (act === 'chat') digitar(!digitando); else if (act === 'radio') $('open-music').click(); else if (act === 'tv') { if (tvList.length) tvSize(!tvMini); else toggleScreen(); }
     };
     // A transmissão é encaixada em cima da tela da TV 3D.
     T.cena.onLayout = () => {
+      const tr = T.cena.termRect; recorte(tr);
+      if (digitando && tr) { const la = $('linha-acoes'); la.style.left = (tr.left + tr.width / 2) + 'px'; la.style.top = Math.min(innerHeight - 46, tr.top - 58) + 'px'; }
       const r = T.cena.tvRect, g = $('grid');
       const bar = $('tv-bar');
       if (!r || !document.body.classList.contains('tela')) { ['left', 'top', 'width', 'height'].forEach((k) => { g.style[k] = ''; }); bar.hidden = true; return; }
@@ -1320,9 +1368,11 @@
       // os botões ficam ao lado da TV; sem espaço, embaixo dela
       const lado = r.left + r.width + 176 < innerWidth; bar.hidden = tvMini; bar.classList.toggle('lado', lado); bar.style.left = (lado ? r.left + r.width * 1.035 + 10 : r.left + r.width / 2) + 'px'; bar.style.top = (lado ? r.top : Math.min(innerHeight - 52, r.top + r.height * 1.1)) + 'px';
     };
+    // Com transmissão no programa, cada divisão do quadro tem o seu lugar para a legenda e os recados.
+    T.cena.onPalco = (modo) => { document.body.classList.remove('palco', 'palco-conteudo', 'palco-comenta', 'palco-canto', 'palco-mesa'); if (modo) document.body.classList.add('palco', 'palco-' + modo); if (modo === 'conteudo' || modo === 'mesa') $('gc').hidden = true; };
     // Legenda de quem está no quadro.
     T.cena.onShot = (kind, name, off) => {
-      const g = $('gc'), showIt = show.on && kind !== 'aberto' && kind !== 'fora' && !!name;
+      const g = $('gc'), showIt = show.on && kind !== 'aberto' && kind !== 'fora' && kind !== 'mesa' && !!name;
       g.hidden = !showIt; if (!showIt) return;
       g.firstChild.textContent = name; g.lastChild.textContent = off ? 'ausente, direto do pote' : kind === 'reacao' ? 'ouvindo' : kind === 'dupla' ? 'com a palavra' : 'ao vivo';
       g.classList.remove('entra'); void g.offsetWidth; g.classList.add('entra');
@@ -1342,7 +1392,7 @@
       document.body.classList.remove('tela');
       T.cena.sync(list);
       $('ensaio').hidden = true; if (ensaio) { ensaio = false; clearInterval(botTimer); botTimer = 0; }
-      T.cena.setProps({ tela: false, big: false }); propSync();
+      T.cena.setProps({ tela: false, big: false, palco: false }); digitar(false); propSync();
       return;
     }
     T.cena.onPose = (pose) => { if (room) room.sendFace(pose); };
@@ -1366,9 +1416,9 @@
     $('grid').style.setProperty('--cols', 1);
     $('grid').style.setProperty('--cols-narrow', 1);
     document.body.classList.toggle('tela', on);
-    document.body.classList.toggle('tela-mini', on && tvMini);
+    document.body.classList.toggle('tela-mini', on && tvMini); $('mesa-tela').hidden = !on;
     $('tv-next').hidden = tvList.length < 2;
-    T.cena.setProps({ tela: on, big: on && !tvMini }); propSync();
+    T.cena.setProps({ tela: on, big: on && !tvMini && !show.on, palco: on && !tvMini && show.on }); propSync();
     $('alone').hidden = true;
   }
   // Vista de fora não há som: enquanto a pessoa está falando, a boca faz uma mímica de fala.
@@ -1816,7 +1866,10 @@
     T.sons.lista.forEach((fx, i) => { const b = el('button', 'pad'); b.innerHTML = '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="' + T.sons.traco[fx.id] + '"/></svg>'; b.setAttribute('aria-label', fx.nome); b.dataset.fx = fx.id; b.type = 'button'; b.title = fx.nome + ' (tecla ' + ((i + 1) % 10) + ')'; b.addEventListener('click', () => sfx(fx.id)); $('mesa-ui').append(b); });
     const mb = el('button', 'mesa-btn', 'Intervalo'); mb.id = 'mesa-brk'; mb.type = 'button'; mb.addEventListener('click', breakToggle);
     const me = el('button', 'mesa-btn fim', 'Encerrar'); me.type = 'button'; me.addEventListener('click', showToggle);
-    $('mesa-ui').append(mb, me);
+    // com transmissão: automático, só a tela, ou tela e pessoa lado a lado
+    const mt = el('button', 'mesa-btn'); mt.id = 'mesa-tela'; mt.type = 'button'; mt.hidden = true; const MODOS = [['auto', 'Tela: automática'], ['cheia', 'Tela: só conteúdo'], ['lado', 'Tela: lado a lado']]; let modo = 0; mt.textContent = MODOS[0][1]; mt.title = 'Como a transmissão divide o quadro com vocês';
+    mt.addEventListener('click', () => { modo = (modo + 1) % 3; mt.textContent = MODOS[modo][1]; if (T.cena) T.cena.setProps({ modo: MODOS[modo][0] }); });
+    $('mesa-ui').append(mt, mb, me); ligarLinha();
     $('com-voltar').addEventListener('click', breakToggle);
     addEventListener('keydown', (e) => {
       if (!room || !show.on || e.ctrlKey || e.metaKey || e.altKey || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.isContentEditable) return;

@@ -2,7 +2,7 @@
 // abrem com a senha da turma, digitada uma vez em cada aparelho ou trazida por um link (#turma=...). A senha nunca é
 // enviada: a parte depois do # não sai do navegador, e o que fica guardado é a chave derivada dela.
 (() => {
-  const T = (window.Telepatia = window.Telepatia || {}), LUGAR = 'brains-turma', V = '?v=0.20.0', IT = 600000;
+  const T = (window.Telepatia = window.Telepatia || {}), LUGAR = 'brains-turma', V = '?v=0.21.0', IT = 600000;
   let key = null, lista = {}, abrindo = null; const ouvintes = new Set();
   const b64 = (u) => btoa(String.fromCharCode(...new Uint8Array(u))), un = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
   const pega = async (nome) => { const r = await fetch('turma/' + nome + V); if (!r.ok) throw new Error('não achei ' + nome); return new Uint8Array(await r.arrayBuffer()); };
@@ -21,6 +21,8 @@
     e: (id) => /^t\d$/.test(id), pronta: () => abrindo,
     async cabeca(id) { await abrindo; if (!key || !lista[id]) return null; return decifra(key, await pega(id + '.bin')); },
   };
+  // link colado com o app já aberto: destrava na hora, sem recarregar
+  addEventListener('hashchange', () => { const h = /[#&]turma=([^&]+)/.exec(location.hash); if (h) { history.replaceState(null, '', location.pathname + location.search); abrir(decodeURIComponent(h[1])).catch(() => {}); } });
   const m = /[#&]turma=([^&]+)/.exec(location.hash); let guardada = null; try { guardada = localStorage.getItem(LUGAR); } catch (_) { /* nada guardado */ }
   if (m) { history.replaceState(null, '', location.pathname + location.search); abrindo = abrir(decodeURIComponent(m[1])).catch(() => false); }
   else if (guardada) abrindo = crypto.subtle.importKey('raw', un(guardada), 'AES-GCM', true, ['decrypt']).then(usa).catch(() => { /* senha trocada: pede de novo */ });

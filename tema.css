@@ -214,3 +214,21 @@ body.programa #caretas { bottom: 56px; } body.programa #status, body.programa #e
 /* ---------- senha da turma ---------- */
 .cam-senha { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; width: 100%; } .cam-senha input { flex: 1 1 200px; } .cam-senha .btn { min-height: 40px; }
 .cena-slot.coluna { margin: 0; } body.na-chamada .cena-slot.coluna .jar-row { flex-direction: column; border-radius: 26px; gap: 4px; } body.na-chamada .cena-slot.coluna #jar-power { width: 38px; padding: 0; margin: 4px 0 0; justify-content: center; } .cena-slot.coluna #jar-power span { display: none; } body.na-chamada .cena-slot.coluna #jar-power i { width: 12px; height: 12px; border-radius: 3px; }
+
+/* ---------- conversa na cena ---------- */
+#linha { position: fixed; left: 50%; bottom: 0; width: 2px; height: 20px; padding: 0; border: 0; opacity: 0; font-size: 16px; resize: none; pointer-events: none; z-index: -2; }
+#linha-acoes { position: fixed; z-index: 7; transform: translateX(-50%); display: flex; gap: 2px; padding: 3px; border-radius: 999px; background: var(--vidro-forte); border: 1px solid var(--fio); box-shadow: var(--sombra); -webkit-backdrop-filter: var(--fosco); backdrop-filter: var(--fosco); } #linha-acoes[hidden] { display: none; }
+#linha-acoes button { width: 34px; height: 34px; display: grid; place-items: center; border: 0; border-radius: 50%; background: transparent; color: var(--tinta); cursor: pointer; } #linha-acoes button:hover { background: rgba(255, 255, 255, .14); } #linha-acoes .ico { width: 17px; height: 17px; }
+.cena-balao { position: absolute; z-index: 3; transform: translate(-50%, -100%); max-width: min(230px, 40vw); padding: 9px 14px; border-radius: 18px 18px 18px 5px; background: rgba(238, 250, 247, .95); color: #10211f; font: 500 13.5px/1.38 var(--fonte); overflow-wrap: anywhere; box-shadow: 0 14px 34px -10px rgba(0, 0, 0, .65); animation: balao .32s var(--curva); }
+.cena-balao::after { content: ''; position: absolute; left: calc(50% - 7px); bottom: -8px; border: 7px solid transparent; border-top-color: rgba(238, 250, 247, .95); border-bottom: 0; } .cena-balao.sai { opacity: 0; transition: opacity .35s; }
+@keyframes balao { from { opacity: 0; transform: translate(-50%, -88%) scale(.86); } }
+#recado { position: fixed; z-index: 4; right: 18px; bottom: 34px; max-width: min(330px, 74vw); display: grid; gap: 2px; padding: 11px 17px 12px; border-radius: 18px 18px 5px 18px; background: rgba(238, 250, 247, .95); color: #10211f; font: 500 14px/1.4 var(--fonte); overflow-wrap: anywhere; box-shadow: 0 18px 44px -12px rgba(0, 0, 0, .7); pointer-events: none; } #recado[hidden] { display: none; } #recado b { font-weight: 700; font-size: 12.5px; color: #0d7a6b; } #recado.entra { animation: surge .3s var(--curva); }
+body.programa.mesa-viva #recado { bottom: 62px; }
+
+/* ---------- programa com transmissão ---------- */
+body.palco #no-ar { left: auto; right: 14px; top: 12px; } body.palco #tv-bar { display: none; } body.palco #grid { z-index: 1; } body.palco.mesa-viva #ensaio { opacity: 0; }
+body.palco-conteudo #no-ar { opacity: 0; transition: opacity .5s 1.5s; }
+.cena-label.tapada { visibility: hidden; }
+body.palco-comenta #gc { left: auto; right: 14px; bottom: 14px; } body.palco-canto #gc { left: 5vw; bottom: 34px; } body.palco #gc b { font-size: clamp(16px, 1.6vw, 24px); }
+body.palco-conteudo #recado, body.palco-comenta #recado { left: 24px; right: auto; bottom: 30px; border-radius: 18px 18px 18px 5px; }
+@media (max-aspect-ratio: 1/1) { body.palco-comenta #gc, body.palco-canto #gc { left: 12px; right: auto; bottom: 26px; } body.palco #no-ar { top: 10px; } }

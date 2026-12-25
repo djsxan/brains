@@ -76,7 +76,7 @@ export function terminal(g, m) {
   shell(head, 0.46, 0.248, 0.13, 0.044, 0.012, m.marfim, 0, 0, 0.035); shell(head, 0.4, 0.2, 0.14, 0.05, 0.03, m.marfim2, 0, 0, -0.055);          // carcaça em dois volumes: frente e o cano do tubo
   frame(head, 0.43, 0.216, 0.03, 0.392, 0.178, 0.018, 0.004, 0.004, m.preto, 0, 0.004, 0.0995);
   out.term = canvasTex(1024, 468);
-  panel(head, 0.398, 0.184, 0.018, new THREE.MeshBasicMaterial({ map: out.term.t, color: new THREE.Color(1.3, 1.3, 1.3), toneMapped: false }), 0, 0.004, 0.1012); sheen(head, 0.398, 0.184, 0.018, 0, 0.004, 0.1018, 0.06);
+  out.tela = panel(head, 0.398, 0.184, 0.018, new THREE.MeshBasicMaterial({ map: out.term.t, color: new THREE.Color(1.3, 1.3, 1.3), toneMapped: false }), 0, 0.004, 0.1012); sheen(head, 0.398, 0.184, 0.018, 0, 0.004, 0.1018, 0.06);
   rbox(head, 0.032, 0.006, 0.004, m.latao, -0.188, -0.1135, 0.1012, 0.002);
   out.led = at(new THREE.Mesh(new THREE.CircleGeometry(0.0036, 20), new THREE.MeshBasicMaterial({ color: 0x143322, toneMapped: false })), head, 0.19, -0.1135, 0.1014);
   for (let i = 0; i < 13; i++) rbox(head, 0.013, 0.003, 0.062, m.preto, -0.144 + i * 0.024, 0.1235, 0.03, 0.0014);
