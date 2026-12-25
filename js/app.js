@@ -1808,7 +1808,7 @@
     $('go-offline').addEventListener('click', goOffline);
     // Mesa do diretor: aparece com o programa no ar, para disparar efeitos mesmo com a câmera em close.
     T.sons.mudo = () => deaf;
-    T.sons.lista.forEach((fx, i) => { const b = el('button', 'pad', fx.icone); b.type = 'button'; b.title = fx.nome + ' (tecla ' + ((i + 1) % 10) + ')'; b.addEventListener('click', () => sfx(fx.id)); $('mesa-ui').append(b); });
+    T.sons.lista.forEach((fx, i) => { const b = el('button', 'pad'); b.innerHTML = '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="' + T.sons.traco[fx.id] + '"/></svg>'; b.setAttribute('aria-label', fx.nome); b.dataset.fx = fx.id; b.type = 'button'; b.title = fx.nome + ' (tecla ' + ((i + 1) % 10) + ')'; b.addEventListener('click', () => sfx(fx.id)); $('mesa-ui').append(b); });
     const mb = el('button', 'mesa-btn', 'Intervalo'); mb.id = 'mesa-brk'; mb.type = 'button'; mb.addEventListener('click', breakToggle);
     const me = el('button', 'mesa-btn fim', 'Encerrar'); me.type = 'button'; me.addEventListener('click', showToggle);
     $('mesa-ui').append(mb, me);

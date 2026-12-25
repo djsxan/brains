@@ -6,7 +6,7 @@ import * as THREE from '../vendor/three.module.js';
 import { GLTFLoader } from '../vendor/jsm/loaders/GLTFLoader.js';
 import { RoundedBoxGeometry } from '../vendor/jsm/geometries/RoundedBoxGeometry.js';
 import { RoomEnvironment } from '../vendor/jsm/environments/RoomEnvironment.js';
-import { createBackdrop, createPost, jarKit, createNeon, createVines, createMotes, LOOKS, parseLook, makeLook, buildExtras, weatherAt, createLamp, createXmas } from './cenario.js?v=0.16.0';
+import { createBackdrop, createPost, jarKit, createNeon, createVines, createMotes, LOOKS, parseLook, makeLook, buildExtras, weatherAt, createLamp, createXmas } from './cenario.js?v=0.17.0';
 
 const T = (window.Telepatia = window.Telepatia || {});
 const log = (text) => { if (T.log) T.log('cena', text); };
@@ -107,21 +107,28 @@ function parts() {
   if (shared) return shared;
   const std = (o) => new THREE.MeshStandardMaterial(o);
   shared = {
-    base: lathe([[0, -0.385], [0.214, -0.385], [0.218, -0.378], [0.218, -0.366], [0.208, -0.358], [0.206, -0.328], [0.198, -0.318], [0.19, -0.306], [0, -0.306]]),
-    ring: new THREE.TorusGeometry(0.181, 0.008, 12, 56),
-    gasket: new THREE.TorusGeometry(0.1765, 0.006, 10, 56),
-    collar: lathe([[0, -0.312], [0.102, -0.312], [0.1, -0.29], [0.088, -0.273], [0.081, -0.27], [0, -0.27]], 40),
-    glass: lathe([[0.176, -0.3], [0.176, 0.1], [0.171, 0.135], [0.153, 0.165], [0.115, 0.19], [0.062, 0.204], [0.001, 0.208]]),
-    water: new THREE.CylinderGeometry(0.166, 0.166, 0.4, 48, 1, true),
-    surface: new THREE.CircleGeometry(0.166, 48),
+    // base torneada: pé, canaleta da luz de estado, corpo onde vai a plaquinha, e o ombro que segura o vidro
+    base: lathe([[0, -0.385], [0.211, -0.385], [0.2148, -0.3835], [0.2162, -0.38], [0.2155, -0.3762], [0.213, -0.3745], [0.2075, -0.374], [0.2065, -0.3725], [0.2065, -0.3685], [0.2085, -0.3672], [0.2088, -0.365], [0.2075, -0.335], [0.206, -0.3295], [0.202, -0.3255], [0.1965, -0.3235], [0.1925, -0.3225], [0.1915, -0.32], [0.1912, -0.308], [0.189, -0.306], [0, -0.306]], 96),
+    trim: new THREE.TorusGeometry(0.2005, 0.0026, 10, 96), foot: new THREE.TorusGeometry(0.2152, 0.0014, 8, 96),
+    finial: lathe([[0, 0.2085], [0.03, 0.2065], [0.0315, 0.2085], [0.03, 0.2105], [0.012, 0.2135], [0.0075, 0.218], [0.0085, 0.221], [0.013, 0.2255], [0.0148, 0.2315], [0.013, 0.2375], [0.0075, 0.2418], [0, 0.243]], 40),
+    menisco: new THREE.TorusGeometry(0.1712, 0.0019, 8, 96),
+    placa: new THREE.CylinderGeometry(0.2094, 0.2098, 0.0305, 40, 1, true, -0.62, 1.24),
+    ring: new THREE.TorusGeometry(0.1825, 0.0062, 14, 96),
+    gasket: new THREE.TorusGeometry(0.1768, 0.0045, 10, 96),
+    collar: lathe([[0, -0.312], [0.106, -0.312], [0.1065, -0.306], [0.104, -0.3035], [0.0985, -0.3025], [0.097, -0.3], [0.0965, -0.288], [0.094, -0.2795], [0.0885, -0.2735], [0.0815, -0.2712], [0, -0.2712]], 72),
+// cúpula lisa: uma curva só, do cilindro ao topo
+    glass: lathe([[0.176, -0.3], [0.176, 0.04], ...Array.from({ length: 27 }, (_, i) => { const a = i / 26 * Math.PI / 2; return [Math.max(0.0008, 0.176 * Math.cos(a) ** 0.78), 0.075 + 0.134 * Math.sin(a) ** 0.78]; })], 96),
+    water: new THREE.CylinderGeometry(0.1722, 0.1722, 0.4, 72, 1, true),
+    surface: new THREE.CircleGeometry(0.1722, 72),
     bolt: new THREE.CylinderGeometry(0.0065, 0.0065, 0.006, 8),
-    status: new THREE.TorusGeometry(0.2125, 0.0052, 10, 72),
+    status: new THREE.TorusGeometry(0.2078, 0.0028, 10, 96),
     pad: new THREE.RingGeometry(0.1, 0.158, 48),
     poolG: new THREE.PlaneGeometry(0.86, 0.86),
     kit: jarKit(),
     bubble: new THREE.SphereGeometry(0.007, 10, 8),
-    metal: std({ color: 0x2b3936, metalness: 0.85, roughness: 0.38 }),
-    steel: std({ color: 0xb4c2bd, metalness: 1, roughness: 0.22 }),
+    metal: std({ color: 0x46524f, metalness: 1, roughness: 0.5, roughnessMap: brushed(), envMap: scene.environment, envMapIntensity: 0.75 }),
+    steel: std({ color: 0xc3cfcb, metalness: 1, roughness: 0.2, envMap: scene.environment, envMapIntensity: 0.6 }),
+    latao: std({ color: 0xd9a75c, metalness: 1, roughness: 0.26, envMap: scene.environment, envMapIntensity: 0.8 }),
     rubber: std({ color: 0x0c0e0d, metalness: 0, roughness: 0.9 }),
     // Vidro em duas camadas: um véu claro e, por cima, só os reflexos do ambiente.
     glassMat: new THREE.MeshBasicMaterial({ color: 0xe9fffb, transparent: true, opacity: 0.03, depthWrite: false, side: THREE.DoubleSide }),
@@ -134,16 +141,35 @@ function parts() {
   shared.dust.repeat.set(3, 1.5);
   return shared;
 }
+// Metal escovado: riscos finos em volta da base, na rugosidade.
+function brushed() {
+  const k = document.createElement('canvas'); k.width = 8; k.height = 256; const g = k.getContext('2d');
+  for (let y = 0; y < 256; y++) { const v = 150 + Math.random() * 105; g.fillStyle = `rgb(${v},${v},${v})`; g.fillRect(0, y, 8, 1); }
+  const t = new THREE.CanvasTexture(k); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(1, 1.5); return t;
+}
+// Plaquinha gravada na base, com o nome aceso por trás.
+function engrave(p) {
+  const name = (p.name && p.name !== '?' ? p.name : p.me ? 'você' : '').toUpperCase(); if (p.engraved === name) return; p.engraved = name;
+  const k = p.plateTex.image, g = k.getContext('2d'), W = k.width, Hh = k.height;
+  g.fillStyle = '#050807'; g.fillRect(0, 0, W, Hh); g.strokeStyle = '#6d5732'; g.lineWidth = 5; g.beginPath(); g.roundRect(10, 10, W - 20, Hh - 20, 26); g.stroke();
+  g.fillStyle = '#6d5732'; for (const x of [42, W - 42]) { g.beginPath(); g.arc(x, Hh / 2, 8, 0, 7); g.fill(); }
+  let size = 74; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#fff'; if ('letterSpacing' in g) g.letterSpacing = '10px';
+  do { g.font = `700 ${size}px Inter, "Segoe UI", system-ui, sans-serif`; size -= 4; } while (g.measureText(name).width > W - 150 && size > 26);
+  g.fillText(name, W / 2 + 5, Hh / 2 + 4); p.plateTex.needsUpdate = true;
+}
 function buildJar(p) {
   const s = parts(), g = new THREE.Group();
   const add = (geo, mat, y, order) => { const m = new THREE.Mesh(geo, mat); m.position.y = y; if (order) m.renderOrder = order; g.add(m); return m; };
   const base = add(s.base, s.metal, 0); base.castShadow = base.receiveShadow = true;
   add(s.ring, s.steel, -0.302).rotation.x = Math.PI / 2; add(s.gasket, s.rubber, -0.294).rotation.x = Math.PI / 2;
   add(s.collar, s.steel, 0).castShadow = true;
-  for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2 + 0.39, b = add(s.bolt, s.steel, -0.355); b.position.x = Math.sin(a) * 0.201; b.position.z = Math.cos(a) * 0.201; }
+  add(s.trim, s.latao, -0.3262).rotation.x = Math.PI / 2; add(s.foot, s.latao, -0.38).rotation.x = Math.PI / 2; add(s.finial, s.latao, 0).castShadow = true;
+  const face = document.createElement('canvas'); face.width = 1024; face.height = 124; p.plateTex = new THREE.CanvasTexture(face); p.plateTex.colorSpace = THREE.SRGBColorSpace; p.plateTex.anisotropy = 8;
+  p.plateMat = new THREE.MeshStandardMaterial({ map: p.plateTex, emissiveMap: p.plateTex, emissive: 0x000000, metalness: 0.2, roughness: 0.4 });
+  add(s.placa, p.plateMat, -0.3505);
   // anel de luz em volta da base: diz o estado da pessoa (ligada, falando, muda, fora)
   p.ringMat = new THREE.MeshBasicMaterial({ color: 0x000000, toneMapped: false });
-  add(s.status, p.ringMat, -0.3625).rotation.x = Math.PI / 2;
+  add(s.status, p.ringMat, -0.3705).rotation.x = Math.PI / 2;
   // a luz do fundo do pote, e a poça de luz que ela deixa na prateleira
   p.padMat = new THREE.MeshBasicMaterial({ color: 0x000000, toneMapped: false });
   add(s.pad, p.padMat, -0.3052).rotation.x = -Math.PI / 2;
@@ -153,6 +179,10 @@ function buildJar(p) {
   p.liquid = s.kit.liquid(p.seed, false); add(s.water, p.liquid, -0.1, 5);
   p.liquidTop = s.kit.liquid(p.seed, true); for (const k of ['uTint', 'uGlow', 'uLight']) p.liquidTop.uniforms[k] = p.liquid.uniforms[k];
   add(s.surface, p.liquidTop, 0.1, 5).rotation.x = -Math.PI / 2;
+  // a linha onde a água encosta no vidro, e bolhinhas finas subindo o tempo todo
+  p.meniscoMat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.75, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false });
+  add(s.menisco, p.meniscoMat, 0.1, 6).rotation.x = Math.PI / 2;
+  p.fizzMat = s.kit.fizz(p.seed, p.liquid.uniforms.uGlow, p.liquid.uniforms.uLight); p.fizz = new THREE.Points(s.kit.fizzG, p.fizzMat); p.fizz.frustumCulled = false; p.fizz.renderOrder = 5; g.add(p.fizz);
   add(s.glass, s.glassMat, 0, 6); add(s.glass, s.kit.glass, 0, 7);
   p.jarU = { value: new THREE.Color(0) }; p.shadeU = { value: new THREE.Vector2(1, 1) };
   p.skinU = { value: new THREE.Vector4(1, 1, 1, 0) }; p.hairU = { value: new THREE.Vector4(1, 1, 1, 0) }; p.glow = GLOW.clone(); p.water = WATER.clone();
@@ -212,7 +242,7 @@ function loadModel(id) {
   if (!CAST[id]) id = 'capita';
   if (!models.has(id)) {
     models.set(id, new Promise((resolve, reject) => {
-      loader.load('avatars/' + id + '.glb?v=0.16.0', (gltf) => resolve(measureHead(gltf.scene)), undefined, () => { models.delete(id); reject(new Error('não carregou ' + id)); });
+      loader.load('avatars/' + id + '.glb?v=0.17.0', (gltf) => resolve(measureHead(gltf.scene)), undefined, () => { models.delete(id); reject(new Error('não carregou ' + id)); });
     }));
   }
   return models.get(id);
@@ -355,9 +385,10 @@ function sync(list) {
     if (x.online && p.online === false) { p.wake = now; p.spoke = now; }      // estava dormindo na prateleira e entrou
     Object.assign(p, { name: x.name || '?', head: x.head, online: x.online, me: !!x.me, peer: x.peer || null, track: x.track || null, since: x.since || 0 });
     p.lobby = !!x.lobby;
-    p.plate.textContent = p.name; p.label.classList.toggle('fora', !p.online); p.label.classList.toggle('eu', p.me); p.label.classList.toggle('entrada', p.lobby);
+    engrave(p); p.plate.textContent = p.name; p.label.classList.toggle('fora', !p.online); p.label.classList.toggle('eu', p.me); p.label.classList.toggle('entrada', p.lobby);
     if (p.me && slot.parentNode !== p.label) p.label.append(slot);      // os controles ficam na base do meu pote
     if (p.dressed !== lookOf(p.head).base) dress(p); else if (p.lookStr !== p.head) applyLook(p);
+    p.label.style.setProperty('--cor', '#' + p.glow.getHexString());      // a plaquinha leva a cor do pote
     if (p.online) listen(p);
   }
   for (const [id, p] of people) if (!seen.has(id)) drop(p);
@@ -367,7 +398,7 @@ function sync(list) {
 function drop(p) {
   undress(p); p.token = -1;
   if (p.source) { try { p.source.disconnect(); } catch (_) { /* já solto */ } }
-  scene.remove(p.jar); for (const m of [p.liquid, p.liquidTop, p.dustMat, p.ringMat, p.padMat, p.poolMat]) m.dispose(); p.label.remove();
+  scene.remove(p.jar); for (const m of [p.liquid, p.liquidTop, p.dustMat, p.ringMat, p.padMat, p.poolMat, p.plateMat, p.plateTex, p.meniscoMat, p.fizzMat]) m.dispose(); p.label.remove();
   people.delete(p.id);
 }
 
@@ -476,9 +507,9 @@ function buildProps() {
   rbox(g, 0.46, 0.03, 0.2, plastic, 0, 0.015, -0.005, 0.01); rbox(deck, 0.46, 0.03, 0.21, M(0x24282a, 0.45, 0.3), 0, 0, 0, 0.01);
   const colors = [0xff5d73, 0xffb347, 0xffe45c, 0x7dffe0, 0x6ec1ff, 0xb48cff, 0xff8fc7, 0x9be37a, 0xf0e2b8, 0xff7a45];
   props.mesa.pads = (T.sons ? T.sons.lista : []).slice(0, 10).map((fx, i) => {
-    const pad = rbox(deck, 0.052, 0.016, 0.052, M(colors[i], 0.4), -0.185 + (i % 5) * 0.064, 0.021, -0.045 + Math.floor(i / 5) * 0.066, 0.006);
-    const k = canvasTex(64, 64); k.g.font = '40px "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif'; k.g.textAlign = 'center'; k.g.textBaseline = 'middle'; k.g.fillText(fx.icone, 32, 35); k.t.needsUpdate = true;
-    const face = new THREE.Mesh(new THREE.PlaneGeometry(0.04, 0.04), new THREE.MeshBasicMaterial({ map: k.t, transparent: true })); face.rotation.x = -Math.PI / 2; face.position.y = 0.0085; pad.add(face);
+    const pad = rbox(deck, 0.054, 0.016, 0.054, M(0x343c3e, 0.55), -0.185 + (i % 5) * 0.064, 0.021, -0.045 + Math.floor(i / 5) * 0.066, 0.006);
+    const k = canvasTex(96, 96); k.g.scale(4, 4); k.g.strokeStyle = '#' + colors[i].toString(16).padStart(6, '0'); k.g.lineWidth = 2.1; k.g.lineCap = k.g.lineJoin = 'round'; k.g.stroke(new Path2D(T.sons.traco[fx.id])); k.t.needsUpdate = true;
+    const face = new THREE.Mesh(new THREE.PlaneGeometry(0.042, 0.042), new THREE.MeshBasicMaterial({ map: k.t, transparent: true, color: new THREE.Color(1.25, 1.25, 1.25), toneMapped: false })); face.rotation.x = -Math.PI / 2; face.position.y = 0.0085; pad.add(face);
     pad.userData = { act: 'sfx:' + fx.id, tip: fx.nome + ' (tecla ' + ((i + 1) % 10) + ')', rest: 0.021, press: 0 };
     return pad;
   });
@@ -1077,6 +1108,8 @@ function animate(p, now, dt, speaker) {
   p.shadeU.value.set(p.online ? 1 : p.lobby ? 0.8 : 0.45, p.online ? 1 : p.lobby ? 0.8 : 0.5);
   p.padMat.color.copy(L.uGlow.value).multiplyScalar(0.85 * p.lit);
   p.poolMat.color.copy(L.uGlow.value).multiplyScalar(0.16 * p.lit);
+  p.meniscoMat.color.copy(L.uGlow.value).lerp(WHITE, 0.35).multiplyScalar(0.06 + 0.24 * p.lit); p.fizz.visible = p.online && !calm;
+  p.plateMat.emissive.copy(p.glow).lerp(WHITE, 0.55).multiplyScalar(p.online ? (speaking ? 1.5 : 0.85) : p.lobby ? 0.5 : 0.14);
   if (!p.online) p.ringMat.color.setRGB(0.012, 0.02, 0.018);
   else if (mutedNow) p.ringMat.color.setRGB(2.4, 0.22, 0.16);
   else if (speaking) p.ringMat.color.copy(p.glow).lerp(WHITE, 0.35).multiplyScalar(2.2 + p.jaw * 1.4);

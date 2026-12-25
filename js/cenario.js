@@ -421,6 +421,9 @@ void main() {
   float a = 0.035 + 0.13 * edge + 0.02 * slow + 0.05 * pow(1.0 - h, 2.0) + uFlat * 0.05;
   float low = pow(1.0 - h, 3.2);
   vec3 glow = uGlow * uLight * ((low * 0.42 + deep * 0.04 + 0.008) * (0.7 + 0.6 * slow) + caust * 0.05 * (1.0 - 0.7 * h) + edge * 0.07 + uFlat * 0.02);
+  // a superfície: ondinhas claras que passeiam e a borda subindo no vidro
+  vec2 sp = vL.xy * 15.0; float rip = smoothstep(0.52, 0.8, fbm(sp + vec2(uTime * 0.09, -uTime * 0.07) + uSeed)); float rr = length(vL.xy) / 0.1722;
+  glow += uGlow * uLight * uFlat * (rip * 0.16 + pow(rr, 9.0) * 0.22); a += uFlat * (rip * 0.05 + pow(rr, 9.0) * 0.1);
   // a parede da frente quase não acende, para não pôr um véu sobre o rosto; a luz vem de trás e de baixo
   float front = gl_FrontFacing ? 1.0 : 0.0;
   glow *= mix(1.0, 0.16, front * (1.0 - uFlat)); a *= mix(1.0, 0.6, front * (1.0 - uFlat));
@@ -437,12 +440,18 @@ void main() {
   float ndv = max(dot(N, V), 0.0), fr = pow(1.0 - ndv, 3.2);
   vec3 col = uEnv * fr * 0.5;
   vec3 H = normalize(uKeyDir + V); float s = max(dot(N, H), 0.0);
-  col += uKeyCol * (pow(s, 300.0) * 1.1 + pow(s, 28.0) * 0.06);
-  // a faixa de reflexo fica perto da borda do vidro, fora do rosto
-  float st = pow(max(dot(normalize(N.xz + 1e-5), normalize(vec2(-0.96, -0.28) + normalize(V.xz))), 0.0), 150.0) * smoothstep(0.95, 0.3, abs(N.y));
-  col += uKeyCol * st * 0.2;
+  col += uKeyCol * (pow(s, 420.0) * 0.9 + pow(s, 40.0) * 0.05);
+  // espessura do vidro: uma segunda linha, por dentro da borda
+  col += uEnv * smoothstep(0.17, 0.21, ndv) * smoothstep(0.29, 0.23, ndv) * 0.16;
+  // a janela da estufa refletida: seis vidraças de um lado, um brilho frio e fino do outro; o rosto fica livre no meio
+  vec3 R = normalize(cross(vec3(0.0, 1.0, 0.0), V)); float x = dot(normalize(vec3(N.x, 0.0, N.z) + 1e-5), R), y = vL.y, wall = smoothstep(0.35, 0.05, abs(N.y));
+  vec2 q = vec2((x + 0.9) / 0.27, (y + 0.19) / 0.25), e = fwidth(q) * 1.5 + 0.012;
+  float box = smoothstep(0.0, e.x, q.x) * smoothstep(1.0, 1.0 - e.x, q.x) * smoothstep(0.0, e.y, q.y) * smoothstep(1.0, 1.0 - e.y, q.y);
+  vec2 g = abs(fract(q * vec2(2.0, 3.0)) - 0.5); vec2 ge = e * vec2(2.0, 3.0); float pane = smoothstep(0.47, 0.47 - ge.x, g.x) * smoothstep(0.47, 0.47 - ge.y, g.y);
+  col += mix(uKeyCol, uEnv, 0.5) * box * pane * wall * (0.045 + 0.11 * clamp(q.y, 0.0, 1.0));
+  col += uRimCol * smoothstep(0.80, 0.84, x) * smoothstep(0.90, 0.86, x) * smoothstep(-0.27, -0.12, y) * smoothstep(0.08, -0.02, y) * wall * 0.16;
   vec3 H2 = normalize(uRimDir + V); float s2 = max(dot(N, H2), 0.0);
-  col += uRimCol * (pow(s2, 140.0) * 1.1 + pow(s2, 12.0) * 0.1);
+  col += uRimCol * (pow(s2, 160.0) * 0.7 + pow(s2, 12.0) * 0.1);
   gl_FragColor = vec4(col, 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
@@ -455,8 +464,21 @@ export function jarKit() {
   const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'), gr = g.createRadialGradient(64, 64, 0, 64, 64, 64);
   gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.45, 'rgba(255,255,255,.42)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
   const pool = new THREE.CanvasTexture(c);
+  // bolhinhas: pontos que sobem encostados no vidro, cada um no seu passo
+  const n = 34, pa = new Float32Array(n * 3), sa = new Float32Array(n), rnd = () => Math.random();
+  for (let i = 0; i < n; i++) { pa[i * 3] = rnd() * Math.PI * 2; pa[i * 3 + 1] = rnd(); pa[i * 3 + 2] = 0.125 + rnd() * 0.04; sa[i] = 0.35 + rnd() ** 2 * 0.65; }
+  const fizzG = new THREE.BufferGeometry(); fizzG.setAttribute('position', new THREE.BufferAttribute(pa, 3)); fizzG.setAttribute('aS', new THREE.BufferAttribute(sa, 1));
   return {
-    time, glass, glassU, pool,
+    time, glass, glassU, pool, fizzG,
+    fizz(seed, glow, light) {
+      return new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uTime: time, uSeed: { value: seed }, uGlow: glow, uLight: light },
+        vertexShader: `attribute float aS; uniform float uTime, uSeed; varying float vA;
+          void main() { float k = fract(position.y + uTime * (0.03 + aS * 0.05) + uSeed * 0.37); float a = position.x + uSeed + sin(uTime * 0.7 + position.x * 9.0) * 0.05; float r = position.z + sin(uTime * 1.3 + position.x * 5.0) * 0.003;
+            vec4 mv = modelViewMatrix * vec4(sin(a) * r, mix(-0.295, 0.098, k), cos(a) * r, 1.0); gl_Position = projectionMatrix * mv; gl_PointSize = clamp((0.0022 + aS * 0.0052) * projectionMatrix[1][1] * 420.0 / -mv.z, 1.0, 14.0); vA = smoothstep(0.0, 0.08, k) * smoothstep(1.0, 0.94, k) * (0.35 + aS * 0.65); }`,
+        fragmentShader: `precision highp float; uniform vec3 uGlow; uniform float uLight; varying float vA;
+          void main() { vec2 p = gl_PointCoord * 2.0 - 1.0; float d = length(p); if (d > 1.0) discard; float rim = smoothstep(0.55, 0.9, d) * smoothstep(1.0, 0.9, d), hi = smoothstep(0.45, 0.0, length(p - vec2(-0.35, -0.35)));
+            gl_FragColor = vec4(mix(uGlow, vec3(1.0), 0.5) * uLight * (rim * 0.34 + hi * 0.5 + 0.05) * vA, 1.0); }` });
+    },
     liquid(seed, flat) {
       return new THREE.ShaderMaterial({ vertexShader: WORLD_VS, fragmentShader: LIQUID_FS, transparent: true, depthWrite: false, side: THREE.DoubleSide, premultipliedAlpha: true,
         uniforms: { uTint: { value: C(0x1fb39b) }, uGlow: { value: C(0x1fe8c4) }, uLight: { value: 1 }, uTime: time, uSeed: { value: seed }, uFlat: { value: flat ? 1 : 0 } } });

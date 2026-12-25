@@ -83,6 +83,15 @@
   }
 
   T.sons = {
+    // desenho de cada botão, em traço (caixa de 24 × 24): o mesmo na mesa 3D e na barra do diretor
+    traco: {
+      vinheta: 'M4 10h16v9H4zM4 10l-.6-3.4L19 4l.7 3.6zM8.4 5.8l2.2 3.4M13.4 5l2.2 3.4', volta: 'M4 8h16v11H4zM8 4l4 4 4-4',
+      aplausos: 'M7 13l5-5a1.6 1.6 0 0 1 2.3 2.3L11 13.6M9 15.5l5.6-5.6a1.6 1.6 0 0 1 2.3 2.3L13 16M11 17.8l4.3-4.2a1.6 1.6 0 0 1 2.3 2.3l-3.4 3.4a5.5 5.5 0 0 1-7.8 0 5 5 0 0 1 0-6.8L8 11M6 4v3M3 7l2.2 1.6M10 3L9 5.6',
+      risada: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM7.5 13h9a4.5 4.5 0 0 1-9 0zM7.7 9.7l1.6-1.2 1.6 1.2M13.1 9.7l1.6-1.2 1.6 1.2',
+      tambor: 'M4 10c0 1.7 3.6 3 8 3s8-1.3 8-3-3.6-3-8-3-8 1.3-8 3zM4 10v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6M9 8L4 3M15 8l5-5',
+      trombone: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM8 16.5a4.5 4.5 0 0 1 8 0M9 10v.1M15 10v.1', suspense: 'M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',
+      errou: 'M6 6l12 12M18 6L6 18', acertou: 'M5 12.5l4.5 4.5L19 7.5', grilos: 'M19 15A8 8 0 1 1 9.5 5 6.6 6.6 0 0 0 19 15zM15.5 4H20l-4.5 5H20', buzina: 'M4 10v4h3l9 4V6L7 10zM19 9.5a4 4 0 0 1 0 5M8 14.4l1.4 4.6h2.6l-1-3.4',
+    },
     lista: Object.keys(FX).map((id) => ({ id, nome: FX[id].nome, icone: FX[id].icone })),
     mudo: () => false,                                   // o app troca por "estou com o fone desligado?"
     toca(id) { const fx = FX[id]; if (!fx || T.sons.mudo()) return; try { fx.toca(audio().currentTime + 0.03); } catch (_) { /* som não é essencial */ } },

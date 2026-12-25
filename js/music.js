@@ -498,7 +498,7 @@
     $('music').classList.toggle('idle', !item);
     $('music-title').textContent = item ? `${item.title}` : 'Nenhuma música tocando';
     $('music-by').textContent = item ? `${NAMES[item.kind]} · pedida por ${item.by}` : 'Cole um link ou use !tocar no chat';
-    $('music-toggle').textContent = state.playing ? '⏸' : '▶';
+    $('music-toggle').innerHTML = `<svg class="ico" viewBox="0 0 24 24" fill="currentColor"><path d="${state.playing ? 'M7 5h3.6v14H7zM13.4 5H17v14h-3.6z' : 'M8 5l11 7-11 7z'}"/></svg>`;
     $('music-vol').value = api.volume();
     $('music-count').textContent = `Fila (${Math.max(0, state.queue.length - state.index)})`;
     $('music-queue').replaceChildren(...state.queue.map((q, i) => {
