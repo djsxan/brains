@@ -43,14 +43,13 @@ input[type=range]:hover::-webkit-slider-thumb { box-shadow: 0 1px 5px rgba(0, 0,
 .muted-text, output { color: var(--tinta-2); }
 * { scrollbar-width: thin; scrollbar-color: rgba(226, 246, 242, .22) transparent; }
 
-/* ---------- nomes embaixo dos potes: a cor é a do líquido de cada um ---------- */
+/* ---------- nomes embaixo dos potes: iguais para todos; só acende quem fala ---------- */
 .cena-label { gap: 5px; }
-.cena-plate, .cena-label.eu .cena-plate { padding: .36em .95em .36em .75em; gap: .55em; background: var(--vidro); border: 1px solid var(--fio); color: var(--tinta); font: 600 .95em/1.25 var(--fonte); letter-spacing: .01em; text-transform: none; box-shadow: 0 6px 18px -6px rgba(0, 0, 0, .6), inset 0 1px 0 rgba(255, 255, 255, .1); }
-.cena-plate::before, .cena-label.eu .cena-plate::before { width: .5em; height: .5em; background: var(--cor, var(--agua)); box-shadow: 0 0 .6em var(--cor, var(--agua)); }
+.cena-plate, .cena-label.eu .cena-plate { padding: .36em 1em; gap: .55em; background: var(--vidro); border: 1px solid var(--fio); color: var(--tinta); font: 600 .95em/1.25 var(--fonte); letter-spacing: .01em; text-transform: none; box-shadow: 0 6px 18px -6px rgba(0, 0, 0, .6), inset 0 1px 0 rgba(255, 255, 255, .1); }
+.cena-plate::before, .cena-label.eu .cena-plate::before { display: none; }
 .cena-label.eu .cena-plate { border-color: rgba(226, 246, 242, .32); }
-.cena-label.fala .cena-plate { transform: none; border-color: var(--cor, var(--agua)); box-shadow: 0 0 0 3px color-mix(in srgb, var(--cor, #7ff0dc) 22%, transparent), 0 6px 18px -6px rgba(0, 0, 0, .6); }
+.cena-label.fala .cena-plate { transform: none; border-color: var(--agua); box-shadow: 0 0 0 3px rgba(127, 240, 220, .22), 0 6px 18px -6px rgba(0, 0, 0, .6); }
 .cena-label.fora .cena-plate { background: rgba(10, 16, 18, .34); border-color: transparent; color: var(--tinta-2); box-shadow: none; }
-.cena-label.fora .cena-plate::before { background: none; box-shadow: inset 0 0 0 1.5px var(--tinta-3); }
 .cena-time { font: 500 .8em/1.25 var(--fonte); letter-spacing: 0; color: var(--tinta-2); }
 .cena-apagar { width: 1.7em; height: 1.7em; border-radius: 50%; background: var(--vidro-forte); color: var(--danger); }
 .cena-dica { padding: .5em 1em; border-radius: 10px; font: 500 12.5px/1.3 var(--fonte); letter-spacing: 0; text-transform: none; }

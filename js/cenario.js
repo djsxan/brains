@@ -606,12 +606,11 @@ export const LOOKS = {
   e: { nome: 'Nos olhos', itens: [['Nada'], ['Óculos'], ['Escuros'], ['Monóculo']] },
   t: { nome: 'No topo', itens: [['Nada'], ['Cartola'], ['Coroa'], ['Fone'], ['Chifres'], ['Auréola'], ['Gorro']] },
   f: { nome: 'No rosto', itens: [['Nada'], ['Bigode'], ['Nariz de palhaço']] },
-  w: { nome: 'Líquido', itens: [['Verde-água', '#1fe8c4'], ['Rosa', '#ff5fb0'], ['Roxo', '#a070ff'], ['Âmbar', '#ffb23e'], ['Azul', '#3ea8ff'], ['Limão', '#b6f23a']] },
 };
 export function parseLook(str, cast) {
   const parts = String(str || '').slice(0, 64).split('~'), o = { base: cast[parts[0]] ? parts[0] : 'capita' };
   for (const k in LOOKS) o[k] = 0;
-  for (const p of parts.slice(1, 8)) { const m = /^([scetfw])(\d{1,2})$/.exec(p); if (m && Number(m[2]) < LOOKS[m[1]].itens.length) o[m[1]] = Number(m[2]); }
+  for (const p of parts.slice(1, 8)) { const m = /^([scetf])(\d{1,2})$/.exec(p); if (m && Number(m[2]) < LOOKS[m[1]].itens.length) o[m[1]] = Number(m[2]); }
   return o;
 }
 export function makeLook(o) { let s = o.base; for (const k in LOOKS) if (o[k]) s += '~' + k + o[k]; return s; }

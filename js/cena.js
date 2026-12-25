@@ -6,8 +6,8 @@ import * as THREE from '../vendor/three.module.js';
 import { GLTFLoader } from '../vendor/jsm/loaders/GLTFLoader.js';
 import { RoundedBoxGeometry } from '../vendor/jsm/geometries/RoundedBoxGeometry.js';
 import { RoomEnvironment } from '../vendor/jsm/environments/RoomEnvironment.js';
-import { createBackdrop, createPost, jarKit, createNeon, createVines, createMotes, LOOKS, parseLook, makeLook, buildExtras, weatherAt, createLamp, createXmas } from './cenario.js?v=0.18.0';
-import * as objetos from './objetos.js?v=0.18.0';
+import { createBackdrop, createPost, jarKit, createNeon, createVines, createMotes, LOOKS, parseLook, makeLook, buildExtras, weatherAt, createLamp, createXmas } from './cenario.js?v=0.19.0';
+import * as objetos from './objetos.js?v=0.19.0';
 
 const T = (window.Telepatia = window.Telepatia || {});
 const log = (text) => { if (T.log) T.log('cena', text); };
@@ -28,7 +28,8 @@ const DAY = 86400e3;
 const SHELF_KEY = 'brains-prateleira';
 
 const DX = 0.46, DY = 0.66, NECK = -0.275;
-const WATER = new THREE.Color(0x1fb39b), STALE = new THREE.Color(0xc9b534), GLOW = new THREE.Color(0x3dffd2), STALE_GLOW = new THREE.Color(0xd6c22a);
+// A água é a mesma para todo mundo: clara, de rio. Só muda com o abandono (amarela).
+const WATER = new THREE.Color(0x2f9aa0), STALE = new THREE.Color(0xc9b534), GLOW = new THREE.Color(0x4fdcdc), STALE_GLOW = new THREE.Color(0xd6c22a);
 
 let renderer, scene, camera, canvas, host, labels, loader, raf = 0, lastDraw = 0, resizer = null;
 let audioCtx = null, shelves = [], shared = null;
@@ -232,7 +233,7 @@ function loadModel(id) {
   if (!CAST[id]) id = 'capita';
   if (!models.has(id)) {
     models.set(id, new Promise((resolve, reject) => {
-      loader.load('avatars/' + id + '.glb?v=0.18.0', (gltf) => resolve(measureHead(gltf.scene)), undefined, () => { models.delete(id); reject(new Error('não carregou ' + id)); });
+      loader.load('avatars/' + id + '.glb?v=0.19.0', (gltf) => resolve(measureHead(gltf.scene)), undefined, () => { models.delete(id); reject(new Error('não carregou ' + id)); });
     }));
   }
   return models.get(id);
@@ -249,7 +250,7 @@ async function dress(p) {
   model.traverse((o) => {
     if (!o.isMesh) return;
     o.frustumCulled = false;
-    const m = (o.material = o.material.clone()), n = m.name || o.name || '';
+    let m = (o.material = o.material.clone()); const n = m.name || o.name || '';
     if (/suit|shirt|dress|cloth|jacket|coat|sweater|blouse/i.test(n)) { o.visible = false; return; }
     if (o.morphTargetDictionary) { o.userData.map = USED.map((k) => o.morphTargetDictionary[k] ?? -1); o.morphTargetInfluences.fill(0); p.meshes.push(o); }
     // O arquivo marca tudo como translúcido; só pelos, cílios e córnea precisam disso.
@@ -258,7 +259,7 @@ async function dress(p) {
     else if (/hair|ponytail|bob|afro|braid|long|short/i.test(n)) { m.transparent = false; m.alphaTest = 0.55; m.depthWrite = true; m.side = THREE.DoubleSide; o.userData.hair = true; }
     else { m.transparent = false; m.depthWrite = true; m.alphaTest = 0; m.side = THREE.FrontSide; }
     const mouth = /teeth|tongue/i.test(n), teeth = /teeth/i.test(n);
-    if (mouth) m.color.multiplyScalar(teeth ? 0.8 : 0.32);
+    if (mouth) { m = o.material = new THREE.MeshBasicMaterial({ name: m.name, map: m.map }); m.color.setScalar(teeth ? 0.5 : 0.2); }      // sem luz de fora: o contraluz da janela entrava pela boca e pintava tudo de azul
     if (/tongue/i.test(n)) { p.tongue = o; o.userData.home = o.position.clone(); }      // a língua fica mais para dentro: boca aberta não é língua de fora
     m.clippingPlanes = teeth && src.userData.teethY !== null ? [p.clip, p.teethClip] : [p.clip];      // o pote corta no pescoço
     const tint = /body|base|skin/i.test(n) && !/eye|brow|lash/i.test(n) ? p.skinU : /hair|ponytail|bob|afro|braid|long|short|brow/i.test(n) ? p.hairU : undefined;
@@ -278,13 +279,12 @@ async function dress(p) {
   p.model = model; p.dressed = want; p.pivot.add(model);
   applyLook(p);
 }
-// Cor de pele e de cabelo, acessórios e cor do líquido, conforme o visual escolhido.
+// Cor de pele e de cabelo e acessórios, conforme o visual escolhido.
 const tmpC = new THREE.Color();
 function applyLook(p) {
   const L = lookOf(p.head); p.lookStr = p.head;
   const set = (u, hex, a) => { if (hex) { tmpC.set(hex); u.value.set(tmpC.r, tmpC.g, tmpC.b, a); } else u.value.set(1, 1, 1, 0); };
   set(p.skinU, LOOKS.s.itens[L.s][1], 0.92); set(p.hairU, LOOKS.c.itens[L.c][1], 2);
-  p.glow.set(LOOKS.w.itens[L.w][1]); p.water.copy(p.glow).multiplyScalar(0.72);
   if (!p.model) return;
   if (p.extras) { p.model.remove(p.extras); p.extras.traverse((o) => { if (o.isMesh) { o.geometry.dispose(); o.material.dispose(); } }); p.extras = null; }
   if (L.e || L.t || L.f) { p.extras = buildExtras(L, p.anchors, LOOKS.c.itens[L.c][1]); p.extras.traverse((o) => { if (o.isMesh) o.frustumCulled = false; }); p.model.add(p.extras); }
@@ -378,7 +378,6 @@ function sync(list) {
     engrave(p); p.plate.textContent = p.name; p.label.classList.toggle('fora', !p.online); p.label.classList.toggle('eu', p.me); p.label.classList.toggle('entrada', p.lobby);
     if (p.me && slot.parentNode !== p.label) p.label.append(slot);      // os controles ficam na base do meu pote
     if (p.dressed !== lookOf(p.head).base) dress(p); else if (p.lookStr !== p.head) applyLook(p);
-    p.label.style.setProperty('--cor', '#' + p.glow.getHexString());      // a plaquinha leva a cor do pote
     if (p.online) listen(p);
   }
   for (const [id, p] of people) if (!seen.has(id)) drop(p);
@@ -981,6 +980,8 @@ function animate(p, now, dt, speaker) {
     tg[U.mouthUpperUpLeft] = tg[U.mouthUpperUpRight] = p.jaw * 0.22 + p.wide * 0.2;      // o lábio de cima sobe um pouco e mostra os dentes
     if (!live) { const hit = clamp((p.jaw - 0.55) * 2.2); pitch += hit * 0.045; roll += hit * (p.skew || 0) * 0.08; tg[U.browInnerUp] = Math.max(tg[U.browInnerUp], hit * 0.3); }
   }
+  // pálpebra fechando e olho apertado somam: juntos não passam de um olho fechado, senão o globo fura a pele
+  for (const s of ['Left', 'Right']) { const b = U['eyeBlink' + s], q = U['eyeSquint' + s]; tg[b] = Math.min(1, tg[b]); tg[q] = Math.min(tg[q], Math.max(0, 0.95 - tg[b])); if (tg[b] + tg[q] > 0.8) tg[U['cheekSquint' + s]] = Math.min(tg[U['cheekSquint' + s]], 0.45); }
   const rest = REST[(p.head || '').split('~')[0]] || 0; if (rest) tg[U.browInnerUp] += rest * (1 - Math.min(1, tg[U.browDownLeft]));
   const k = 1 - Math.pow(0.0000004, dt), kh = 1 - Math.pow(0.002, dt);
   for (let i = 0; i < USED.length; i++) p.cur[i] += (Math.min(LIMIT[i], tg[i]) * GAIN[i] - p.cur[i]) * (i === U.jawOpen ? Math.min(1, k * 1.4) : k);

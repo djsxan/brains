@@ -1273,7 +1273,7 @@
   // Três cabeças de mentira que conversam entre si (falas longas, pausas, um "aham" de vez em quando), para ver o
   // programa, os cortes e os efeitos sem precisar de mais ninguém. Só existem neste aparelho e somem quando alguém entra.
   let ensaio = false, botTimer = 0;
-  const bots = [{ id: 'bot1', name: 'Zé Ensaio', head: 'mecanico~e1~t3~w3', pitch: 115 }, { id: 'bot2', name: 'Dona Deixa', head: 'diplomata~c5~e3~w1', pitch: 210 }, { id: 'bot3', name: 'Tio Teste', head: 'anciao~f1~t1~w4', pitch: 95 }];
+  const bots = [{ id: 'bot1', name: 'Zé Ensaio', head: 'mecanico~e1~t3', pitch: 115 }, { id: 'bot2', name: 'Dona Deixa', head: 'diplomata~c5~e3', pitch: 210 }, { id: 'bot3', name: 'Tio Teste', head: 'anciao~f1~t1', pitch: 95 }];
   for (const b of bots) { b.at = 0; b.amp = 0; b.fake = (now) => { const d = now - b.at, j = d < 170 ? Math.sin(d / 170 * Math.PI) * b.amp : 0; return { jaw: j, round: j * b.round, wide: 0, tone: b.tone || 0, voiced: now }; }; }
   const talk = { who: -1, until: 0, next: 0 };
   function botTick() {
@@ -1762,7 +1762,7 @@
     $('open-who').classList.toggle('on', !!cfg.avatar);
   }
   function closeWho() { $('who-pop').hidden = true; $('open-who').setAttribute('aria-expanded', 'false'); }
-  // O visual é a cabeça de base mais as opções do camarim (pele, cabelo, acessórios, líquido), num texto curto.
+  // O visual é a cabeça de base mais as opções do camarim (pele, cabelo, acessórios), num texto curto.
   function baseOf(look) { return String(look || 'capita').split('~')[0]; }
   async function setWho(id) {
     cfg.avatar = WHO.some((w) => w[0] === baseOf(id)) ? (T.cena ? T.cena.cleanLook(id) : baseOf(id)) : 'capita';
@@ -1843,7 +1843,7 @@
     $('jar-power').addEventListener('click', power);
     $('jar-name').addEventListener('keydown', (e) => { if (e.key === 'Enter') power(); });
     const turn = (step) => { const base = baseOf(cfg.avatar), i = WHO.findIndex((w) => w[0] === base); setWho(WHO[(i + step + WHO.length) % WHO.length][0] + String(cfg.avatar || '').slice(base.length)); buildLook(); };
-    // Camarim: pele, cabelo, acessórios e cor do líquido. Tudo muda na hora, no meu pote, com a câmera de perto.
+    // Camarim: pele, cabelo e acessórios. Tudo muda na hora, no meu pote, com a câmera de perto.
     const closeLook = () => { $('camarim').hidden = true; document.body.classList.remove('camarim'); if (T.cena) T.cena.focus(false); };
     function buildLook() {
       if (!T.cena || $('camarim').hidden) return;
@@ -1862,7 +1862,7 @@
     }
     $('jar-look').addEventListener('click', () => { const open = $('camarim').hidden; if (!open) return closeLook(); $('camarim').hidden = false; document.body.classList.add('camarim'); if (T.cena) T.cena.focus(true); buildLook(); });
     $('camarim-pronto').addEventListener('click', closeLook);
-    $('camarim-sorte').addEventListener('click', () => { const L = T.cena.lookOf(cfg.avatar), r = (n) => Math.floor(Math.random() * n); L.base = WHO[r(WHO.length)][0]; for (const k in T.cena.LOOKS) L[k] = Math.random() < (k === 'w' ? 1 : 0.6) ? r(T.cena.LOOKS[k].itens.length) : 0; setWho(T.cena.makeLook(L)); buildLook(); });
+    $('camarim-sorte').addEventListener('click', () => { const L = T.cena.lookOf(cfg.avatar), r = (n) => Math.floor(Math.random() * n); L.base = WHO[r(WHO.length)][0]; for (const k in T.cena.LOOKS) L[k] = Math.random() < 0.6 ? r(T.cena.LOOKS[k].itens.length) : 0; setWho(T.cena.makeLook(L)); buildLook(); });
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('camarim').hidden) closeLook(); });
     $('jar-prev').addEventListener('click', () => turn(-1));
     $('jar-next').addEventListener('click', () => turn(1));
