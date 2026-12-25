@@ -6,16 +6,16 @@ import * as THREE from '../vendor/three.module.js';
 import { GLTFLoader } from '../vendor/jsm/loaders/GLTFLoader.js';
 import { RoundedBoxGeometry } from '../vendor/jsm/geometries/RoundedBoxGeometry.js';
 import { RoomEnvironment } from '../vendor/jsm/environments/RoomEnvironment.js';
-import { createBackdrop, createPost, jarKit, createNeon, createVines, createMotes } from './cenario.js?v=0.10.0';
+import { createBackdrop, createPost, jarKit, createNeon, createVines, createMotes } from './cenario.js?v=0.11.0';
 
 const T = (window.Telepatia = window.Telepatia || {});
 const log = (text) => { if (T.log) T.log('cena', text); };
 
-const CAST = { capita: 'A Capitã', forasteiro: 'O Forasteiro', cientista: 'A Cientista', viajante: 'A Viajante', diplomata: 'A Diplomata' };
+const CAST = { capita: 'A Capitã', forasteiro: 'O Forasteiro', cientista: 'A Cientista', viajante: 'A Viajante', diplomata: 'A Diplomata', anciao: 'O Ancião', mecanico: 'O Mecânico', piloto: 'O Piloto' };
 const USED = ['eyeBlinkLeft', 'eyeBlinkRight', 'browInnerUp', 'browOuterUpLeft', 'browOuterUpRight', 'browDownLeft', 'browDownRight',
   'mouthSmileLeft', 'mouthSmileRight', 'cheekSquintLeft', 'cheekSquintRight', 'eyeWideLeft', 'eyeWideRight', 'jawOpen', 'mouthFunnel', 'mouthPucker',
   'mouthStretchLeft', 'mouthStretchRight', 'eyeLookInLeft', 'eyeLookOutLeft', 'eyeLookInRight', 'eyeLookOutRight', 'eyeLookUpLeft', 'eyeLookUpRight',
-  'eyeLookDownLeft', 'eyeLookDownRight'];
+  'eyeLookDownLeft', 'eyeLookDownRight', 'mouthUpperUpLeft', 'mouthUpperUpRight', 'mouthClose', 'mouthPressLeft', 'mouthPressRight', 'noseSneerLeft', 'noseSneerRight', 'cheekPuff', 'mouthFrownLeft', 'mouthFrownRight'];
 const U = Object.fromEntries(USED.map((n, i) => [n, i]));
 
 // Tempos do combinado.
@@ -157,7 +157,7 @@ function buildJar(p) {
   p.bubbles = [];
   for (let i = 0; i < 7; i++) { const b = add(s.bubble, s.bubbleMat, -1, 4); b.visible = false; b.userData = { life: 0 }; p.bubbles.push(b); }
   p.pivot = new THREE.Group(); p.pivot.position.y = -0.24; g.add(p.pivot);
-  p.clip = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+  p.clip = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0); p.teethClip = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
   p.jar = g; scene.add(g);
 }
 
@@ -172,6 +172,15 @@ function measureHead(root) {
     for (let i = 0; i < pos.count; i += 3) { v.fromBufferAttribute(pos, i).applyMatrix4(o.matrixWorld); if (v.y > top - 0.21) box.expandByPoint(v); }
   });
   root.userData.head = box.isEmpty() ? { x: 0, z: 0, top } : { x: (box.min.x + box.max.x) / 2, z: (box.min.z + box.max.z) / 2, top };
+  // Até onde vão os dentes de cima: os de baixo são os que descem com o queixo. A cena mostra só os de cima;
+  // a fileira de baixo, sem lábio que a cubra direito, roubava a cena toda vez que a boca abria.
+  let teethY = null;
+  root.traverse((o) => {
+    if (!o.isMesh || !/teeth/i.test(o.name + ((o.material && o.material.name) || '')) || !o.morphTargetDictionary || o.morphTargetDictionary.jawOpen === undefined) return;
+    const pos = o.geometry.attributes.position, d = o.geometry.morphAttributes.position[o.morphTargetDictionary.jawOpen];
+    for (let i = 0; i < pos.count; i++) { if (Math.abs(d.getY(i)) + Math.abs(d.getZ(i)) > 1e-5) continue; v.fromBufferAttribute(pos, i).applyMatrix4(o.matrixWorld); if (teethY === null || v.y < teethY) teethY = v.y; }
+  });
+  root.userData.teethY = teethY;
   return root;
 }
 function loadModel(id) {
@@ -201,14 +210,25 @@ async function dress(p) {
     // O arquivo marca tudo como translúcido; só pelos, cílios e córnea precisam disso.
     if (/high-poly|eye(?!b|l)/i.test(n)) { m.transparent = true; m.depthWrite = false; m.alphaTest = 0.01; o.renderOrder = 1; m.envMapIntensity = 0.15; }
     else if (/brow|lash/i.test(n)) { m.transparent = true; m.depthWrite = false; m.alphaTest = 0.02; o.renderOrder = 2; }
-    else if (/hair|ponytail|bob|afro|braid|long|short/i.test(n)) { m.transparent = false; m.alphaTest = 0.16; m.alphaToCoverage = true; m.depthWrite = true; m.side = THREE.DoubleSide; }   // fios com borda macia
+    else if (/hair|ponytail|bob|afro|braid|long|short/i.test(n)) { m.transparent = false; m.alphaTest = 0.55; m.depthWrite = true; m.side = THREE.DoubleSide; o.userData.hair = true; }
     else { m.transparent = false; m.depthWrite = true; m.alphaTest = 0; m.side = THREE.FrontSide; }
-    const mouth = /teeth|tongue/i.test(n);
-    if (mouth) m.color.multiplyScalar(0.3);            // dentes brancos demais chamam mais atenção que a boca
-    m.clippingPlanes = [p.clip];                       // o pote corta no pescoço
+    const mouth = /teeth|tongue/i.test(n), teeth = /teeth/i.test(n);
+    if (mouth) m.color.multiplyScalar(teeth ? 0.8 : 0.42);
+    if (/tongue/i.test(n)) { o.position.y -= 0.003; o.position.z -= 0.005; }      // a língua fica mais para dentro: boca aberta não é língua de fora
+    m.clippingPlanes = teeth && src.userData.teethY !== null ? [p.clip, p.teethClip] : [p.clip];      // o pote corta no pescoço
     if (!mouth) parts().kit.underlight(m, p.jarU, p.shadeU, upU);  // e a luz do pote bate na cabeça
     m.needsUpdate = true;
   });
+  // Cabelo em duas passadas: o miolo, sólido, e por cima as pontas e a franja, translúcidas. Sem isso a borda fica serrilhada.
+  const soft = [];
+  model.traverse((o) => { if (o.isMesh && o.userData.hair) soft.push(o); });
+  for (const o of soft) {
+    const s = new THREE.Mesh(o.geometry, o.material.clone()); s.material.transparent = true; s.material.depthWrite = false; s.material.alphaTest = 0.03; s.renderOrder = 3; s.frustumCulled = false;
+    s.morphTargetInfluences = o.morphTargetInfluences; s.morphTargetDictionary = o.morphTargetDictionary;
+    parts().kit.underlight(s.material, p.jarU, p.shadeU, upU);
+    s.position.copy(o.position); s.quaternion.copy(o.quaternion); s.scale.copy(o.scale); o.parent.add(s);
+  }
+  p.teethY = src.userData.teethY;
   p.model = model; p.dressed = want; p.pivot.add(model);
 }
 function undress(p) {
@@ -723,7 +743,7 @@ function animate(p, now, dt, speaker) {
     look(tg, clamp(((p.gyaw || 0) - p.yaw) * 1.9, -0.8, 0.8), clamp((p.pitch - (p.gpitch || 0)) * 1.9, -0.6, 0.6));
     // Uma expressão pequena de vez em quando, diferente a cada vez.
     if (!p.expAt) p.expAt = now + 9000 + Math.random() * 30000;
-    if (now > p.expAt && !tired) { p.exp = { kind: ['brow', 'smile', 'press', 'squint', 'smile'][Math.floor(Math.random() * 5)], at: now, dur: 1400 + Math.random() * 1800, amp: 0.2 + Math.random() * 0.2 }; p.expAt = now + 16000 + Math.random() * 34000; }
+    if (now > p.expAt && !tired) { p.exp = { kind: ['brow', 'smile', 'press', 'squint', 'smile', 'frown', 'sneer', 'puff'][Math.floor(Math.random() * 8)], at: now, dur: 1400 + Math.random() * 1800, amp: 0.2 + Math.random() * 0.2 }; p.expAt = now + 16000 + Math.random() * 34000; }
     if (p.exp) {
       const e = (now - p.exp.at) / p.exp.dur;
       if (e > 1) p.exp = null;
@@ -731,7 +751,10 @@ function animate(p, now, dt, speaker) {
         const a = Math.sin(e * Math.PI) ** 0.7 * p.exp.amp;
         if (p.exp.kind === 'brow') tg[U.browInnerUp] = tg[U.browOuterUpLeft] = tg[U.browOuterUpRight] = a * 1.3;
         else if (p.exp.kind === 'smile') { tg[U.mouthSmileLeft] = tg[U.mouthSmileRight] = a; tg[U.cheekSquintLeft] = tg[U.cheekSquintRight] = a * 0.5; }
-        else if (p.exp.kind === 'press') tg[U.mouthPucker] = a * 0.7;
+        else if (p.exp.kind === 'press') tg[U.mouthPressLeft] = tg[U.mouthPressRight] = a * 2.2;
+        else if (p.exp.kind === 'frown') { tg[U.mouthFrownLeft] = tg[U.mouthFrownRight] = a * 1.6; tg[U.browInnerUp] = a; }
+        else if (p.exp.kind === 'sneer') { tg[U.noseSneerLeft] = a * 2.2; tg[U.mouthUpperUpLeft] = a; tg[U.browDownLeft] = a * 1.2; }
+        else if (p.exp.kind === 'puff') { tg[U.cheekPuff] = a * 2.4; tg[U.mouthPucker] = a * 0.8; }
         else { tg[U.browDownLeft] = tg[U.browDownRight] = a; lid = Math.max(lid, a * 0.5); }
       }
     }
@@ -760,6 +783,7 @@ function animate(p, now, dt, speaker) {
     tg[U.jawOpen] = Math.max(tg[U.jawOpen], p.jaw * 0.55);
     tg[U.mouthFunnel] = Math.max(tg[U.mouthFunnel], p.round * 0.6); tg[U.mouthPucker] = Math.max(tg[U.mouthPucker], p.round * 0.25);
     tg[U.mouthStretchLeft] = tg[U.mouthStretchRight] = p.wide * 0.22;
+    tg[U.mouthUpperUpLeft] = tg[U.mouthUpperUpRight] = p.jaw * 0.22 + p.wide * 0.2;      // o lábio de cima sobe um pouco e mostra os dentes
     if (!live) { const hit = clamp((p.jaw - 0.55) * 2.2); pitch += hit * 0.035; tg[U.browInnerUp] = Math.max(tg[U.browInnerUp], hit * 0.3); }
   }
   const k = 1 - Math.pow(0.0000004, dt), kh = 1 - Math.pow(0.002, dt);
@@ -770,6 +794,7 @@ function animate(p, now, dt, speaker) {
   p.pivot.rotation.set(p.pitch, p.yaw, p.roll, 'YXZ'); p.pivot.position.y = -0.24 + bob;
   p.pivot.updateMatrixWorld(true);
   p.clip.set(euler0, -(NECK + 0.24)).applyMatrix4(mat4.copy(p.pivot.matrixWorld));
+  if (p.model && p.teethY !== null && p.teethY !== undefined) p.teethClip.set(euler0, -(p.teethY - 0.0006)).applyMatrix4(mat4.copy(p.model.matrixWorld));
 
   // Bolhas ao falar.
   if (p.jaw > 0.3 && Math.random() < dt * 5) puff(p, 0.5 + Math.random() * 1.1);
@@ -785,7 +810,7 @@ function animate(p, now, dt, speaker) {
   const want = p.online ? 1 + (speaking ? 0.1 + p.jaw * 0.22 : 0) : p.lobby ? 0.32 : 0.08 + old * 0.12;
   p.lit = p.lit === undefined ? want : p.lit + (want - p.lit) * Math.min(1, dt * 7);
   L.uLight.value = p.lit;
-  p.jarU.value.copy(L.uGlow.value).multiplyScalar(0.3 * Math.min(p.lit, 1.1));      // a voz pulsa no líquido, não estoura o rosto
+  p.jarU.value.copy(L.uGlow.value).multiplyScalar(0.22 * Math.min(p.lit, 1.1));      // a voz pulsa no líquido, não estoura o rosto
   p.shadeU.value.set(p.online ? 1 : p.lobby ? 0.8 : 0.45, p.online ? 1 : p.lobby ? 0.8 : 0.5);
   p.padMat.color.copy(L.uGlow.value).multiplyScalar(0.85 * p.lit);
   p.poolMat.color.copy(L.uGlow.value).multiplyScalar(0.16 * p.lit);
@@ -829,6 +854,7 @@ function draw(now) {
     camera.position.set(wide.pos.x + sx, wide.pos.y + sy, wide.pos.z); camera.lookAt(wide.look.x + sx * 0.25, wide.look.y + sy * 0.25, 0);
     if (k) project();
   }
+  if (debug.cam) { camera.position.set(debug.cam[0], debug.cam[1], debug.cam[2]); camera.lookAt(debug.cam[3], debug.cam[4], debug.cam[5]); }
   camera.updateMatrixWorld();
   upU.value.set(0, 1, 0).transformDirection(camera.matrixWorldInverse);
   // O fundo e a luz acompanham a hora de quem assiste.

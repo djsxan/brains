@@ -1719,7 +1719,7 @@
 
   // ---------- personagem ----------
   // Escolha de como aparecer: na entrada, no botão da barra da chamada e nas configurações.
-  const WHO = [['capita', 'A Capitã'], ['forasteiro', 'O Forasteiro'], ['cientista', 'A Cientista'], ['viajante', 'A Viajante'], ['diplomata', 'A Diplomata']];
+  const WHO = [['capita', 'A Capitã'], ['forasteiro', 'O Forasteiro'], ['cientista', 'A Cientista'], ['viajante', 'A Viajante'], ['diplomata', 'A Diplomata'], ['anciao', 'O Ancião'], ['mecanico', 'O Mecânico'], ['piloto', 'O Piloto']];
   function paintWho() {
     all('[data-who] button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.id === (cfg.avatar || 'capita'))));
     $('sel-avatar').value = cfg.avatar || '';
