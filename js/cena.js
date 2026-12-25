@@ -6,7 +6,7 @@ import * as THREE from '../vendor/three.module.js';
 import { GLTFLoader } from '../vendor/jsm/loaders/GLTFLoader.js';
 import { RoundedBoxGeometry } from '../vendor/jsm/geometries/RoundedBoxGeometry.js';
 import { RoomEnvironment } from '../vendor/jsm/environments/RoomEnvironment.js';
-import { createBackdrop, createPost, jarKit, createNeon, createVines, createMotes, LOOKS, parseLook, makeLook, buildExtras } from './cenario.js?v=0.12.0';
+import { createBackdrop, createPost, jarKit, createNeon, createVines, createMotes, LOOKS, parseLook, makeLook, buildExtras, weatherAt } from './cenario.js?v=0.13.0';
 
 const T = (window.Telepatia = window.Telepatia || {});
 const log = (text) => { if (T.log) T.log('cena', text); };
@@ -543,9 +543,11 @@ function arrange() {
   renderer.setSize(w, h, false);
   if (post) post.setSize(w, h, ratio);
   const aspect = w / h, fov = 24, tan = Math.tan(THREE.MathUtils.degToRad(fov / 2));
-  const tvBlock = state.big ? TV_BIG + 0.2 : 0, tvWide = state.big ? TV_W * (TV_BIG / TV_H) + 0.1 : 0, room = Math.min(0.12, 30 / h);
+  const tvBig = aspect < 0.8 ? 1.1 : TV_BIG;
+  const tvBlock = state.big ? tvBig + 0.2 : 0, tvWide = state.big ? TV_W * (tvBig / TV_H) + 0.1 : 0, room = Math.min(0.12, 30 / h);
   // Com a TV em close não sobra altura para a bancada nem para o letreiro: os objetos sobem para as pontas da última prateleira.
-  const deskH = state.big ? 0 : DESK, rowWide = (c) => (state.big ? c * DX + 2.2 : Math.max(c * DX + 0.78, 2.45));
+  const tall2 = aspect < 0.8 && !state.big;             // tela em pé: os objetos se dividem em duas bancadas e o móvel pode ser mais estreito
+  const deskH = state.big ? 0 : tall2 ? DESK * 2 : DESK, rowWide = (c) => (state.big ? c * DX + (aspect < 0.8 ? 1.5 : 2.2) : Math.max(c * DX + (tall2 ? 0.62 : 0.78), tall2 ? 1.56 : 2.45));
   const headH = (wd) => (state.big ? 0 : 0.2 + 0.37 * Math.min(1, wd / 2.6));
   // Entre uma prateleira e a de baixo precisa caber a plaquinha com os botões: o vão é medido em pixels,
   // então depende do tamanho final dos potes. Três passadas bastam.
@@ -563,7 +565,7 @@ function arrange() {
   camera.fov = fov; camera.aspect = aspect; camera.updateProjectionMatrix();
   const dist = best / tan * 1.04, drop = room * dist * tan;
   wide.pos.set(0, 0.03 - drop, dist); wide.look.set(0, -drop, 0);
-  const sig = [w, h, cols, rows, state.big, wideRow.toFixed(3), total.toFixed(3), order.join(',')].join('|'), changed = sig !== layoutSig;
+  const sig = [w, h, cols, rows, state.big, tall2, wideRow.toFixed(3), total.toFixed(3), order.join(',')].join('|'), changed = sig !== layoutSig;
   if (changed) shot = null;
   if (changed || !directing()) { camera.position.copy(wide.pos); camera.lookAt(wide.look); camera.updateMatrixWorld(); }
   let top = total / 2 - 0.07;
@@ -574,7 +576,7 @@ function arrange() {
     p.x = (c - (inRow - 1) / 2) * DX; p.y = top - r * rowH - 0.2;
     p.jar.position.set(p.x, p.y, 0);
   });
-  const deskY = state.big ? top - (rows - 1) * rowH - 0.5825 : top - rows * rowH - (DESK - 0.14);
+  const deskY = state.big ? top - (rows - 1) * rowH - 0.5825 : top - rows * rowH - (DESK - 0.14), deskY2 = deskY - DESK;
   const edge = wideRow / 2, beamY = top + 0.085;
   if (changed) {
     layoutSig = sig;
@@ -590,9 +592,9 @@ function arrange() {
       if (r < rows - 1 || !state.big) lit(y - 0.026, wideRow);
     }
     // bancada dos objetos
-    if (!state.big) { put(new RoundedBoxGeometry(wideRow + 0.1, 0.06, 0.74, 2, 0.01), plankMat(wideRow), 0, deskY - 0.03, 0.06, true); put(new RoundedBoxGeometry(wideRow + 0.1, 0.012, 0.008, 1, 0.003), brass(), 0, deskY - 0.012, 0.432); }
+    if (!state.big) for (const y of tall2 ? [deskY, deskY2] : [deskY]) { put(new RoundedBoxGeometry(wideRow + 0.1, 0.06, 0.74, 2, 0.01), plankMat(wideRow), 0, y - 0.03, 0.06, true); put(new RoundedBoxGeometry(wideRow + 0.1, 0.012, 0.008, 1, 0.003), brass(), 0, y - 0.012, 0.432); if (y !== deskY) lit(deskY - 0.066, wideRow); }
     // estrutura de aço preto: quatro montantes, travessas na altura de cada prateleira e a viga de cima com sua fita de luz
-    const bottom = (state.big ? top - (rows - 1) * rowH - 0.6 : deskY) - 0.12, topY = state.big ? top + 0.06 : beamY + 0.02, high = topY - bottom;
+    const bottom = (state.big ? top - (rows - 1) * rowH - 0.6 : tall2 ? deskY2 : deskY) - 0.12, topY = state.big ? top + 0.06 : beamY + 0.02, high = topY - bottom;
     for (const sx of [-1, 1]) {
       for (const z of [-0.265, 0.265]) put(new RoundedBoxGeometry(0.028, high, 0.028, 1, 0.005), parts().post, sx * (edge + 0.014), bottom + high / 2, z, true);
       for (let r = 0; r <= rows; r++) put(new THREE.BoxGeometry(0.02, 0.02, 0.53), parts().post, sx * (edge + 0.014), r === 0 ? topY - 0.014 : top - (r - 1) * rowH - 0.6025, 0);
@@ -605,9 +607,12 @@ function arrange() {
   vines.forEach((v, i) => { v.group.visible = !state.big; v.group.position.set((i ? 1 : -1) * (edge - 0.17), beamY + 0.014, 0.02); });
   if (motes) motes.u.uBox.value.set(edge + 0.7, total / 2 + 0.1, 1.3);
   const place = (k, x, y, size) => { const p = props[k]; p.size = size; p.baseY = y; p.g.userData.grow = size; p.g.position.set(x, y, state.big && k !== 'tv' ? 0 : 0.05); };
-  place('chat', -edge + 0.22, deskY, 1); place('radio', edge - 0.22, deskY, 1); place('clock', edge - 0.53, deskY, 1);
-  place('mesa', state.big ? -edge + 0.66 : 0.165, deskY, 1);
-  if (state.big) place('tv', 0, tvTop - 0.07 - TV_BIG, TV_BIG / TV_H); else place('tv', -edge + 0.72, deskY, 1);
+  if (tall2) { place('chat', -edge + 0.2, deskY, 1); place('tv', edge - 0.27, deskY, 1); place('mesa', -edge + 0.27, deskY2, 1); place('clock', 0.13, deskY2, 1); place('radio', edge - 0.2, deskY2, 1); }
+  else {
+    place('chat', -edge + 0.22, deskY, 1); place('radio', edge - 0.22, deskY, 1); place('clock', edge - 0.53, deskY, 1);
+    place('mesa', state.big ? -edge + 0.66 : 0.165, deskY, 1);
+    if (state.big) place('tv', 0, tvTop - 0.07 - tvBig, tvBig / TV_H); else place('tv', -edge + 0.72, deskY, 1);
+  }
   props.tv.g.scale.setScalar(props.tv.size);
   project();
 }
@@ -861,7 +866,7 @@ function look(tg, x, y) {       // x: para a direita de quem olha a tela; y: par
   tg[U.eyeLookOutLeft] = r; tg[U.eyeLookInRight] = r; tg[U.eyeLookInLeft] = l; tg[U.eyeLookOutRight] = l;
   tg[U.eyeLookUpLeft] = tg[U.eyeLookUpRight] = Math.max(0, y); tg[U.eyeLookDownLeft] = tg[U.eyeLookDownRight] = Math.max(0, -y);
 }
-let floor = null, floorAt = 0, focusOn = false, focusK = 0;
+let floor = null, floorAt = 0, focusOn = false, focusK = 0, rainNow = 0;
 const lookV = new THREE.Vector3(), focusV = new THREE.Vector3();
 const WHITE = new THREE.Color(0xffffff);
 function draw(now) {
@@ -893,7 +898,8 @@ function draw(now) {
   // O fundo e a luz acompanham a hora de quem assiste.
   const d = new Date(), hour = debug.hour !== undefined ? debug.hour : d.getHours() + d.getMinutes() / 60;
   camera.updateMatrixWorld();
-  backdrop.update(now, hour, camera, show.brk ? 0.45 : 1, quality === 2 ? 0 : quality === 1 ? 2 : 3);
+  const wantRain = debug.rain !== undefined ? debug.rain : weatherAt(d); rainNow += (wantRain - rainNow) * Math.min(1, dt * 0.25);     // a chuva chega e vai embora aos poucos
+  backdrop.update(now, hour, camera, show.brk ? 0.45 : 1, quality === 2 ? 0 : quality === 1 ? 2 : 3, rainNow);
   if (post.finish) post.finish.uniforms.uFade.value = clamp((now - startedAt - 250) / 1400);      // a cena abre saindo do escuro
   const sky = backdrop.sky, live = show.on && !show.brk, L = lights;
   // A luz da sala segue a hora: de dia entra claridade pela janela; à noite sobram a luz dos potes e o neon.
@@ -916,7 +922,7 @@ function draw(now) {
 // Qualidade: 2 é tudo ligado; 1 tira a suavização e desenha o fundo com metade da frequência; 0 tira brilho e sombras.
 // Se a máquina não dá conta (menos de uns 20 quadros por segundo por alguns segundos), desce um nível sozinha e lembra disso.
 let quality = 2, slow = 0, lastRaf = 0, startedAt = 0;
-try { const q = Number(localStorage.getItem('brains-qualidade')); if (q === 0 || q === 1) quality = q; } catch (_) { /* sem armazenamento */ }
+try { const q = localStorage.getItem('brains-qualidade'); if (q === '0' || q === '1') quality = Number(q); else if (q === null && window.matchMedia && window.matchMedia('(pointer: coarse)').matches) quality = 1; } catch (_) { /* sem armazenamento */ }      // celular começa no nível médio
 function setQuality(q, keep) {
   quality = Math.max(0, Math.min(2, q)); slow = 0;
   if (keep) { try { localStorage.setItem('brains-qualidade', String(quality)); } catch (_) { /* sem armazenamento */ } }

@@ -88,12 +88,35 @@ varying vec2 vNdc;
 uniform sampler2D uForest;
 uniform mat4 uInvProj, uCamWorld;
 uniform vec3 uCamPos, uFog, uFrame, uWarm, uLight;
-uniform float uBlur, uTime, uWinZ, uDim, uRays, uGlowK;
+uniform float uBlur, uTime, uWinZ, uDim, uRays, uGlowK, uRain;
 uniform vec2 uSunUv; uniform vec3 uSunDir;
 ${NOISE}
+// Gotas no vidro: algumas escorrem, deixando rastro; outras, miúdas, ficam paradas. Cada gota entorta o que se vê através dela.
+vec3 rainDrops(vec2 w, float t) {
+  vec3 acc = vec3(0.0);
+  for (int L = 0; L < 2; L++) {
+    float sc = L == 0 ? 9.0 : 17.0, fl = float(L); vec2 g = w * vec2(sc, sc * 0.35);
+    float colm = floor(g.x); g.y += t * (0.22 + 0.5 * hash(vec2(colm, 3.0 + fl))) + hash(vec2(colm, 9.0)) * 10.0;
+    vec2 id = vec2(colm, floor(g.y)), f = fract(g) - 0.5;
+    float on = step(0.5, hash(id + fl * 17.0));
+    float cx = (hash(id + 2.0) - 0.5) * 0.5 + 0.1 * sin(g.y * 5.0 + colm);
+    vec2 d = (f - vec2(cx, -0.2)) * vec2(1.0, 0.75);
+    float m = smoothstep(0.2, 0.04, length(d)) * on;
+    float tail = smoothstep(0.07, 0.0, abs(f.x - cx)) * smoothstep(-0.2, 0.5, f.y) * on * 0.3;
+    acc += vec3(d * m, m + tail);
+  }
+  vec2 s = w * 44.0, si = floor(s), sf = fract(s) - 0.5; float h1 = hash(si); vec2 c2 = (vec2(hash(si + 1.0), hash(si + 2.0)) - 0.5) * 0.6;
+  float sm = smoothstep(0.17, 0.04, length(sf - c2)) * step(0.72, h1);
+  acc += vec3((sf - c2) * sm * 0.7, sm * 0.6);
+  return acc;
+}
 void main() {
   vec2 uv = vNdc * 0.5 + 0.5;
-  vec3 col = texture2D(uForest, uv).rgb;
+  vec4 v0 = uInvProj * vec4(vNdc, 1.0, 1.0); vec3 dir0 = normalize((uCamWorld * vec4(normalize(v0.xyz / v0.w), 0.0)).xyz);
+  vec2 w0 = uCamPos.xy + dir0.xy * ((uWinZ - uCamPos.z) / dir0.z);
+  vec3 wet = uRain > 0.01 ? rainDrops(w0, uTime) * uRain * (1.0 - uBlur * 0.75) : vec3(0.0);
+  uv -= wet.xy * 0.05;
+  vec3 col = texture2D(uForest, clamp(uv, 0.002, 0.998)).rgb;
   // raios de luz: o que é claro na direção do sol escorre para fora dele
   vec2 d = (uSunUv - uv) / 14.0; vec3 shafts = vec3(0.0); float wsum = 0.0; vec2 q = uv;
   for (int i = 0; i < 14; i++) { float w = 1.0 - float(i) / 14.0; vec3 s = texture2D(uForest, clamp(q, 0.002, 0.998)).rgb; shafts += max(s - 0.42, 0.0) * w; wsum += w; q += d; }
@@ -114,6 +137,9 @@ void main() {
   float bar = max(smoothstep(1.35 - 0.02 - e, 1.35 - 0.02 + e, bx), smoothstep(1.75 - 0.018 - e, 1.75 - 0.018 + e, by));
   vec3 frame = uFrame * (0.7 + 0.5 * smoothstep(0.0, 1.0, pf.y)) + uFog * 0.04;
   col = mix(col, frame, bar * 0.42);
+  // a gota brilha na borda, e lá fora a chuva cai em riscos finos
+  col += (uFog * 0.5 + 0.03) * wet.z * 0.35;
+  col += uFog * uRain * 0.05 * smoothstep(0.82, 1.0, noise(vec2(vNdc.x * 190.0 + vNdc.y * 14.0, vNdc.y * 5.0 + uTime * 13.0)));
   col *= uDim;
   gl_FragColor = vec4(col, 1.0);
   #include <tonemapping_fragment>
@@ -250,6 +276,13 @@ function buildForest() {
   return { scene, wu, flyU, beamU, beams, hemi, sun, groundMat, rock, stoneMat: stones.material, leafMats: [cones.material, blobs.material] };
 }
 
+const GRAY = new THREE.Color(), RAIN_TINT = new THREE.Color(0x6f8a96);
+// Chove ou não? Sai da data e do período do dia, então todo mundo vê o mesmo tempo ao mesmo tempo.
+export function weatherAt(date) {
+  const seed = date.getFullYear() * 372 + date.getMonth() * 31 + date.getDate() + Math.floor(date.getHours() / 6) * 0.25;
+  const r = Math.abs(Math.sin(seed * 12.9898) * 43758.5453) % 1;
+  return r < 0.24 ? 0.55 + (r / 0.24) * 0.45 : 0;
+}
 export function createBackdrop(renderer) {
   const W = 640, H = 360, opts = { type: THREE.HalfFloatType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter };
   const BW = W / 2, BH = H / 2;                                      // o desfoque trabalha em metade do tamanho: mais macio e mais barato
@@ -264,18 +297,22 @@ export function createBackdrop(renderer) {
   const bu = { tMap: { value: null }, uStep: { value: new THREE.Vector2() } };
   const blurScene = new THREE.Scene(); blurScene.add(new THREE.Mesh(quad, new THREE.ShaderMaterial({ vertexShader: QUAD_VS, fragmentShader: BLUR_FS, uniforms: bu, depthTest: false, depthWrite: false })));
   const cu = { uForest: { value: rtC.texture }, uInvProj: { value: new THREE.Matrix4() }, uCamWorld: { value: new THREE.Matrix4() }, uCamPos: { value: new THREE.Vector3() }, uFog: { value: C(0) }, uFrame: { value: C(0x0e1a18) }, uWarm: { value: C(0xffc58a) }, uLight: { value: C(0) },
-    uBlur: { value: 0 }, uTime: { value: 0 }, uWinZ: { value: -1.9 }, uDim: { value: 1 }, uRays: { value: 1 }, uGlowK: { value: 1 }, uSunUv: { value: new THREE.Vector2(0.5, 0.8) }, uSunDir: { value: new THREE.Vector3(0, 0.3, -1) } };
+    uBlur: { value: 0 }, uTime: { value: 0 }, uWinZ: { value: -1.9 }, uDim: { value: 1 }, uRays: { value: 1 }, uGlowK: { value: 1 }, uRain: { value: 0 }, uSunUv: { value: new THREE.Vector2(0.5, 0.8) }, uSunDir: { value: new THREE.Vector3(0, 0.3, -1) } };
   const mesh = new THREE.Mesh(quad, new THREE.ShaderMaterial({ vertexShader: QUAD_VS, fragmentShader: COMPOSE, uniforms: cu, depthTest: false, depthWrite: false }));
   mesh.frustumCulled = false; mesh.renderOrder = -1000;
   let sky = skyAt(12), frame = 0; const v3 = new THREE.Vector3(), sunDir = new THREE.Vector3();
   return {
     mesh, get sky() { return sky; },
     // hour: 0 a 24. A floresta é filmada pela câmera da cena a cada quadro, pequena, e desfocada.
-    update(now, hour, camera, dim, skip) {
+    // rain: 0 (seco) a 1 (chuva forte). Com chuva o vale fica mais fechado e escuro e o sol some.
+    update(now, hour, camera, dim, skip, rain) {
       if (dim === undefined) dim = 1;
+      rain = rain || 0;
       sky = skyAt(hour);
       const t = now / 1000;
       sunDir.set(sky.sun[0] * 1.5, sky.sun[1], -1).normalize();
+      sky.fogD *= 1 + rain * 0.9; sky.rays *= 1 - rain * 0.9; sky.glow *= 1 - rain * 0.85; sky.sunI *= 1 - rain * 0.6; sky.dim *= 1 - rain * 0.22; sky.fire *= 1 - rain * 0.8; sky.key *= 1 - rain * 0.12; sky.amb *= 1 - rain * 0.2; sky.rimI *= 1 - rain * 0.4;
+      sky.fog.lerp(GRAY.copy(sky.fog).multiplyScalar(0.8).lerp(RAIN_TINT, 0.25), rain * 0.7); sky.low.lerp(sky.fog, rain * 0.7); sky.top.lerp(sky.fog, rain * 0.5);
       f.scene.fog.color.copy(sky.fog); f.scene.fog.density = sky.fogD;
       f.hemi.color.copy(sky.low).lerp(sky.light, 0.3); f.hemi.groundColor.copy(sky.deep).lerp(sky.leaf, 0.5); f.hemi.intensity = sky.hemi;
       f.sun.color.copy(sky.light); f.sun.intensity = sky.sunI; f.sun.position.copy(sunDir).multiplyScalar(60); f.sun.target.position.set(0, 0, -20);
@@ -301,7 +338,7 @@ export function createBackdrop(renderer) {
       renderer.setRenderTarget(prev); renderer.autoClear = auto; renderer.localClippingEnabled = clip;
       }
       cu.uInvProj.value.copy(camera.projectionMatrixInverse); cu.uCamWorld.value.copy(camera.matrixWorld); cu.uCamPos.value.copy(camera.position);
-      cu.uFog.value.copy(sky.fog); cu.uLight.value.copy(sky.light); cu.uTime.value = t; cu.uDim.value = dim * sky.dim; cu.uBlur.value = blur; cu.uRays.value = sky.rays; cu.uGlowK.value = sky.glow;
+      cu.uFog.value.copy(sky.fog); cu.uLight.value.copy(sky.light); cu.uTime.value = t; cu.uDim.value = dim * sky.dim; cu.uBlur.value = blur; cu.uRays.value = sky.rays; cu.uGlowK.value = sky.glow; cu.uRain.value = rain;
       v3.copy(camera.position).addScaledVector(sunDir, 200).project(camera); cu.uSunUv.value.set(v3.x * 0.5 + 0.5, v3.y * 0.5 + 0.5); cu.uSunDir.value.copy(sunDir);
     },
     dispose() { rtA.dispose(); rtB.dispose(); rtC.dispose(); quad.dispose(); mesh.material.dispose(); },

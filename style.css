@@ -702,3 +702,23 @@ body.programa .cena-label.eu { bottom: 70px; }
 .cam-chip:hover, .cam-cor:hover, .cam-head:hover { transform: translateY(-2px); border-color: rgba(190, 255, 238, .6); }
 #camarim [aria-pressed=true] { border-color: var(--agua); box-shadow: 0 0 0 2px rgba(92, 242, 214, .35), 0 0 16px rgba(92, 242, 214, .4); }
 body.camarim .cena-labels, body.camarim #mesa-ui, body.camarim #controls, body.camarim #tv-bar, body.camarim #gc { display: none !important; }
+
+/* ---------- telas estreitas (celular em pé) ---------- */
+@media (max-width: 620px) {
+  .jar-row { gap: 5px; }
+  .jar-btn { width: 32px; height: 32px; font-size: 16px; }
+  .jar-btn .ico { width: 15px; height: 15px; }
+  #jar-power { height: 32px; padding: 0 12px 0 9px; font-size: 10.5px; letter-spacing: .1em; }
+  body:not(.na-chamada) #jar-power { height: 40px; padding: 0 22px 0 16px; }
+  #status { max-width: calc(100vw - 24px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 10.5px; }
+  #camarim { bottom: 8px; padding: 12px; max-height: 52vh; border-radius: 18px; }
+  .cam-row { grid-template-columns: 1fr; gap: 4px; }
+  .cam-head { width: 40px; height: 40px; }
+  #mesa-ui { flex-wrap: wrap; justify-content: center; border-radius: 22px; width: calc(100vw - 16px); bottom: 8px; }
+  body.programa .cena-label.eu { bottom: 104px; }
+  #gc { left: 12px; bottom: 168px; padding: 9px 16px 9px 12px; }
+  #no-ar { left: 12px; top: 40px; }
+  #chat { position: fixed; inset: 0; z-index: 6; border-left-width: 4px; }
+  body:has(#main.split) #cena, body:has(#main.split) #cena-ui { right: 0; }
+  #music { left: 8px; right: 8px; width: auto; bottom: 64px; }
+}

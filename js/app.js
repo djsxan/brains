@@ -1827,6 +1827,7 @@
     document.querySelector('#chat header').append($('text-channels'));     // os canais de texto moram no terminal
     new MutationObserver(propSync).observe($('chat-badge'), { attributes: true, childList: true, characterData: true, subtree: true });
     let barTimer = 0;
+    addEventListener('touchstart', (e) => { const t = e.touches[0]; if (!t || t.clientY < innerHeight - 44) return; document.body.classList.add('barra'); clearTimeout(barTimer); barTimer = setTimeout(() => document.body.classList.remove('barra'), 5000); }, { passive: true });
     addEventListener('mousemove', (e) => { if (e.clientY < innerHeight - 110) return; document.body.classList.add('barra'); clearTimeout(barTimer); barTimer = setTimeout(() => document.body.classList.remove('barra'), 2500); });
     watchServer();
     addEventListener('pagehide', () => { if (presence) presence.stop(); });
