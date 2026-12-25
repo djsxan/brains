@@ -1257,14 +1257,21 @@
   function sfx(id) { if (!room) return; T.sons.toca(id); if (T.cena) T.cena.fx(id); room.sendFx({ s: id }); }
   function showFx(peer, x) {
     if (typeof x.s === 'string') { T.sons.toca(x.s); if (T.cena) T.cena.fx(x.s); }
+    if (typeof x.e === 'string' && T.cena && peer) T.cena.emote(peer.id, x.e);
     if (x.show && typeof x.show === 'object' && Number(x.show.v) > show.v) showApply({ v: Number(x.show.v), on: !!x.show.on, brk: Number(x.show.brk) || 0 }, true);
   }
+  // ---------- Caretas ----------
+  // Um rosto inteiro com um toque (ou uma tecla): vale para a minha cabeça em todas as telas.
+  const CARETAS = [['riso', '😂', 'R', 'Gargalhada'], ['sorriso', '😊', 'S', 'Sorriso'], ['surpresa', '😮', 'O', 'Surpresa'], ['raiva', '😠', 'B', 'Bravo'], ['triste', '😢', 'T', 'Triste'], ['nojo', '🤢', 'N', 'Nojo'], ['duvida', '🤨', 'D', 'Desconfiado'],
+    ['tedio', '🙄', 'E', 'Tédio'], ['lingua', '😛', 'L', 'Língua'], ['piscadela', '😉', 'P', 'Piscadela'], ['beijo', '😘', 'K', 'Beijo'], ['ai', '😖', 'A', 'Ai!'], ['susto', '😱', 'U', 'Susto'], ['sim', '👍', 'Y', 'Sim'], ['nao', '👎', 'X', 'Não']];
+  function careta(kind) { if (!room || !T.cena) return; T.cena.emote(null, kind); room.sendFx({ e: kind }); }
+
   // ---------- Ensaio: bonecos para testar sozinho ----------
   // Três cabeças de mentira que conversam entre si (falas longas, pausas, um "aham" de vez em quando), para ver o
   // programa, os cortes e os efeitos sem precisar de mais ninguém. Só existem neste aparelho e somem quando alguém entra.
   let ensaio = false, botTimer = 0;
   const bots = [{ id: 'bot1', name: 'Zé Ensaio', head: 'mecanico~e1~t3~w3', pitch: 115 }, { id: 'bot2', name: 'Dona Deixa', head: 'diplomata~c5~e3~w1', pitch: 210 }, { id: 'bot3', name: 'Tio Teste', head: 'anciao~f1~t1~w4', pitch: 95 }];
-  for (const b of bots) { b.at = 0; b.amp = 0; b.fake = (now) => { const d = now - b.at, j = d < 170 ? Math.sin(d / 170 * Math.PI) * b.amp : 0; return { jaw: j, round: j * b.round, wide: 0 }; }; }
+  for (const b of bots) { b.at = 0; b.amp = 0; b.fake = (now) => { const d = now - b.at, j = d < 170 ? Math.sin(d / 170 * Math.PI) * b.amp : 0; return { jaw: j, round: j * b.round, wide: 0, tone: b.tone || 0, voiced: now }; }; }
   const talk = { who: -1, until: 0, next: 0 };
   function botTick() {
     const now = performance.now();
@@ -1272,7 +1279,8 @@
       const quiet = Math.random() < 0.22; let who = Math.floor(Math.random() * bots.length); if (who === talk.who) who = (who + 1) % bots.length;
       talk.who = quiet ? -1 : who; talk.until = now + (quiet ? 900 + Math.random() * 3500 : 2200 + Math.random() * Math.random() * 16000); talk.next = now + 250;
     }
-    const say = (b, loud) => { b.at = now; b.amp = loud; b.round = Math.random() < 0.3 ? 0.5 : 0.1; T.sons.fala(b.pitch); };
+    const say = (b, loud) => { b.at = now; b.amp = loud; b.round = Math.random() < 0.3 ? 0.5 : 0.1; b.tone = (Math.random() - 0.4) * 1.2; T.sons.fala(b.pitch * (1 + b.tone * 0.15)); };
+    if (Math.random() < 0.0035 && T.cena) T.cena.emote(bots[Math.floor(Math.random() * bots.length)].id, CARETAS[Math.floor(Math.random() * CARETAS.length)][0]);      // uma careta de vez em quando
     if (talk.who >= 0 && now > talk.next) { say(bots[talk.who], 0.5 + Math.random() * 0.45); talk.next = now + (Math.random() < 0.16 ? 380 + Math.random() * 500 : 150 + Math.random() * 90); }   // sílabas, com pausas entre palavras
     if (talk.who >= 0 && Math.random() < 0.006) say(bots[(talk.who + 1 + Math.floor(Math.random() * 2)) % bots.length], 0.45);                  // um "aham" de quem ouve
   }
@@ -1343,9 +1351,8 @@
     const list = [{ id: 'me', me: true, name: cfg.name || 'Você', head, track: muted || deaf ? null : mic.track }];
     room.peers.forEach((peer) => T.cena.merge(peer.state.shelf));   // cada aparelho conta quem já viu
     room.peers.forEach((peer) => list.push({ id: peer.id, name: peer.name, head: peer.state.head, peer, track: peer.state.muted ? null : room.voiceOf(peer).track }));
-    if (ensaio && room.peers.size) { ensaio = false; clearInterval(botTimer); botTimer = 0; }      // chegou gente de verdade: os bonecos saem
     if (ensaio) for (const b of bots) list.push({ id: b.id, name: b.name, head: b.head, fake: b.fake, bot: true });
-    $('ensaio').hidden = room.peers.size > 0; $('ensaio').textContent = ensaio ? 'Encerrar o ensaio' : 'Ensaiar com bonecos'; $('ensaio').classList.toggle('on', ensaio);
+    $('ensaio').hidden = false; $('ensaio').textContent = ensaio ? 'Encerrar o ensaio' : 'Ensaiar com bonecos'; $('ensaio').classList.toggle('on', ensaio);
     T.cena.sync(list);
     const mine = T.cena.shelf();
     const sig = mine.map((s) => s.n + (s.d || '')).join('|');
@@ -1811,6 +1818,13 @@
       if (/^[0-9]$/.test(e.key)) { const fx = T.sons.lista[(Number(e.key) + 9) % 10]; if (fx) sfx(fx.id); }
     });
     $('ensaio').addEventListener('click', () => setEnsaio(!ensaio));
+    const box = $('caretas');
+    for (const [kind, face, key, name] of CARETAS) { const b = document.createElement('button'); b.type = 'button'; b.textContent = face; b.title = name + ' (tecla ' + key + ')'; b.addEventListener('click', () => careta(kind)); box.appendChild(b); }
+    $('jar-emo').addEventListener('click', () => { box.hidden = !box.hidden; $('jar-emo').classList.toggle('on', !box.hidden); });
+    addEventListener('keydown', (e) => {
+      if (!room || e.ctrlKey || e.metaKey || e.altKey || e.repeat || (e.target && e.target.closest && e.target.closest('input, textarea, select, [contenteditable]'))) return;
+      const c = CARETAS.find((x) => x[2] === e.key.toUpperCase()); if (c) careta(c[0]);
+    });
     $('tv-min').addEventListener('click', () => tvSize(true));
     $('tv-next').addEventListener('click', tvNext);
     // TV minimizada: a transmissão continua passando nela; um clique na tela traz o close de volta.

@@ -6,7 +6,7 @@ import * as THREE from '../vendor/three.module.js';
 import { GLTFLoader } from '../vendor/jsm/loaders/GLTFLoader.js';
 import { RoundedBoxGeometry } from '../vendor/jsm/geometries/RoundedBoxGeometry.js';
 import { RoomEnvironment } from '../vendor/jsm/environments/RoomEnvironment.js';
-import { createBackdrop, createPost, jarKit, createNeon, createVines, createMotes, LOOKS, parseLook, makeLook, buildExtras, weatherAt, createLamp, createXmas } from './cenario.js?v=0.14.0';
+import { createBackdrop, createPost, jarKit, createNeon, createVines, createMotes, LOOKS, parseLook, makeLook, buildExtras, weatherAt, createLamp, createXmas } from './cenario.js?v=0.15.0';
 
 const T = (window.Telepatia = window.Telepatia || {});
 const log = (text) => { if (T.log) T.log('cena', text); };
@@ -15,7 +15,9 @@ const CAST = { capita: 'A Capitã', forasteiro: 'O Forasteiro', cientista: 'A Ci
 const USED = ['eyeBlinkLeft', 'eyeBlinkRight', 'browInnerUp', 'browOuterUpLeft', 'browOuterUpRight', 'browDownLeft', 'browDownRight',
   'mouthSmileLeft', 'mouthSmileRight', 'cheekSquintLeft', 'cheekSquintRight', 'eyeWideLeft', 'eyeWideRight', 'jawOpen', 'mouthFunnel', 'mouthPucker',
   'mouthStretchLeft', 'mouthStretchRight', 'eyeLookInLeft', 'eyeLookOutLeft', 'eyeLookInRight', 'eyeLookOutRight', 'eyeLookUpLeft', 'eyeLookUpRight',
-  'eyeLookDownLeft', 'eyeLookDownRight', 'mouthUpperUpLeft', 'mouthUpperUpRight', 'mouthClose', 'mouthPressLeft', 'mouthPressRight', 'noseSneerLeft', 'noseSneerRight', 'cheekPuff', 'mouthFrownLeft', 'mouthFrownRight'];
+  'eyeLookDownLeft', 'eyeLookDownRight', 'mouthUpperUpLeft', 'mouthUpperUpRight', 'mouthClose', 'mouthPressLeft', 'mouthPressRight', 'noseSneerLeft', 'noseSneerRight', 'cheekPuff', 'mouthFrownLeft', 'mouthFrownRight',
+  'eyeSquintLeft', 'eyeSquintRight', 'mouthLeft', 'mouthRight', 'jawLeft', 'jawRight', 'jawForward', 'mouthShrugUpper', 'mouthShrugLower', 'mouthDimpleLeft', 'mouthDimpleRight',
+  'mouthRollLower', 'mouthRollUpper', 'mouthLowerDownLeft', 'mouthLowerDownRight', 'tongueOut'];
 const U = Object.fromEntries(USED.map((n, i) => [n, i]));
 
 // Tempos do combinado.
@@ -276,7 +278,7 @@ function listen(p) {
     audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
     if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
     p.source = audioCtx.createMediaStreamSource(new MediaStream([p.track]));
-    p.analyser = audioCtx.createAnalyser(); p.analyser.fftSize = 512; p.analyser.smoothingTimeConstant = 0.45;
+    p.analyser = audioCtx.createAnalyser(); p.analyser.fftSize = 2048; p.analyser.smoothingTimeConstant = 0.45;
     p.source.connect(p.analyser);
     p.bins = new Uint8Array(p.analyser.frequencyBinCount);
   } catch (err) { log('sem medidor de voz: ' + err.message); }
@@ -287,18 +289,36 @@ function listen(p) {
 function hear(p) {
   p.jaw = p.round = p.wide = 0;
   if (!p.analyser) return;
-  if (!p.wave) { p.wave = new Float32Array(p.analyser.fftSize); p.noise = 0.004; }
+  if (!p.wave) { p.wave = new Float32Array(p.analyser.fftSize); p.bins = new Uint8Array(p.analyser.frequencyBinCount); p.noise = 0.004; }
   p.analyser.getFloatTimeDomainData(p.wave);
-  let sum = 0; for (let i = 0; i < p.wave.length; i++) sum += p.wave[i] * p.wave[i];
-  const rms = Math.sqrt(sum / p.wave.length);
+  const N = p.wave.length; let sum = 0; for (let i = N - 512; i < N; i++) sum += p.wave[i] * p.wave[i];      // o volume vem do trecho mais recente
+  const rms = Math.sqrt(sum / 512);
   p.noise = rms < p.noise ? rms * 0.3 + p.noise * 0.7 : Math.min(0.03, p.noise * 1.0015 + 1e-6);      // desce rápido, sobe bem devagar
   const gate = Math.max(0.01, p.noise * 3), db = 20 * Math.log10(Math.max(rms, 1e-5) / gate);
   if (db <= 0) return;
   const loud = clamp(db / 20);                           // 20 dB acima do piso: boca toda aberta
   p.analyser.getByteFrequencyData(p.bins);
-  const hz = audioCtx.sampleRate / 512, band = (a, b) => { let t = 0, i0 = Math.round(a / hz), i1 = Math.round(b / hz); for (let i = i0; i < i1; i++) t += Math.pow(10, (p.bins[i] / 255 * 70 - 100) / 20); return t / (i1 - i0); };
+  const hz = audioCtx.sampleRate / N, band = (a, b) => { let t = 0, i0 = Math.round(a / hz), i1 = Math.round(b / hz); for (let i = i0; i < i1; i++) t += Math.pow(10, (p.bins[i] / 255 * 70 - 100) / 20); return t / (i1 - i0); };
   const low = band(180, 700), mid = band(700, 2500), high = band(2500, 6000), all = low + mid + high + 1e-9;
   p.jaw = loud; p.round = clamp((low / all - 0.55) * 3) * loud; p.wide = clamp((high / all - 0.12) * 4) * loud;
+  // A melodia da fala: a altura da voz comparada com a altura habitual da própria pessoa. Voz subindo, sobrancelha subindo.
+  if (loud > 0.25 && (p.tick = (p.tick || 0) + 1) % 3 === 0) {
+    const f = pitchOf(p);
+    if (f) { const lf = Math.log2(f); p.f0m = p.f0m === undefined ? lf : p.f0m + (lf - p.f0m) * 0.02; p.tone = (p.tone || 0) + (clamp((lf - p.f0m) * 2.2, -1, 1) - (p.tone || 0)) * 0.5; p.voiced = performance.now(); }
+  }
+}
+// Altura da voz por autocorrelação, com o som reduzido a um quarto das amostras. Devolve 0 quando não há nota clara (chiado, sopro).
+const corr = new Float32Array(400);
+function pitchOf(p) {
+  const w = p.wave, n = w.length >> 2, d = p.dec || (p.dec = new Float32Array(n));
+  for (let i = 0; i < n; i++) d[i] = (w[i * 4] + w[i * 4 + 1] + w[i * 4 + 2] + w[i * 4 + 3]) * 0.25;
+  const sr = audioCtx.sampleRate / 4, lo = Math.floor(sr / 480), hi = Math.min(n >> 1, corr.length - 1, Math.ceil(sr / 75)), m = n - hi;
+  let e0 = 0; for (let i = 0; i < m; i++) e0 += d[i] * d[i];
+  let best = 0;
+  for (let L = lo; L <= hi; L++) { let s = 0, e1 = 0; for (let i = 0; i < m; i++) { s += d[i] * d[i + L]; e1 += d[i + L] * d[i + L]; } const r = s / Math.sqrt(e0 * e1 + 1e-12); corr[L] = r; if (r > best) best = r; }
+  if (best < 0.55) return 0;
+  for (let L = lo; L <= hi; L++) if (corr[L] > best * 0.9 && corr[L] >= corr[L + 1]) return sr / L;       // o primeiro pico forte, para não cair uma oitava
+  return 0;
 }
 
 // ---------- quem está na prateleira ----------
@@ -710,6 +730,7 @@ function fx(id) {
   const now = performance.now();
   if (id === 'tambor' || id === 'buzina') { shakeUntil = now + (id === 'buzina' ? 800 : 480); shakeAmp = id === 'buzina' ? 0.014 : 0.009; }
   if (id === 'errou') flash.set(1, 0.1, 0.06, 0.55); else if (id === 'acertou') flash.set(0.2, 1, 0.5, 0.4);
+  fxFaces(id);
   if (!directing() || !shot) return;
   const on = [...people.values()].filter((p) => p.online), pick = (not) => { const l = on.filter((p) => p !== not); return l.length ? l[Math.floor(Math.random() * l.length)] : null; };
   const who = (floor && floor.online ? floor : null) || (lastSpeaker && people.has(lastSpeaker.id) && lastSpeaker.online ? lastSpeaker : null) || pick(null);
@@ -776,6 +797,104 @@ function puff(p, size) {
   const b = p.bubbles.find((x) => x.userData.life <= 0); if (!b) return;
   b.userData.life = 1; b.position.set((Math.random() - 0.5) * 0.07, -0.19, 0.1 + Math.random() * 0.03); b.scale.setScalar(size); b.visible = true;
 }
+// ---------- emoções ----------
+// Cada emoção é um rosto inteiro (várias formas ao mesmo tempo) mais um jeito de mexer a cabeça. Entra rápido,
+// segura e sai devagar. Vem de três lugares: do botão de caretas, da voz (riso, fim de frase) e do que acontece
+// em volta (alguém riu, tocou um efeito da mesa de som).
+const H = { yaw: 0, pitch: 0, roll: 0, bob: 0 };
+const B = (o) => { const r = {}; for (const k in o) { if (U[k] !== undefined) r[k] = o[k]; else { r[k + 'Left'] = r[k + 'Right'] = o[k]; } } return r; };
+const EMO = {
+  riso: { dur: 2400, w: B({ mouthSmile: 1, cheekSquint: 0.9, eyeSquint: 0.8, eyeBlink: 0.4, browInnerUp: 0.35, mouthUpperUp: 0.45, mouthDimple: 0.4 }),
+    move(a, e, t, tg, p) { const h = Math.sin(t * 31); tg[U.jawOpen] = Math.max(tg[U.jawOpen], a * (0.34 + 0.2 * h)); H.pitch = -0.11 * a + h * 0.02 * a; H.bob = h * 0.004 * a; H.roll = Math.sin(t * 2.3) * 0.05 * a; if (Math.random() < 0.06 * a) puff(p, 0.8 + Math.random()); } },
+  sorriso: { dur: 2200, w: B({ mouthSmile: 0.8, cheekSquint: 0.55, eyeSquint: 0.35, mouthDimple: 0.4, browOuterUp: 0.15 }), move(a) { H.roll = 0.04 * a; H.pitch = -0.02 * a; } },
+  sorrisinho: { dur: 1500, w: B({ mouthSmile: 0.4, cheekSquint: 0.25, mouthDimple: 0.3 }) },
+  aperto: { dur: 1200, w: B({ mouthPress: 0.8, mouthDimple: 0.5, browInnerUp: 0.2 }) },
+  surpresa: { dur: 2000, in: 90, w: B({ eyeWide: 1, browInnerUp: 1, browOuterUp: 1, jawOpen: 0.42, mouthFunnel: 0.3 }), move(a, e) { H.pitch = -0.09 * a; H.bob = 0.006 * a * (1 - e); } },
+  susto: { dur: 1100, in: 50, w: B({ eyeWide: 1, browInnerUp: 1, browOuterUp: 0.9, jawOpen: 0.3, mouthStretch: 0.7 }), move(a, e, t) { H.pitch = -0.14 * a; H.bob = 0.012 * a * (1 - e); H.yaw = Math.sin(t * 60) * 0.012 * a; } },
+  raiva: { dur: 2600, w: B({ browDown: 1, noseSneer: 0.6, eyeSquint: 0.55, mouthPress: 0.6, mouthFrown: 0.5, jawForward: 0.5, mouthUpperUp: 0.2 }), move(a, e, t) { H.pitch = 0.08 * a; H.yaw = Math.sin(t * 43) * 0.009 * a; } },
+  triste: { dur: 3000, w: B({ browInnerUp: 1, mouthFrown: 1, eyeBlink: 0.28, mouthShrugLower: 0.5, eyeLookDown: 0.5, mouthPress: 0.2 }), move(a, e, t) { H.pitch = 0.15 * a; H.roll = 0.06 * a; H.bob = -0.004 * a; } },
+  nojo: { dur: 2200, w: B({ noseSneer: 1, mouthUpperUp: 0.75, browDown: 0.7, eyeSquint: 0.65, mouthFrown: 0.5, mouthShrugLower: 0.3 }), move(a) { H.yaw = -0.16 * a; H.pitch = -0.04 * a; H.roll = 0.05 * a; } },
+  duvida: { dur: 2400, w: { browOuterUpLeft: 1, browInnerUp: 0.3, browDownRight: 0.9, eyeSquintRight: 0.6, mouthLeft: 0.6, mouthPressLeft: 0.5, mouthDimpleLeft: 0.4 }, move(a) { H.roll = 0.13 * a; H.yaw = 0.07 * a; H.pitch = -0.02 * a; } },
+  tedio: { dur: 3000, w: B({ eyeBlink: 0.42, mouthShrugUpper: 0.5, mouthPress: 0.35, browInnerUp: 0.25, mouthFrown: 0.25 }),
+    move(a, e, t, tg) { const up = Math.sin(clamp(e * 1.6) * Math.PI); tg[U.eyeLookUpLeft] = tg[U.eyeLookUpRight] = up * a; tg[U.eyeLookOutLeft] = tg[U.eyeLookInRight] = up * 0.5 * a; if (e > 0.55) tg[U.cheekPuff] = Math.sin((e - 0.55) / 0.45 * Math.PI) * a; H.roll = 0.09 * a; H.pitch = -0.04 * a; } },
+  lingua: { dur: 2200, w: B({ tongueOut: 1, jawOpen: 0.42, eyeSquint: 0.5, mouthSmile: 0.5, cheekSquint: 0.4, browOuterUp: 0.4 }), move(a, e, t) { H.roll = Math.sin(t * 9) * 0.07 * a; } },
+  piscadela: { dur: 1300, in: 110, w: { eyeBlinkLeft: 1, eyeSquintLeft: 1, cheekSquintLeft: 0.9, mouthSmileLeft: 0.8, mouthSmileRight: 0.3, browOuterUpRight: 0.5, mouthDimpleLeft: 0.4 }, move(a) { H.roll = 0.08 * a; H.yaw = 0.05 * a; } },
+  beijo: { dur: 1700, w: B({ mouthPucker: 1, mouthFunnel: 0.35, eyeBlink: 0.55, browInnerUp: 0.4 }), move(a, e) { H.pitch = 0.03 * a; H.bob = Math.sin(e * Math.PI) * 0.004 * a; } },
+  ai: { dur: 1700, in: 70, w: B({ eyeBlink: 1, eyeSquint: 1, browDown: 0.9, mouthStretch: 1, noseSneer: 0.5, cheekSquint: 0.7, mouthLowerDown: 0.5, jawOpen: 0.15 }), move(a, e, t) { H.pitch = 0.06 * a; H.roll = -0.08 * a; } },
+  aceno: { dur: 950, w: B({ browInnerUp: 0.12 }), move(a, e) { H.pitch = Math.sin(e * Math.PI * 2) * 0.09 * a; } },
+  sim: { dur: 1500, w: B({ mouthSmile: 0.3, browOuterUp: 0.3, browInnerUp: 0.3 }), move(a, e) { H.pitch = Math.sin(e * Math.PI * 5) * 0.13 * a; } },
+  nao: { dur: 1600, w: B({ mouthPress: 0.5, browDown: 0.35, mouthFrown: 0.3 }), move(a, e) { H.yaw = Math.sin(e * Math.PI * 5) * 0.24 * a; } },
+  espia: { dur: 2600, w: B({ eyeWide: 0.6, browInnerUp: 0.5, mouthPress: 0.3 }), move(a, e, t, tg) { look(tg, Math.sin(e * Math.PI * 4) * 0.8 * a, 0); H.yaw = Math.sin(e * Math.PI * 4 - 0.6) * 0.1 * a; } },
+};
+const KEEP = ['eyeBlinkLeft', 'eyeBlinkRight', 'jawOpen', 'eyeLookInLeft', 'eyeLookOutLeft', 'eyeLookInRight', 'eyeLookOutRight', 'eyeLookUpLeft', 'eyeLookUpRight', 'eyeLookDownLeft', 'eyeLookDownRight'];
+const SOFT = USED.map((n, i) => (KEEP.includes(n) ? -1 : i)).filter((i) => i >= 0);
+function emote(p, kind, amp = 1, delay = 0, dur = 0, auto = false) {
+  if (!p || !EMO[kind]) return;
+  const now = performance.now(), e = p.emo, busy = e && now < e.at + e.dur;
+  if (auto && busy && !e.auto) return;                                   // careta pedida pela pessoa não é atropelada
+  if (busy && e.kind === kind && now > e.at) { e.dur = Math.max(e.dur, now - e.at + (dur || EMO[kind].dur) * 0.7); e.amp = Math.max(e.amp, Math.min(1, amp)); return; }   // a mesma de novo: estica
+  p.emo = { kind, at: now + delay, dur: dur || EMO[kind].dur, amp: Math.min(1, amp), auto };
+}
+// Riso pega: quem está por perto ri junto, cada um no seu tempo e do seu tamanho.
+function spread(from, kind) {
+  for (const o of people.values()) {
+    if (o === from || !o.online || o.live || Math.random() > 0.75) continue;
+    emote(o, kind === 'riso' && Math.random() < 0.6 ? 'riso' : 'sorriso', 0.45 + Math.random() * 0.5, 250 + Math.random() * 900, 0, true);
+  }
+}
+function feel(p, tg, now, t) {
+  H.yaw = H.pitch = H.roll = H.bob = 0;
+  const e = p.emo; if (!e) return;
+  const x = now - e.at; if (x < 0) return; if (x > e.dur) { p.emo = null; return; }
+  const D = EMO[e.kind]; let a = Math.min(1, x / (D.in || 160)) * Math.min(1, (e.dur - x) / (D.out || 450)); a = a * a * (3 - 2 * a) * e.amp;
+  for (const i of SOFT) tg[i] *= 1 - a * 0.8;
+  for (const k in D.w) { const i = U[k]; if (tg[i] < D.w[k] * a) tg[i] = D.w[k] * a; }
+  if (D.move) D.move(a, x / e.dur, t, tg, p);
+}
+// O rosto de quem fala, tirado só da voz: melodia nas sobrancelhas, força nos olhos, um jeito diferente a cada
+// frase, um fecho ao terminar. E o riso: rajadas curtas e regulares, com a voz acima do normal.
+function prosody(p, tg, now) {
+  const j = p.jaw || 0;
+  if (j > 0.25) { if (now - (p.lastLoud || 0) > 800) { p.phrase = now; p.att = Math.random(); p.attAmp = 0.5 + Math.random() * 0.5; p.skew = (Math.random() - 0.5) * 0.5; } p.lastLoud = now; p.loudAvg = (p.loudAvg === undefined ? j : p.loudAvg + (j - p.loudAvg) * 0.01); }
+  const talking = now - (p.lastLoud || 0) < 350;
+  if (p.wasTalking && !talking && now - (p.phrase || 0) > 1500 && Math.random() < 0.5) emote(p, ['sorrisinho', 'sorrisinho', 'aperto', 'aceno'][Math.floor(Math.random() * 4)], 0.7, 120, 0, true);     // o fecho da frase
+  p.wasTalking = talking;
+  if (now - (p.voiced || 0) > 220 && p.tone) p.tone *= 0.9;
+  if (j > 0.32 && p.jawLow) { p.jawLow = false; (p.ons || (p.ons = [])).push(now); if (p.ons.length > 8) p.ons.shift(); p.skew = (Math.random() - 0.5) * 0.5; } else if (j < 0.12) p.jawLow = true;
+  if (p.ons && p.ons.length >= 5) {
+    const o = p.ons.slice(-5); let regular = now - o[4] < 400;
+    for (let i = 1; i < 5 && regular; i++) { const d = o[i] - o[i - 1]; if (d < 130 || d > 340) regular = false; }
+    if (regular && (p.tone || 0) > 0.2) { const fresh = !p.emo || p.emo.kind !== 'riso'; emote(p, 'riso', 0.9, 0, 1500, true); if (fresh) spread(p, 'riso'); }
+  }
+  if (!talking) return;
+  const tone = p.tone || 0, k = clamp(j * 1.6), up = Math.max(0, tone) * 0.6 * k, add = (n, v) => { if (tg[U[n]] < v) tg[U[n]] = v; };
+  add('browInnerUp', up); add('browOuterUpLeft', up * 0.8); add('browOuterUpRight', up * 0.8);
+  if (tone < -0.25) { add('browDownLeft', -tone * 0.3 * k); add('browDownRight', -tone * 0.3 * k); }
+  const hot = clamp((j - (p.loudAvg || 0.5) - 0.12) * 2.4);              // mais alto que o costume: empolgou
+  add('eyeWideLeft', hot * 0.45); add('eyeWideRight', hot * 0.45); add('browOuterUpLeft', hot * 0.4); add('browOuterUpRight', hot * 0.4);
+  const a = (p.attAmp || 0) * clamp((now - p.phrase) / 400), at = p.att || 1;
+  if (at < 0.3) { add('mouthSmileLeft', 0.3 * a); add('mouthSmileRight', 0.3 * a); add('cheekSquintLeft', 0.2 * a); add('cheekSquintRight', 0.2 * a); }        // fala sorrindo
+  else if (at < 0.45) { add('browDownLeft', 0.3 * a); add('browDownRight', 0.3 * a); add('eyeSquintLeft', 0.25 * a); add('eyeSquintRight', 0.25 * a); }       // fala sério
+  else if (at < 0.6) { add('browOuterUpLeft', 0.5 * a); add('browDownRight', 0.25 * a); add('mouthLeft', 0.2 * a); }                                         // irônico
+  else if (at < 0.7) { add('browInnerUp', 0.45 * a); add('mouthFrownLeft', 0.2 * a); add('mouthFrownRight', 0.2 * a); }                                      // queixoso
+  // a boca não abre igual dos dois lados, e o lábio de baixo também trabalha
+  const sk = (p.skew || 0) * k; add(sk > 0 ? 'mouthLeft' : 'mouthRight', Math.abs(sk) * 0.5); add(sk > 0 ? 'jawLeft' : 'jawRight', Math.abs(sk) * 0.3);
+  add('mouthLowerDownLeft', j * 0.3); add('mouthLowerDownRight', j * 0.3);
+}
+// O que cada efeito da mesa de som provoca nos rostos.
+const FX_FACE = { risada: ['riso', 'riso', 'sorriso'], aplausos: ['sorriso', 'sim', 'sorriso'], tambor: ['espia', 'surpresa'], trombone: ['triste', 'tedio', 'ai'], suspense: ['espia', 'espia', 'surpresa'],
+  errou: ['ai', 'triste', 'riso'], acertou: ['surpresa', 'sorriso', 'sim'], grilos: ['tedio', 'espia', 'aperto'], buzina: ['susto'], vinheta: ['sorriso', 'sim'], volta: ['sorriso'] };
+function fxFaces(id) {
+  const kinds = FX_FACE[id]; if (!kinds) return;
+  const now = performance.now();
+  for (const p of people.values()) {
+    if (!p.online) continue;
+    if (id === 'buzina') { if (now - p.spoke > TIRED_MS) { p.spoke = now - TIRED_MS + 60000; p.wake = now; } }     // buzina acorda quem estava pescando
+    else if (p.live || Math.random() > 0.85) continue;
+    emote(p, kinds[Math.floor(Math.random() * kinds.length)], 0.6 + Math.random() * 0.4, id === 'buzina' ? Math.random() * 120 : 150 + Math.random() * 800, 0, true);
+  }
+}
+
 function animate(p, now, dt, speaker) {
   const t = now / 1000 + p.seed, tg = p.tg || (p.tg = new Float32Array(USED.length));
   tg.fill(0);
@@ -806,6 +925,15 @@ function animate(p, now, dt, speaker) {
     tg[U.mouthSmileLeft] = tg[U.mouthSmileRight] = f[7]; tg[U.cheekSquintLeft] = tg[U.cheekSquintRight] = f[7] * 0.6;
     look(tg, f[8] * s, f[9]);
     tg[U.eyeWideLeft] = tg[U.eyeWideRight] = f[10]; tg[U.mouthPucker] = f[11]; tg[U.jawOpen] = f[12] || 0;
+    if (f.length > 13) {                                 // o rosto completo da câmera: lados diferentes, careta, desdém, bico
+      const g = (i) => f[i] || 0, L = (v) => Math.max(0, v * s), R = (v) => Math.max(0, -v * s);
+      tg[U.mouthSmileLeft] = clamp(f[7] + L(g(13))); tg[U.mouthSmileRight] = clamp(f[7] + R(g(13)));
+      tg[U.mouthFrownLeft] = tg[U.mouthFrownRight] = g(14); tg[U.noseSneerLeft] = tg[U.noseSneerRight] = g(15); tg[U.cheekPuff] = g(16);
+      tg[U.mouthLeft] = L(g(17)); tg[U.mouthRight] = R(g(17)); tg[U.eyeSquintLeft] = tg[U.eyeSquintRight] = g(18); tg[U.mouthFunnel] = g(19);
+      tg[U.browOuterUpLeft] = clamp(f[5] + L(g(20))); tg[U.browOuterUpRight] = clamp(f[5] + R(g(20))); tg[U.browDownLeft] = clamp(f[6] + R(g(20)) * 0.5); tg[U.browDownRight] = clamp(f[6] + L(g(20)) * 0.5);
+      tg[U.mouthPressLeft] = tg[U.mouthPressRight] = g(21); tg[U.jawLeft] = L(g(22)); tg[U.jawRight] = R(g(22)); tg[U.mouthShrugUpper] = tg[U.mouthShrugLower] = g(23);
+      tg[U.mouthUpperUpLeft] = tg[U.mouthUpperUpRight] = g(24); tg[U.mouthRollLower] = tg[U.mouthRollUpper] = g(25); tg[U.mouthStretchLeft] = tg[U.mouthStretchRight] = g(26);
+    }
   } else {
     // Câmera desligada: vida própria. Fica quieta a maior parte do tempo; de vez em quando muda o olhar,
     // e a cabeça vai atrás dos olhos com atraso. Quem fala atrai a atenção, cada um no seu tempo.
@@ -815,6 +943,7 @@ function animate(p, now, dt, speaker) {
       p.attn = other ? other.id : null;
       p.gazeUntil = Math.min(p.gazeUntil || 0, now + 220 + Math.random() * (other ? 900 : 1800) * (1 + tired * 2));
       if (other && Math.random() < 0.3) p.exp = { kind: 'brow', at: p.gazeUntil, dur: 900, amp: 0.3 };
+      p.nodAt = now + 2500 + Math.random() * 3000;
     }
     if (now > (p.gazeUntil || 0)) {
       const r = Math.random();
@@ -825,6 +954,12 @@ function animate(p, now, dt, speaker) {
       p.gazeUntil = now + hold * (1 + tired * 1.5);
       if (Math.random() < 0.45 && dt < 0.09) p.blink = now;          // piscar ao mudar o olhar
     }
+    // Quem ouve participa: um aceno, um meio sorriso, uma sobrancelha de dúvida de vez em quando.
+    if (other && !talking && !tired && now > (p.nodAt || 0)) {
+      p.nodAt = now + 3500 + Math.random() * 6500; const r = Math.random();
+      if (r < 0.38) emote(p, 'aceno', 0.4 + Math.random() * 0.4, 0, 0, true); else if (r < 0.58) emote(p, 'sorrisinho', 0.6 + Math.random() * 0.4, 0, 1800, true); else if (r < 0.66) emote(p, 'duvida', 0.4, 0, 1600, true); else if (r < 0.72) emote(p, 'aperto', 0.6, 0, 0, true);
+    }
+    prosody(p, tg, now);
     if (now > p.blinkAt) { if (now - p.blinkAt < 250) p.blink = now; p.blinkAt = now + (Math.random() < 0.15 ? 320 : 2200 + Math.random() * 4800); }   // piscada perdida (aba parada) não vira olho fechado
     let lid = now - p.blink < 140 ? 1 : 0;
     yaw = (p.gyaw || 0) * 0.62 + Math.sin(t * 0.11) * 0.02;
@@ -868,13 +1003,15 @@ function animate(p, now, dt, speaker) {
     if ((w > 950 && w < 1080) || (w > 1250 && w < 1380)) tg[U.eyeBlinkLeft] = tg[U.eyeBlinkRight] = 1;
     if (!live && mood === 'on') { p.gyaw = w < 1500 ? 0 : w < 2050 ? -0.4 : 0.4; p.gpitch = 0; p.gazeUntil = Math.max(p.gazeUntil || 0, p.wake + 2600); }
   }
+  p.live = live;
+  if (mood !== 'sono') { feel(p, tg, now, t); yaw += H.yaw; pitch += H.pitch; roll += H.roll; bob += H.bob; }
   // A boca é da voz. Nas sílabas fortes a cabeça acena de leve e as sobrancelhas sobem.
   if (p.jaw > 0) {
     tg[U.jawOpen] = Math.max(tg[U.jawOpen], p.jaw * 0.55);
     tg[U.mouthFunnel] = Math.max(tg[U.mouthFunnel], p.round * 0.6); tg[U.mouthPucker] = Math.max(tg[U.mouthPucker], p.round * 0.25);
     tg[U.mouthStretchLeft] = tg[U.mouthStretchRight] = p.wide * 0.22;
     tg[U.mouthUpperUpLeft] = tg[U.mouthUpperUpRight] = p.jaw * 0.22 + p.wide * 0.2;      // o lábio de cima sobe um pouco e mostra os dentes
-    if (!live) { const hit = clamp((p.jaw - 0.55) * 2.2); pitch += hit * 0.035; tg[U.browInnerUp] = Math.max(tg[U.browInnerUp], hit * 0.3); }
+    if (!live) { const hit = clamp((p.jaw - 0.55) * 2.2); pitch += hit * 0.045; roll += hit * (p.skew || 0) * 0.08; tg[U.browInnerUp] = Math.max(tg[U.browInnerUp], hit * 0.3); }
   }
   const k = 1 - Math.pow(0.0000004, dt), kh = 1 - Math.pow(0.002, dt);
   for (let i = 0; i < USED.length; i++) p.cur[i] += (clamp(tg[i]) - p.cur[i]) * (i === U.jawOpen ? Math.min(1, k * 1.4) : k);
@@ -1093,13 +1230,27 @@ function measure() {
     clamp(((s.mouthSmileLeft + s.mouthSmileRight) / 2 - 0.08) * 1.5),
     clamp(((s.eyeLookOutLeft + s.eyeLookInRight) - (s.eyeLookInLeft + s.eyeLookOutRight)) / 2 * 1.3, -1, 1),
     clamp(((s.eyeLookUpLeft + s.eyeLookUpRight) - (s.eyeLookDownLeft + s.eyeLookDownRight)) / 2 * 1.2, -1, 1),
-    clamp((s.eyeWideLeft + s.eyeWideRight) / 2 * 1.6), clamp((s.mouthPucker - 0.25) * 1.4), clamp((s.jawOpen - 0.06) * 1.2)].map(q);
+    clamp((s.eyeWideLeft + s.eyeWideRight) / 2 * 1.6), clamp((s.mouthPucker - 0.25) * 1.4), clamp((s.jawOpen - 0.06) * 1.2),
+    clamp((s.mouthSmileLeft - s.mouthSmileRight) * 1.6, -1, 1), clamp(((s.mouthFrownLeft + s.mouthFrownRight) / 2 - 0.04) * 3), clamp(((s.noseSneerLeft + s.noseSneerRight) / 2 - 0.02) * 6), clamp((s.cheekPuff - 0.05) * 3),
+    clamp((s.mouthLeft - s.mouthRight) * 2.2, -1, 1), clamp(((s.eyeSquintLeft + s.eyeSquintRight) / 2 - 0.3) * 1.6), clamp((s.mouthFunnel - 0.08) * 1.6),
+    clamp((s.browOuterUpLeft - s.browOuterUpRight) * 2.2, -1, 1), clamp(((s.mouthPressLeft + s.mouthPressRight) / 2 - 0.15) * 1.8), clamp((s.jawLeft - s.jawRight) * 2.5, -1, 1),
+    clamp(((s.mouthShrugUpper + s.mouthShrugLower) / 2 - 0.2) * 1.6), clamp(((s.mouthUpperUpLeft + s.mouthUpperUpRight) / 2 - 0.1) * 1.4), clamp(((s.mouthRollLower + s.mouthRollUpper) / 2 - 0.15) * 1.6),
+    clamp(((s.mouthStretchLeft + s.mouthStretchRight) / 2 - 0.1) * 1.6)].map(q);
   mineAt = now;
   if (api.onPose && now - lastSent > 80) { lastSent = now; api.onPose(mine); }
 }
 
 const slot = el('div', 'cena-slot');
 const clockSlot = el('span', 'cena-relogio');
-const api = { fx, LOOKS, lookOf, cleanLook, makeLook, focus: (on) => { focusOn = !!on; }, debug, get quality() { return quality; }, setQuality: (q) => setQuality(q, true), slot, clockSlot, setProps, setShow, onShot: null, onAct: null, onLayout: null, get tvRect() { return tvRect; }, pause: () => { cancelAnimationFrame(raf); raf = 0; }, step: (now) => draw(now), get pose() { return mine; }, shot: (now) => { draw(now === undefined ? performance.now() : now); return canvas.toDataURL('image/jpeg', 0.88); }, CAST, mount, unmount, sync, merge, forget, onForget: null, shelf: shelfList, watch, unwatch, onPose: null, get mounted() { return !!renderer; }, get people() { return people; } };
+const api = { fx, EMOTES: Object.keys(EMO),
+  // Careta pedida por alguém (id vazio: eu). No programa, a câmera vai conferir.
+  emote(id, kind) {
+    let p = id ? people.get(id) : null; if (!id) for (const o of people.values()) if (o.me) p = o;
+    if (!p || !EMO[kind]) return;
+    emote(p, kind, 1); if (kind === 'riso') spread(p, 'riso');
+    const now = performance.now();
+    if (directing() && shot && shot.subj !== p && shot.kind !== 'abertura' && now - shot.at > 2500) { const sp = shot.speaker; cut('close', p, null, now, Math.min(3200, EMO[kind].dur + 800), { move: 'push' }); shot.speaker = sp; }
+  },
+  LOOKS, lookOf, cleanLook, makeLook, focus: (on) => { focusOn = !!on; }, debug, get quality() { return quality; }, setQuality: (q) => setQuality(q, true), slot, clockSlot, setProps, setShow, onShot: null, onAct: null, onLayout: null, get tvRect() { return tvRect; }, pause: () => { cancelAnimationFrame(raf); raf = 0; }, step: (now) => draw(now), get pose() { return mine; }, shot: (now) => { draw(now === undefined ? performance.now() : now); return canvas.toDataURL('image/jpeg', 0.88); }, CAST, mount, unmount, sync, merge, forget, onForget: null, shelf: shelfList, watch, unwatch, onPose: null, get mounted() { return !!renderer; }, get people() { return people; } };
 T.cena = api;
 window.dispatchEvent(new Event('brains-cena'));

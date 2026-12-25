@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0b2a26">
-<meta name="numero" content="0.14.0">
-<meta name="versao" content="brains-0.14.0">
+<meta name="numero" content="0.15.0">
+<meta name="versao" content="brains-0.15.0">
 <meta name="referrer" content="no-referrer">
 <!-- Scripts só do próprio site e dos players de música (YouTube, SoundCloud, Spotify):
      um script injetado por outro caminho não roda. 'unsafe-eval': o player do Spotify usa eval.
@@ -19,7 +19,7 @@
 <link rel="apple-touch-icon" href="img/apple-touch-icon.png">
 <link rel="icon" href="img/icon-192.png">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="stylesheet" href="style.css?v=brains-0.14.0">
+<link rel="stylesheet" href="style.css?v=brains-0.15.0">
 </head>
 <body>
 <svg xmlns="http://www.w3.org/2000/svg" style="display:none">
@@ -52,9 +52,11 @@
     <button type="button" id="jar-power"><i></i><span>Entrar</span></button>
     <button type="button" class="jar-btn so-dentro" data-act="cam" title="Câmera: move a sua cabeça"><svg class="ico"><use href="#i-cam-off"/></svg></button>
     <button type="button" class="jar-btn" id="jar-next" title="Próxima cabeça">›</button>
+    <button type="button" class="jar-btn so-dentro" id="jar-emo" title="Caretas: a sua cabeça faz a cara que você escolher">😜</button>
     <button type="button" class="jar-btn" id="jar-look" title="Camarim: pele, cabelo, acessórios e cor do líquido"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a9 9 0 1 0 0 18c1.4 0 2-1 2-2 0-1.5-1-2 0-3s4 1 6-2c1.5-5-2-11-8-11z"/><circle cx="7.5" cy="11" r="1.2" fill="currentColor"/><circle cx="10.5" cy="7.2" r="1.2" fill="currentColor"/><circle cx="15" cy="7.8" r="1.2" fill="currentColor"/></svg></button>
   </div>
 </div>
+<div id="caretas" class="so-dentro" hidden></div>
 <div id="camarim" hidden role="dialog" aria-label="Camarim">
   <div class="cam-topo"><strong>Camarim</strong><button type="button" id="camarim-sorte" title="Sorteia um visual">Sortear</button><button type="button" id="camarim-pronto">Pronto</button></div>
   <div id="camarim-opcoes"></div>
@@ -418,23 +420,23 @@
 
 <div id="toast" role="status"></div>
 
-<script src="vendor/mqtt.min.js?v=brains-0.14.0"></script>
-<script src="js/logs.js?v=brains-0.14.0"></script>
-<script src="js/config.js?v=brains-0.14.0"></script>
-<script src="js/login.js?v=brains-0.14.0"></script>
-<script src="js/media.js?v=brains-0.14.0"></script>
-<script src="js/quality.js?v=brains-0.14.0"></script>
-<script src="js/net.js?v=brains-0.14.0"></script>
-<script src="js/chat.js?v=brains-0.14.0"></script>
-<script src="js/chat-ui.js?v=brains-0.14.0"></script>
-<script src="js/music.js?v=brains-0.14.0"></script>
-<script src="js/recovery.js?v=brains-0.14.0"></script>
-<script src="js/appaudio.js?v=brains-0.14.0"></script>
-<script src="js/update.js?v=brains-0.14.0"></script>
-<script src="js/fallback.js?v=brains-0.14.0"></script>
-<script src="js/sons.js?v=brains-0.14.0"></script>
-<script src="js/presence.js?v=brains-0.14.0"></script>
-<script src="js/app.js?v=brains-0.14.0"></script>
-<script type="module" src="js/cena.js?v=brains-0.14.0"></script>
+<script src="vendor/mqtt.min.js?v=brains-0.15.0"></script>
+<script src="js/logs.js?v=brains-0.15.0"></script>
+<script src="js/config.js?v=brains-0.15.0"></script>
+<script src="js/login.js?v=brains-0.15.0"></script>
+<script src="js/media.js?v=brains-0.15.0"></script>
+<script src="js/quality.js?v=brains-0.15.0"></script>
+<script src="js/net.js?v=brains-0.15.0"></script>
+<script src="js/chat.js?v=brains-0.15.0"></script>
+<script src="js/chat-ui.js?v=brains-0.15.0"></script>
+<script src="js/music.js?v=brains-0.15.0"></script>
+<script src="js/recovery.js?v=brains-0.15.0"></script>
+<script src="js/appaudio.js?v=brains-0.15.0"></script>
+<script src="js/update.js?v=brains-0.15.0"></script>
+<script src="js/fallback.js?v=brains-0.15.0"></script>
+<script src="js/sons.js?v=brains-0.15.0"></script>
+<script src="js/presence.js?v=brains-0.15.0"></script>
+<script src="js/app.js?v=brains-0.15.0"></script>
+<script type="module" src="js/cena.js?v=brains-0.15.0"></script>
 </body>
 </html>

@@ -728,3 +728,12 @@ body.camarim .cena-labels, body.camarim #mesa-ui, body.camarim #controls, body.c
 #ensaio:hover { border-color: rgba(190, 255, 238, .55); }
 #ensaio.on { border-color: rgba(255, 201, 138, .7); color: var(--ambar); }
 body.camarim #ensaio { display: none; }
+
+/* caretas */
+#jar-emo { font-size: 15px; line-height: 1; }
+#jar-emo.on { border-color: rgba(255, 201, 138, .7); }
+#caretas { position: fixed; left: 50%; bottom: 64px; transform: translateX(-50%); z-index: 4; display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; max-width: min(96vw, 700px); padding: 8px 10px; border-radius: 18px; border: 1px solid var(--fio); background: var(--vidro); -webkit-backdrop-filter: var(--fosco); backdrop-filter: var(--fosco); box-shadow: var(--sombra); }
+#caretas[hidden], body:not(.na-chamada) #caretas, body.camarim #caretas { display: none; }
+#caretas button { width: 38px; height: 38px; border-radius: 12px; border: 1px solid transparent; background: transparent; font-size: 21px; line-height: 1; cursor: pointer; transition: transform .12s, background .12s; }
+#caretas button:hover { background: rgba(190, 255, 238, .12); border-color: var(--fio); transform: translateY(-2px) scale(1.12); }
+#caretas button:active { transform: scale(.94); }
