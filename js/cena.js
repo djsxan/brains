@@ -6,7 +6,7 @@ import * as THREE from '../vendor/three.module.js';
 import { GLTFLoader } from '../vendor/jsm/loaders/GLTFLoader.js';
 import { RoundedBoxGeometry } from '../vendor/jsm/geometries/RoundedBoxGeometry.js';
 import { RoomEnvironment } from '../vendor/jsm/environments/RoomEnvironment.js';
-import { createBackdrop, createPost, jarKit, createNeon, createVines, createMotes } from './cenario.js?v=0.11.0';
+import { createBackdrop, createPost, jarKit, createNeon, createVines, createMotes, LOOKS, parseLook, makeLook, buildExtras } from './cenario.js?v=0.12.0';
 
 const T = (window.Telepatia = window.Telepatia || {});
 const log = (text) => { if (T.log) T.log('cena', text); };
@@ -38,6 +38,7 @@ const models = new Map();          // personagem -> promessa do arquivo
 let order = [];
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
+const lookOf = (str) => parseLook(str, CAST), cleanLook = (str) => makeLook(lookOf(str));
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
 
 // ---------- memória da prateleira ----------
@@ -57,7 +58,7 @@ function merge(list) {
   for (const s of list.slice(0, 40)) {
     if (!s || typeof s.n !== 'string' || !s.n.trim() || typeof s.t !== 'number' || !(s.t > 0) || s.t > now) continue;
     const key = s.n.trim().slice(0, 32).toLowerCase(), old = shelf[key];
-    const gone = typeof s.d === 'number' && s.d > 0 && s.d <= now ? s.d : 0, next = !old || s.t > old.t ? { n: s.n.trim().slice(0, 32), h: CAST[s.h] ? s.h : 'capita', t: s.t } : { n: old.n, h: old.h, t: old.t };
+    const gone = typeof s.d === 'number' && s.d > 0 && s.d <= now ? s.d : 0, next = !old || s.t > old.t ? { n: s.n.trim().slice(0, 32), h: cleanLook(s.h), t: s.t } : { n: old.n, h: old.h, t: old.t };
     const d = Math.max(gone, (old && old.d) || 0); if (d) next.d = d;
     if (!old || next.t !== old.t || (next.d || 0) !== (old.d || 0)) { shelf[key] = next; changed = true; }
   }
@@ -152,6 +153,7 @@ function buildJar(p) {
   add(s.surface, p.liquidTop, 0.1, 5).rotation.x = -Math.PI / 2;
   add(s.glass, s.glassMat, 0, 6); add(s.glass, s.kit.glass, 0, 7);
   p.jarU = { value: new THREE.Color(0) }; p.shadeU = { value: new THREE.Vector2(1, 1) };
+  p.skinU = { value: new THREE.Vector4(1, 1, 1, 0) }; p.hairU = { value: new THREE.Vector4(1, 1, 1, 0) }; p.glow = GLOW.clone(); p.water = WATER.clone();
   p.dustMat = new THREE.MeshBasicMaterial({ map: s.dust, transparent: true, opacity: 0, depthWrite: false });
   add(s.glass, p.dustMat, 0, 8).scale.set(1.004, 1.002, 1.004);
   p.bubbles = [];
@@ -181,6 +183,19 @@ function measureHead(root) {
     for (let i = 0; i < pos.count; i++) { if (Math.abs(d.getY(i)) + Math.abs(d.getZ(i)) > 1e-5) continue; v.fromBufferAttribute(pos, i).applyMatrix4(o.matrixWorld); if (teethY === null || v.y < teethY) teethY = v.y; }
   });
   root.userData.teethY = teethY;
+  // medidas do rosto, para encaixar óculos, chapéu, fone, bigode
+  const hb = root.userData.head, A = { cx: hb.x, cz: hb.z, top, earX: box.isEmpty() ? 0.075 : (box.max.x - box.min.x) / 2, eyeX: 0.032, eyeY: top - 0.115, eyeZ: hb.z + 0.08, eyeR: 0.013, noseY: top - 0.15, noseZ: hb.z + 0.1 };
+  root.traverse((o) => {
+    if (!o.isMesh) return; const n = ((o.material && o.material.name) || '') + o.name;
+    if (/high-poly/i.test(n)) { const b = new THREE.Box3().setFromObject(o); A.eyeR = (b.max.y - b.min.y) / 2; A.eyeY = (b.max.y + b.min.y) / 2; A.eyeZ = b.max.z; A.eyeX = (b.max.x - b.min.x) / 2 - A.eyeR; }
+  });
+  let nz = -1e9;
+  root.traverse((o) => {
+    if (!o.isMesh || !/body|base|skin/i.test((o.material && o.material.name) || o.name)) return;
+    const pos = o.geometry.attributes.position;
+    for (let i = 0; i < pos.count; i++) { v.fromBufferAttribute(pos, i).applyMatrix4(o.matrixWorld); if (Math.abs(v.x - A.cx) < 0.012 && v.y < A.eyeY - 0.012 && v.y > A.eyeY - 0.065 && v.z > nz) { nz = v.z; A.noseZ = v.z; A.noseY = v.y; } }
+  });
+  root.userData.anchors = A;
   return root;
 }
 function loadModel(id) {
@@ -193,7 +208,7 @@ function loadModel(id) {
   return models.get(id);
 }
 async function dress(p) {
-  const want = CAST[p.head] ? p.head : 'capita', token = (p.token = (p.token || 0) + 1);
+  const want = lookOf(p.head).base, token = (p.token = (p.token || 0) + 1);
   let src;
   try { src = await loadModel(want); } catch (err) { log(err.message); return; }
   if (p.token !== token || !people.has(p.id)) return;
@@ -216,7 +231,8 @@ async function dress(p) {
     if (mouth) m.color.multiplyScalar(teeth ? 0.8 : 0.42);
     if (/tongue/i.test(n)) { o.position.y -= 0.003; o.position.z -= 0.005; }      // a língua fica mais para dentro: boca aberta não é língua de fora
     m.clippingPlanes = teeth && src.userData.teethY !== null ? [p.clip, p.teethClip] : [p.clip];      // o pote corta no pescoço
-    if (!mouth) parts().kit.underlight(m, p.jarU, p.shadeU, upU);  // e a luz do pote bate na cabeça
+    const tint = /body|base|skin/i.test(n) && !/eye|brow|lash/i.test(n) ? p.skinU : /hair|ponytail|bob|afro|braid|long|short|brow/i.test(n) ? p.hairU : undefined;
+    if (!mouth) parts().kit.underlight(m, p.jarU, p.shadeU, upU, tint);  // e a luz do pote bate na cabeça
     m.needsUpdate = true;
   });
   // Cabelo em duas passadas: o miolo, sólido, e por cima as pontas e a franja, translúcidas. Sem isso a borda fica serrilhada.
@@ -225,17 +241,29 @@ async function dress(p) {
   for (const o of soft) {
     const s = new THREE.Mesh(o.geometry, o.material.clone()); s.material.transparent = true; s.material.depthWrite = false; s.material.alphaTest = 0.03; s.renderOrder = 3; s.frustumCulled = false;
     s.morphTargetInfluences = o.morphTargetInfluences; s.morphTargetDictionary = o.morphTargetDictionary;
-    parts().kit.underlight(s.material, p.jarU, p.shadeU, upU);
+    parts().kit.underlight(s.material, p.jarU, p.shadeU, upU, p.hairU);
     s.position.copy(o.position); s.quaternion.copy(o.quaternion); s.scale.copy(o.scale); o.parent.add(s);
   }
-  p.teethY = src.userData.teethY;
+  p.teethY = src.userData.teethY; p.anchors = src.userData.anchors;
   p.model = model; p.dressed = want; p.pivot.add(model);
+  applyLook(p);
+}
+// Cor de pele e de cabelo, acessórios e cor do líquido, conforme o visual escolhido.
+const tmpC = new THREE.Color();
+function applyLook(p) {
+  const L = lookOf(p.head); p.lookStr = p.head;
+  const set = (u, hex, a) => { if (hex) { tmpC.set(hex); u.value.set(tmpC.r, tmpC.g, tmpC.b, a); } else u.value.set(1, 1, 1, 0); };
+  set(p.skinU, LOOKS.s.itens[L.s][1], 0.92); set(p.hairU, LOOKS.c.itens[L.c][1], 2);
+  p.glow.set(LOOKS.w.itens[L.w][1]); p.water.copy(p.glow).multiplyScalar(0.72);
+  if (!p.model) return;
+  if (p.extras) { p.model.remove(p.extras); p.extras.traverse((o) => { if (o.isMesh) { o.geometry.dispose(); o.material.dispose(); } }); p.extras = null; }
+  if (L.e || L.t || L.f) { p.extras = buildExtras(L, p.anchors, LOOKS.c.itens[L.c][1]); p.extras.traverse((o) => { if (o.isMesh) o.frustumCulled = false; }); p.model.add(p.extras); }
 }
 function undress(p) {
   if (!p.model) return;
   p.pivot.remove(p.model);
   p.model.traverse((o) => { if (o.isMesh && o.material) o.material.dispose(); });   // malhas e texturas são do arquivo, que fica guardado
-  p.model = null; p.meshes = [];
+  p.model = null; p.meshes = []; p.extras = null;
 }
 
 // ---------- voz ----------
@@ -300,7 +328,7 @@ function sync(list) {
     p.lobby = !!x.lobby;
     p.plate.textContent = p.name; p.label.classList.toggle('fora', !p.online); p.label.classList.toggle('eu', p.me); p.label.classList.toggle('entrada', p.lobby);
     if (p.me && slot.parentNode !== p.label) p.label.append(slot);      // os controles ficam na base do meu pote
-    if (p.dressed !== (CAST[p.head] ? p.head : 'capita')) dress(p);
+    if (p.dressed !== lookOf(p.head).base) dress(p); else if (p.lookStr !== p.head) applyLook(p);
     if (p.online) listen(p);
   }
   for (const [id, p] of people) if (!seen.has(id)) drop(p);
@@ -806,7 +834,7 @@ function animate(p, now, dt, speaker) {
   const old = clamp((days - YELLOW_FROM) / (YELLOW_FULL - YELLOW_FROM));
   // A luz do pote conta o estado: acesa para quem está na chamada, pulsando com a voz, quase apagada para quem saiu.
   const L = p.liquid.uniforms, speaking = p.jaw > 0.12, mutedNow = p.online && !(p.track || p.fake);
-  L.uTint.value.copy(WATER).lerp(STALE, old); L.uGlow.value.copy(GLOW).lerp(STALE_GLOW, old);
+  L.uTint.value.copy(p.water).lerp(STALE, old); L.uGlow.value.copy(p.glow).lerp(STALE_GLOW, old);
   const want = p.online ? 1 + (speaking ? 0.1 + p.jaw * 0.22 : 0) : p.lobby ? 0.32 : 0.08 + old * 0.12;
   p.lit = p.lit === undefined ? want : p.lit + (want - p.lit) * Math.min(1, dt * 7);
   L.uLight.value = p.lit;
@@ -816,8 +844,8 @@ function animate(p, now, dt, speaker) {
   p.poolMat.color.copy(L.uGlow.value).multiplyScalar(0.16 * p.lit);
   if (!p.online) p.ringMat.color.setRGB(0.012, 0.02, 0.018);
   else if (mutedNow) p.ringMat.color.setRGB(2.4, 0.22, 0.16);
-  else if (speaking) p.ringMat.color.setRGB(0.9, 2.6, 2.0).multiplyScalar(0.8 + p.jaw * 0.6);
-  else p.ringMat.color.setRGB(0.12, 1.15, 0.85);
+  else if (speaking) p.ringMat.color.copy(p.glow).lerp(WHITE, 0.35).multiplyScalar(2.2 + p.jaw * 1.4);
+  else p.ringMat.color.copy(p.glow).multiplyScalar(1.15);
 
   // Tempo discreto embaixo do nome.
   let text = '';
@@ -833,7 +861,8 @@ function look(tg, x, y) {       // x: para a direita de quem olha a tela; y: par
   tg[U.eyeLookOutLeft] = r; tg[U.eyeLookInRight] = r; tg[U.eyeLookInLeft] = l; tg[U.eyeLookOutRight] = l;
   tg[U.eyeLookUpLeft] = tg[U.eyeLookUpRight] = Math.max(0, y); tg[U.eyeLookDownLeft] = tg[U.eyeLookDownRight] = Math.max(0, -y);
 }
-let floor = null, floorAt = 0;
+let floor = null, floorAt = 0, focusOn = false, focusK = 0;
+const lookV = new THREE.Vector3(), focusV = new THREE.Vector3();
 const WHITE = new THREE.Color(0xffffff);
 function draw(now) {
   const dt = Math.min(0.1, (now - lastDraw) / 1000 || 0.016); lastDraw = now;
@@ -851,7 +880,11 @@ function draw(now) {
     // Fora do programa a câmera respira de leve e acompanha um pouco o mouse: dá profundidade entre o móvel e a floresta.
     mouse.x += (mouse.tx - mouse.x) * Math.min(1, dt * 2.5); mouse.y += (mouse.ty - mouse.y) * Math.min(1, dt * 2.5);
     const k = calm ? 0 : 1, sx = (Math.sin(t * 0.11) * 0.03 + mouse.x * 0.11) * k, sy = (Math.sin(t * 0.14 + 1) * 0.016 - mouse.y * 0.05) * k;
-    camera.position.set(wide.pos.x + sx, wide.pos.y + sy, wide.pos.z); camera.lookAt(wide.look.x + sx * 0.25, wide.look.y + sy * 0.25, 0);
+    camera.position.set(wide.pos.x + sx, wide.pos.y + sy, wide.pos.z); lookV.set(wide.look.x + sx * 0.25, wide.look.y + sy * 0.25, 0);
+    // No camarim a câmera chega perto do meu pote, com a cabeça na parte de cima da tela (o painel fica embaixo).
+    const mine = people.get('me'); focusK += ((focusOn && mine && mine.x !== undefined ? 1 : 0) - focusK) * Math.min(1, dt * 5);
+    if (focusK > 0.002 && mine) { const e = focusK * focusK * (3 - 2 * focusK); camera.position.lerp(focusV.set(mine.x + 0.32, mine.y - 0.2, 2.25), e); lookV.lerp(focusV.set(mine.x, mine.y - 0.3, 0), e); }
+    camera.lookAt(lookV);
     if (k) project();
   }
   if (debug.cam) { camera.position.set(debug.cam[0], debug.cam[1], debug.cam[2]); camera.lookAt(debug.cam[3], debug.cam[4], debug.cam[5]); }
@@ -996,6 +1029,6 @@ function measure() {
 
 const slot = el('div', 'cena-slot');
 const clockSlot = el('span', 'cena-relogio');
-const api = { debug, get quality() { return quality; }, setQuality: (q) => setQuality(q, true), slot, clockSlot, setProps, setShow, onShot: null, onAct: null, onLayout: null, get tvRect() { return tvRect; }, pause: () => { cancelAnimationFrame(raf); raf = 0; }, step: (now) => draw(now), get pose() { return mine; }, shot: (now) => { draw(now === undefined ? performance.now() : now); return canvas.toDataURL('image/jpeg', 0.88); }, CAST, mount, unmount, sync, merge, forget, onForget: null, shelf: shelfList, watch, unwatch, onPose: null, get mounted() { return !!renderer; }, get people() { return people; } };
+const api = { LOOKS, lookOf, cleanLook, makeLook, focus: (on) => { focusOn = !!on; }, debug, get quality() { return quality; }, setQuality: (q) => setQuality(q, true), slot, clockSlot, setProps, setShow, onShot: null, onAct: null, onLayout: null, get tvRect() { return tvRect; }, pause: () => { cancelAnimationFrame(raf); raf = 0; }, step: (now) => draw(now), get pose() { return mine; }, shot: (now) => { draw(now === undefined ? performance.now() : now); return canvas.toDataURL('image/jpeg', 0.88); }, CAST, mount, unmount, sync, merge, forget, onForget: null, shelf: shelfList, watch, unwatch, onPose: null, get mounted() { return !!renderer; }, get people() { return people; } };
 T.cena = api;
 window.dispatchEvent(new Event('brains-cena'));

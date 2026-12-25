@@ -682,3 +682,23 @@ body.programa .cena-label.eu { bottom: 70px; }
 .com-card small { font: 800 12px/1 var(--fonte); }
 .com-pe { color: var(--tinta); font: 600 12px/1 var(--fonte); letter-spacing: .22em; }
 .com-pe b { color: var(--ambar); }
+
+/* ---------- Camarim: personalizar a cabeça ---------- */
+#camarim { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 5; width: min(720px, calc(100vw - 24px)); max-height: 46vh; overflow: auto; padding: 14px 18px 16px; border-radius: 22px;
+  background: var(--vidro-forte); border: 1px solid var(--fio); -webkit-backdrop-filter: var(--fosco); backdrop-filter: var(--fosco); box-shadow: 0 24px 60px rgba(0, 0, 0, .55), inset 0 1px 0 rgba(255, 255, 255, .1); color: var(--tinta); }
+.cam-topo { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+.cam-topo strong { flex: 1; font: 700 12px/1 var(--fonte); letter-spacing: .3em; text-transform: uppercase; color: var(--rosa); }
+.cam-topo button { padding: 7px 14px; border-radius: 999px; border: 1px solid var(--fio); background: rgba(255, 255, 255, .06); color: var(--tinta); font: 700 11px/1.2 var(--fonte); letter-spacing: .14em; text-transform: uppercase; cursor: pointer; }
+#camarim-pronto { background: linear-gradient(135deg, #8dffe6, #2fc7ad); color: #04201b; border: 0; }
+.cam-row { display: grid; grid-template-columns: 96px 1fr; align-items: center; gap: 10px; padding: 5px 0; }
+.cam-nome { font: 600 10.5px/1.2 var(--fonte); letter-spacing: .18em; text-transform: uppercase; color: rgba(234, 255, 249, .6); }
+.cam-chips { display: flex; flex-wrap: wrap; gap: 7px; }
+.cam-chip, .cam-cor, .cam-head { cursor: pointer; border: 1px solid var(--fio); transition: transform .1s, border-color .15s, box-shadow .15s; }
+.cam-chip { padding: 6px 12px; border-radius: 999px; background: rgba(255, 255, 255, .05); color: var(--tinta); font: 600 12px/1.2 var(--fonte); }
+.cam-cor { width: 28px; height: 28px; border-radius: 50%; padding: 0; }
+.cam-cor.natural { background: conic-gradient(#f1c9a5, #c58c66, #7a4a2c, #3a2416, #f1c9a5); }
+.cam-head { width: 46px; height: 46px; border-radius: 50%; padding: 0; overflow: hidden; background: #0a1a17; }
+.cam-head img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.cam-chip:hover, .cam-cor:hover, .cam-head:hover { transform: translateY(-2px); border-color: rgba(190, 255, 238, .6); }
+#camarim [aria-pressed=true] { border-color: var(--agua); box-shadow: 0 0 0 2px rgba(92, 242, 214, .35), 0 0 16px rgba(92, 242, 214, .4); }
+body.camarim .cena-labels, body.camarim #mesa-ui, body.camarim #controls, body.camarim #tv-bar, body.camarim #gc { display: none !important; }

@@ -726,7 +726,7 @@
   function chip(p) {
     const li = el('li', 'who-chip');
     const av = el('span', 'avatar');
-    if (WHO.some((w) => w[0] && w[0] === p.avatar)) { const img = el('img'); img.src = 'avatars/thumbs/' + p.avatar + '.jpg'; img.alt = ''; av.append(img); }
+    if (WHO.some((w) => w[0] && w[0] === baseOf(p.avatar))) { const img = el('img'); img.src = 'avatars/thumbs/' + baseOf(p.avatar) + '.jpg'; img.alt = ''; av.append(img); }
     else paintAvatar(av, p.name, '');
     li.append(av, el('span', '', p.name + (p.me ? ' (você)' : '')));
     return li;
@@ -1588,7 +1588,7 @@
     $('chk-noise').checked = cfg.noise;
     $('chk-agc').checked = cfg.agc;
     $('sel-quality').value = cfg.quality;
-    $('sel-avatar').value = cfg.avatar || 'capita';
+    $('sel-avatar').value = baseOf(cfg.avatar);
     $('sel-screen').value = cfg.screenQuality;
     $('chk-mirror').checked = cfg.mirror;
     $('sel-buffer').value = String(cfg.buffer);
@@ -1666,7 +1666,7 @@
     });
     on('sel-cam', 'change', (t) => { cfg.cam = choose(devices.cameras, t.value); reopenCam(); });
     on('sel-quality', 'change', (t) => { cfg.quality = t.value; reopenCam(); });
-    on('sel-avatar', 'change', (t) => setWho(t.value));
+    on('sel-avatar', 'change', (t) => setWho(t.value + String(cfg.avatar || '').slice(baseOf(cfg.avatar).length)));
     Object.entries(T.quality.SCREEN_PRESETS).forEach(([key, p]) => $('sel-screen').add(new Option(p.label, key)));
     on('sel-screen', 'change', (t) => { cfg.screenQuality = t.value; changeScreenQuality(); });
     on('rng-ingain', 'input', (t) => { cfg.inGain = Number(t.value); applyMicConfig(); });
@@ -1721,13 +1721,15 @@
   // Escolha de como aparecer: na entrada, no botão da barra da chamada e nas configurações.
   const WHO = [['capita', 'A Capitã'], ['forasteiro', 'O Forasteiro'], ['cientista', 'A Cientista'], ['viajante', 'A Viajante'], ['diplomata', 'A Diplomata'], ['anciao', 'O Ancião'], ['mecanico', 'O Mecânico'], ['piloto', 'O Piloto']];
   function paintWho() {
-    all('[data-who] button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.id === (cfg.avatar || 'capita'))));
-    $('sel-avatar').value = cfg.avatar || '';
+    all('[data-who] button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.id === baseOf(cfg.avatar))));
+    $('sel-avatar').value = baseOf(cfg.avatar);
     $('open-who').classList.toggle('on', !!cfg.avatar);
   }
   function closeWho() { $('who-pop').hidden = true; $('open-who').setAttribute('aria-expanded', 'false'); }
+  // O visual é a cabeça de base mais as opções do camarim (pele, cabelo, acessórios, líquido), num texto curto.
+  function baseOf(look) { return String(look || 'capita').split('~')[0]; }
   async function setWho(id) {
-    cfg.avatar = WHO.some((w) => w[0] === id) ? id : 'capita';
+    cfg.avatar = WHO.some((w) => w[0] === baseOf(id)) ? (T.cena ? T.cena.cleanLook(id) : baseOf(id)) : 'capita';
     save(); paintWho(); closeWho();
     if (presence) presence.set({ avatar: cfg.avatar });
     if (!room) return sceneSync();
@@ -1796,7 +1798,28 @@
     };
     $('jar-power').addEventListener('click', power);
     $('jar-name').addEventListener('keydown', (e) => { if (e.key === 'Enter') power(); });
-    const turn = (step) => { const i = WHO.findIndex((w) => w[0] === (cfg.avatar || 'capita')); setWho(WHO[(i + step + WHO.length) % WHO.length][0]); };
+    const turn = (step) => { const base = baseOf(cfg.avatar), i = WHO.findIndex((w) => w[0] === base); setWho(WHO[(i + step + WHO.length) % WHO.length][0] + String(cfg.avatar || '').slice(base.length)); buildLook(); };
+    // Camarim: pele, cabelo, acessórios e cor do líquido. Tudo muda na hora, no meu pote, com a câmera de perto.
+    const closeLook = () => { $('camarim').hidden = true; document.body.classList.remove('camarim'); if (T.cena) T.cena.focus(false); };
+    function buildLook() {
+      if (!T.cena || $('camarim').hidden) return;
+      const L = T.cena.lookOf(cfg.avatar), box = $('camarim-opcoes'); box.replaceChildren();
+      const row = (title) => { const r = el('div', 'cam-row'); r.append(el('span', 'cam-nome', title)); const chips = el('div', 'cam-chips'); r.append(chips); box.append(r); return chips; };
+      const heads = row('Cabeça');
+      for (const [id, label] of WHO) { const b = el('button', 'cam-head'); b.type = 'button'; b.title = label; b.setAttribute('aria-pressed', String(id === L.base)); const img = el('img'); img.src = 'avatars/thumbs/' + id + '.jpg'; img.alt = label; b.append(img); b.addEventListener('click', () => { setWho(T.cena.makeLook(Object.assign({}, L, { base: id }))); buildLook(); }); heads.append(b); }
+      for (const k in T.cena.LOOKS) {
+        const group = T.cena.LOOKS[k], chips = row(group.nome);
+        group.itens.forEach(([name, color], i) => {
+          const b = el('button', color !== undefined ? 'cam-cor' : 'cam-chip', color !== undefined ? '' : name); b.type = 'button'; b.title = name; b.setAttribute('aria-label', name); b.setAttribute('aria-pressed', String(L[k] === i));
+          if (color) b.style.background = color; else if (color === null) b.classList.add('natural');
+          b.addEventListener('click', () => { setWho(T.cena.makeLook(Object.assign({}, L, { [k]: i }))); buildLook(); }); chips.append(b);
+        });
+      }
+    }
+    $('jar-look').addEventListener('click', () => { const open = $('camarim').hidden; if (!open) return closeLook(); $('camarim').hidden = false; document.body.classList.add('camarim'); if (T.cena) T.cena.focus(true); buildLook(); });
+    $('camarim-pronto').addEventListener('click', closeLook);
+    $('camarim-sorte').addEventListener('click', () => { const L = T.cena.lookOf(cfg.avatar), r = (n) => Math.floor(Math.random() * n); L.base = WHO[r(WHO.length)][0]; for (const k in T.cena.LOOKS) L[k] = Math.random() < (k === 'w' ? 1 : 0.6) ? r(T.cena.LOOKS[k].itens.length) : 0; setWho(T.cena.makeLook(L)); buildLook(); });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('camarim').hidden) closeLook(); });
     $('jar-prev').addEventListener('click', () => turn(-1));
     $('jar-next').addEventListener('click', () => turn(1));
     $('main').append($('status'));

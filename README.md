@@ -7,8 +7,9 @@ Chamadas de voz em que cada pessoa é uma cabeça num pote, numa prateleira de e
 ## Como usar
 
 1. Escreva seu nome na plaquinha do seu pote, escolha a cabeça pelas setas e clique em **Entrar**. Fora da chamada você continua vendo a prateleira, sem som.
-2. Na base do seu pote ficam microfone, fone, câmera e **Sair**. O resto está na bancada: o terminal abre o chat, a TV transmite a tela, o rádio toca música, o despertador marca a hora e o tempo de chamada.
-3. O botão vermelho da mesa de som põe o **programa no ar** para todos: a câmera passa a cortar sozinha, os botões coloridos (ou as teclas 1 a 0) disparam efeitos, e o botão amarelo abre o intervalo.
+2. O botão de paleta abre o **camarim**: cor de pele e de cabelo, óculos, chapéu, fone, bigode e a cor do líquido do seu pote. **Sortear** monta um visual ao acaso.
+3. Na base do seu pote ficam microfone, fone, câmera e **Sair**. O resto está na bancada: o terminal abre o chat, a TV transmite a tela, o rádio toca música, o despertador marca a hora e o tempo de chamada.
+4. O botão vermelho da mesa de som põe o **programa no ar** para todos: a câmera passa a cortar sozinha, os botões coloridos (ou as teclas 1 a 0) disparam efeitos, e o botão amarelo abre o intervalo.
 
 A imagem da sua câmera nunca sai do aparelho: ela só mede o rosto, e o que os amigos recebem são alguns números (giro da cabeça, olhos, sobrancelhas).
 
@@ -26,7 +27,7 @@ Quem sai continua na prateleira, dormindo. O pote junta poeira depois de 3 dias 
 
 A imagem se ajusta sozinha à máquina: se os quadros por segundo caem, a cena desliga primeiro a suavização e depois o brilho e as sombras, e lembra da escolha. Para voltar ao máximo, rode `Telepatia.cena.setQuality(2)` no console.
 
-Ao publicar uma mudança, troque o valor `brains-0.11.0` no `index.html` e no `version.json` (e o `?v=` do `cenario.js` dentro de `js/cena.js`) para os navegadores buscarem os arquivos novos.
+Ao publicar uma mudança, troque o valor `brains-0.12.0` no `index.html` e no `version.json` (e o `?v=` do `cenario.js` dentro de `js/cena.js`) para os navegadores buscarem os arquivos novos.
 
 ## Créditos e licenças
 

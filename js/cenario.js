@@ -399,6 +399,7 @@ void main() {
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }`;
+const NO_TINT = { value: new THREE.Vector4(1, 1, 1, 0) };
 export function jarKit() {
   const time = { value: 0 };
   const glassU = { uKeyDir: { value: new THREE.Vector3(-0.4, 0.6, 0.7).normalize() }, uKeyCol: { value: C(0xfff0dc) }, uRimDir: { value: new THREE.Vector3(0.5, 0.4, -0.75).normalize() }, uRimCol: { value: C(0x9fd0ff) }, uEnv: { value: C(0xbfe9e0) } };
@@ -413,10 +414,12 @@ export function jarKit() {
         uniforms: { uTint: { value: C(0x1fb39b) }, uGlow: { value: C(0x1fe8c4) }, uLight: { value: 1 }, uTime: time, uSeed: { value: seed }, uFlat: { value: flat ? 1 : 0 } } });
     },
     // A luz do pote também bate na cabeça, de baixo para cima. Quem está fora fica apagado e sem cor.
-    underlight(material, jar, shade, up) {
+    // tint (opcional): troca a cor de pele ou de cabelo. Guarda o claro-escuro da textura e pinta com a cor escolhida.
+    underlight(material, jar, shade, up, tint) {
       material.onBeforeCompile = (sh) => {
-        sh.uniforms.uJar = jar; sh.uniforms.uShade = shade; sh.uniforms.uUpV = up;
-        sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uJar, uUpV; uniform vec2 uShade;')
+        sh.uniforms.uJar = jar; sh.uniforms.uShade = shade; sh.uniforms.uUpV = up; sh.uniforms.uTint = tint || NO_TINT;
+        sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uJar, uUpV; uniform vec2 uShade; uniform vec4 uTint;')
+          .replace('#include <map_fragment>', '#include <map_fragment>\n  { float tl = dot(diffuseColor.rgb, vec3(0.3, 0.55, 0.15)); vec3 tc = tl * uTint.rgb * (uTint.a > 1.5 ? 2.3 : 1.35); tc = tc / (1.0 + max(tc.r, max(tc.g, tc.b)) * 0.3); diffuseColor.rgb = mix(diffuseColor.rgb, tc, min(uTint.a, 1.0)); }')
           .replace('#include <opaque_fragment>', 'float under = clamp(dot(normal, -uUpV) * 0.5 + 0.5, 0.0, 1.0);\n  outgoingLight = mix(vec3(dot(outgoingLight, vec3(0.3, 0.6, 0.1))), outgoingLight, uShade.y) * uShade.x + diffuseColor.rgb * uJar * (0.16 + 0.95 * pow(under, 1.5));\n  #include <opaque_fragment>');
       };
       material.customProgramCacheKey = () => 'brains-pote';
@@ -522,4 +525,73 @@ export function createMotes() {
     }` }));
   points.frustumCulled = false;
   return { points, u };
+}
+
+// ---------- personalização da cabeça ----------
+// O visual de cada pessoa viaja como um texto curto: a cabeça de base e, depois de "~", uma letra e um número por opção
+// (por exemplo "piloto~s3~c5~e1~t3~w1"). Só números de uma lista fechada: nada do que chega de outro aparelho vira cor ou forma livre.
+export const LOOKS = {
+  s: { nome: 'Pele', itens: [['Natural', null], ['Bronze', '#c98a5e'], ['Verde', '#6fd36a'], ['Azul', '#5aa9ff'], ['Roxo', '#a878ff'], ['Cinza', '#9aa3a0'], ['Vermelho', '#ff5a4a'], ['Dourado', '#f2c94c']] },
+  c: { nome: 'Cabelo', itens: [['Natural', null], ['Preto', '#26262c'], ['Loiro', '#e8c56a'], ['Ruivo', '#d2572c'], ['Branco', '#f2f2ee'], ['Rosa', '#ff6ab8'], ['Azul', '#4a8dff'], ['Verde', '#4fd18b'], ['Roxo', '#9a5cff']] },
+  e: { nome: 'Nos olhos', itens: [['Nada'], ['Óculos'], ['Escuros'], ['Monóculo']] },
+  t: { nome: 'No topo', itens: [['Nada'], ['Cartola'], ['Coroa'], ['Fone'], ['Chifres'], ['Auréola']] },
+  f: { nome: 'No rosto', itens: [['Nada'], ['Bigode'], ['Nariz de palhaço']] },
+  w: { nome: 'Líquido', itens: [['Verde-água', '#1fe8c4'], ['Rosa', '#ff5fb0'], ['Roxo', '#a070ff'], ['Âmbar', '#ffb23e'], ['Azul', '#3ea8ff'], ['Limão', '#b6f23a']] },
+};
+export function parseLook(str, cast) {
+  const parts = String(str || '').slice(0, 64).split('~'), o = { base: cast[parts[0]] ? parts[0] : 'capita' };
+  for (const k in LOOKS) o[k] = 0;
+  for (const p of parts.slice(1, 8)) { const m = /^([scetfw])(\d{1,2})$/.exec(p); if (m && Number(m[2]) < LOOKS[m[1]].itens.length) o[m[1]] = Number(m[2]); }
+  return o;
+}
+export function makeLook(o) { let s = o.base; for (const k in LOOKS) if (o[k]) s += '~' + k + o[k]; return s; }
+
+// Acessórios: montados na hora, medidos pelo rosto de cada cabeça (olhos, orelhas, nariz, topo).
+export function buildExtras(look, A, hairColor) {
+  const g = new THREE.Group(), std = (o) => new THREE.MeshStandardMaterial(o);
+  const gold = std({ color: 0xe2b64c, metalness: 1, roughness: 0.25 }), black = std({ color: 0x121214, metalness: 0.3, roughness: 0.45 }), red = std({ color: 0xc8221c, roughness: 0.35 });
+  const add = (geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(A.cx + x, y, z); m.castShadow = true; g.add(m); return m; };
+  const rod = (mat, a, b, r) => { const d = new THREE.Vector3().subVectors(b, a), m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, d.length(), 6), mat); m.position.copy(a).addScaledVector(d, 0.5); m.position.x += A.cx; m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()); g.add(m); return m; };
+  const V = (x, y, z) => new THREE.Vector3(x, y, z), ez = A.eyeZ + 0.012, R = A.eyeR * 1.55;
+  const temples = (mat, w) => { for (const s of [-1, 1]) rod(mat, V(s * (A.eyeX + w), A.eyeY, ez), V(s * (A.earX + 0.004), A.eyeY + 0.004, A.cz - 0.005), 0.0016); };
+  if (look.e === 1) {                                                       // óculos redondos
+    for (const s of [-1, 1]) { add(new THREE.TorusGeometry(R, 0.0022, 8, 28), gold, s * A.eyeX, A.eyeY, ez); const l = add(new THREE.CircleGeometry(R, 24), new THREE.MeshStandardMaterial({ color: 0xbfe9ff, transparent: true, opacity: 0.16, roughness: 0.05, metalness: 0.6 }), s * A.eyeX, A.eyeY, ez); l.castShadow = false; }
+    rod(gold, V(-A.eyeX + R, A.eyeY + 0.003, ez), V(A.eyeX - R, A.eyeY + 0.003, ez), 0.0018); temples(gold, R);
+  } else if (look.e === 2) {                                                // óculos escuros
+    const lens = std({ color: 0x050506, metalness: 0.9, roughness: 0.08 });
+    for (const s of [-1, 1]) { const l = add(new THREE.CylinderGeometry(R * 0.82, R * 0.74, 0.004, 6), lens, s * A.eyeX, A.eyeY - 0.002, ez); l.rotation.x = Math.PI / 2; l.rotation.y = Math.PI / 6; l.scale.x = 1.22; }
+    add(new THREE.BoxGeometry(A.eyeX * 2 + R * 1.7, 0.005, 0.005), black, 0, A.eyeY + R * 0.6, ez); temples(black, R * 0.9);
+  } else if (look.e === 3) {                                                // monóculo com correntinha
+    add(new THREE.TorusGeometry(R * 1.08, 0.0026, 8, 28), gold, A.eyeX, A.eyeY, ez);
+    const pts = []; for (let i = 0; i <= 10; i++) { const t = i / 10; pts.push(V(A.cx + A.eyeX + R + t * 0.03, A.eyeY - R * 0.6 - Math.sin(t * Math.PI * 0.5) * 0.1, ez - t * 0.03)); }
+    g.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 16, 0.0009, 4), gold));
+  }
+  if (look.t === 1) {                                                       // cartola
+    const hat = new THREE.Group(); hat.position.set(A.cx, A.top - 0.026, A.cz - 0.008); hat.rotation.set(-0.1, 0, 0.12); g.add(hat);
+    const m = (geo, mat, y) => { const k = new THREE.Mesh(geo, mat); k.position.y = y; k.castShadow = true; hat.add(k); };
+    m(new THREE.CylinderGeometry(0.118, 0.118, 0.007, 36), black, 0); m(new THREE.CylinderGeometry(0.078, 0.072, 0.13, 36), black, 0.068); m(new THREE.CylinderGeometry(0.0745, 0.0738, 0.022, 36), red, 0.017);
+  } else if (look.t === 2) {                                                // coroa
+    const cr = new THREE.Group(); cr.position.set(A.cx, A.top - 0.018, A.cz - 0.005); cr.rotation.set(-0.08, 0, -0.08); g.add(cr);
+    const band = new THREE.Mesh(new THREE.CylinderGeometry(0.076, 0.072, 0.03, 32, 1, true), gold); band.material.side = THREE.DoubleSide; band.position.y = 0.015; cr.add(band);
+    for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2, sp = new THREE.Mesh(new THREE.ConeGeometry(0.014, 0.04, 4), gold); sp.position.set(Math.sin(a) * 0.075, 0.05, Math.cos(a) * 0.075); cr.add(sp);
+      const gem = new THREE.Mesh(new THREE.SphereGeometry(0.006, 10, 8), std({ color: i % 2 ? 0x24c9ff : 0xff3a6a, roughness: 0.1, metalness: 0.4, emissive: i % 2 ? 0x0a4a66 : 0x66101f })); gem.position.set(Math.sin(a) * 0.077, 0.016, Math.cos(a) * 0.077); cr.add(gem); }
+  } else if (look.t === 3) {                                                // fone com microfone
+    const earY = A.eyeY - 0.008, rx = A.earX + 0.014, ry = A.top + 0.014 - earY;
+    const band = new THREE.Mesh(new THREE.TorusGeometry(1, 0.007 / rx, 8, 40, Math.PI), black); band.scale.set(rx, ry, rx); band.position.set(A.cx, earY, A.cz - 0.012); g.add(band);
+    for (const s of [-1, 1]) { const cup = add(new THREE.CylinderGeometry(0.034, 0.03, 0.026, 24), black, s * (rx + 0.002), earY - 0.004, A.cz - 0.012); cup.rotation.z = Math.PI / 2; const pad = add(new THREE.TorusGeometry(0.026, 0.008, 8, 20), std({ color: 0x2a2a2e, roughness: 0.9 }), s * (rx - 0.01), earY - 0.004, A.cz - 0.012); pad.rotation.y = Math.PI / 2; }
+    rod(black, V(-rx, earY - 0.02, A.cz), V(-A.eyeX - 0.012, A.noseY - 0.05, A.noseZ - 0.018), 0.0022); add(new THREE.SphereGeometry(0.008, 10, 8), std({ color: 0x222226, roughness: 1 }), -A.eyeX - 0.012, A.noseY - 0.05, A.noseZ - 0.018);
+  } else if (look.t === 4) {                                                // chifres
+    for (const s of [-1, 1]) { const pts = [V(0, 0, 0), V(s * 0.012, 0.03, 0.002), V(s * 0.034, 0.05, 0.006), V(s * 0.05, 0.078, 0.004)]; const h = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 12, 0.012, 8), red);
+      const pr = h.geometry.attributes.position, ring = 9; for (let i = 0; i < pr.count; i++) { const k = 1 - Math.floor(i / ring) / 12 * 0.86, c = pts[0].clone().lerp(pts[3], Math.floor(i / ring) / 12); pr.setXYZ(i, c.x + (pr.getX(i) - c.x) * k, pr.getY(i), c.z + (pr.getZ(i) - c.z) * k); }
+      h.geometry.computeVertexNormals(); h.position.set(A.cx + s * 0.05, A.top - 0.03, A.cz + 0.02); h.castShadow = true; g.add(h); }
+  } else if (look.t === 5) {                                                // auréola
+    const halo = add(new THREE.TorusGeometry(0.07, 0.006, 10, 40), new THREE.MeshBasicMaterial({ color: new THREE.Color(2.2, 1.7, 0.6), toneMapped: false }), 0, A.top + 0.045, A.cz - 0.005); halo.rotation.x = Math.PI / 2 - 0.18; halo.castShadow = false;
+  }
+  if (look.f === 1) {                                                       // bigode de guidão, da cor do cabelo
+    const mat = std({ color: hairColor || 0x2a1a10, roughness: 0.8 });
+    for (const s of [-1, 1]) { const pts = [V(0, 0, 0), V(s * 0.014, -0.004, -0.002), V(s * 0.028, -0.002, -0.008), V(s * 0.037, 0.008, -0.014)]; const m = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 12, 0.0052, 7), mat);
+      const pr = m.geometry.attributes.position; for (let i = 0; i < pr.count; i++) { const t = Math.floor(i / 8) / 12, k = 1 - t * 0.8, c = new THREE.CatmullRomCurve3(pts).getPoint(t); pr.setXYZ(i, c.x + (pr.getX(i) - c.x) * k, c.y + (pr.getY(i) - c.y) * k, c.z + (pr.getZ(i) - c.z) * k); }
+      m.geometry.computeVertexNormals(); m.position.set(A.cx, A.noseY - 0.019, A.noseZ - 0.013); g.add(m); }
+  } else if (look.f === 2) add(new THREE.SphereGeometry(0.017, 20, 14), std({ color: 0xe0201a, roughness: 0.18, metalness: 0.1 }), 0, A.noseY, A.noseZ + 0.004);   // nariz de palhaço
+  return g;
 }
