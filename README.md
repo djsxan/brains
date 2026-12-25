@@ -1,28 +1,32 @@
 # Brains
 
-Chamadas de voz, vídeo e chat em que cada pessoa pode aparecer como um personagem 3D que copia o rosto dela ao vivo.
+Chamadas de voz em que cada pessoa é uma cabeça num pote, numa prateleira de estufa com uma floresta e um rio ao fundo. A boca de cada cabeça segue a voz da pessoa; a câmera, se ligada, move a cabeça e os olhos. Dá para transformar a conversa num programa de TV, com cortes de câmera, vinhetas e intervalo.
 
 **Abrir:** https://djsxan.github.io/brains/ (Chrome ou Edge)
 
 ## Como usar
 
-1. Escreva seu nome, escolha como aparecer (você mesmo ou um personagem) e clique em **Entrar**.
-2. Você cai no servidor do Brains: a lista de chamadas mostra quem está em cada uma e quem está online fora delas.
-3. Clique em **Entrar** numa chamada. Para trocar de personagem durante a chamada, use o botão de máscara ao lado da câmera.
+1. Escreva seu nome na plaquinha do seu pote, escolha a cabeça pelas setas e clique em **Entrar**. Fora da chamada você continua vendo a prateleira, sem som.
+2. Na base do seu pote ficam microfone, fone, câmera e **Sair**. O resto está na bancada: o terminal abre o chat, a TV transmite a tela, o rádio toca música, o despertador marca a hora e o tempo de chamada.
+3. O botão vermelho da mesa de som põe o **programa no ar** para todos: a câmera passa a cortar sozinha, os botões coloridos (ou as teclas 1 a 0) disparam efeitos, e o botão amarelo abre o intervalo.
 
-Com um personagem escolhido, a imagem da sua câmera não sai do aparelho: ela só mede o seu rosto, e o que os amigos recebem é o vídeo do personagem.
+A imagem da sua câmera nunca sai do aparelho: ela só mede o rosto, e o que os amigos recebem são alguns números (giro da cabeça, olhos, sobrancelhas).
 
-O servidor é único e aberto: quem abrir o endereço do site entra nele. As chamadas ficam em `js/config.js`.
+Quem sai continua na prateleira, dormindo. O pote junta poeira depois de 3 dias e a água amarela depois de 30. Para tirar um pote, passe o mouse na plaquinha e clique no ×.
 
 ## Como funciona
 
-- A chamada (voz, vídeo, tela, chat, música) vem do Brainstorm Telepatia: ligação direta entre os aparelhos por WebRTC, com o encontro inicial por servidores MQTT públicos e mensagens cifradas pelo código da sala. Não há servidor próprio.
-- `js/presence.js` é a lista de quem está online: cada aparelho anuncia nome, personagem e chamada atual pelos mesmos servidores MQTT.
-- `js/avatar.js` é o Face Link: o MediaPipe Face Landmarker mede 52 expressões e a pose da cabeça, esses números movem as expressões de mesmo nome (padrão ARKit) no personagem, e o desenho vira a faixa de vídeo enviada no lugar da câmera.
-- `avatars/*.glb`: os personagens. `models/`: o modelo de rastreio. `vendor/`: three.js, MediaPipe Tasks Vision e MQTT.js.
+- A chamada (voz, tela, chat, música) vem do Brainstorm Telepatia: ligação direta entre os aparelhos por WebRTC, com o encontro inicial por servidores MQTT públicos e mensagens cifradas. Não há servidor próprio.
+- `js/presence.js`: quem está na chamada e quem está falando, para a prateleira aparecer também na tela de entrada.
+- `js/cena.js`: a cena. Potes, cabeças (a boca vem do som de cada pessoa, medido no próprio aparelho), objetos da bancada, arrumação das prateleiras, o diretor de cortes do programa e a leitura do rosto pela câmera (MediaPipe Face Landmarker).
+- `js/cenario.js`: o que dá o clima. A floresta é um vale em 3D (rio em degraus, árvores, paredões, vaga-lumes) filmado pela mesma câmera numa imagem pequena e desfocado, e segue a hora do dia de quem assiste. Também ficam aqui o líquido e o vidro dos potes, o letreiro de neon, as plantas e o acabamento da imagem (brilho, cor, grão).
+- `js/sons.js`: vinhetas e efeitos do programa, feitos por síntese. Não há arquivo de som.
+- `avatars/*.glb`: as cabeças. `models/`: o modelo de rastreio do rosto. `vendor/`: three.js, MediaPipe Tasks Vision e MQTT.js.
 - Sem etapa de build: JavaScript puro. Para rodar localmente, sirva a pasta por HTTP (`python -m http.server`).
 
-Ao publicar uma mudança, troque o valor `brains-0.9.2` no `index.html` e no `version.json` para os navegadores buscarem os arquivos novos.
+A imagem se ajusta sozinha à máquina: se os quadros por segundo caem, a cena desliga primeiro a suavização e depois o brilho e as sombras, e lembra da escolha. Para voltar ao máximo, rode `Telepatia.cena.setQuality(2)` no console.
+
+Ao publicar uma mudança, troque o valor `brains-0.10.0` no `index.html` e no `version.json` (e o `?v=` do `cenario.js` dentro de `js/cena.js`) para os navegadores buscarem os arquivos novos.
 
 ## Créditos e licenças
 

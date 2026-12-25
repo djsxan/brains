@@ -6,6 +6,7 @@ import * as THREE from '../vendor/three.module.js';
 import { GLTFLoader } from '../vendor/jsm/loaders/GLTFLoader.js';
 import { RoundedBoxGeometry } from '../vendor/jsm/geometries/RoundedBoxGeometry.js';
 import { RoomEnvironment } from '../vendor/jsm/environments/RoomEnvironment.js';
+import { createBackdrop, createPost, jarKit, createNeon, createVines, createMotes } from './cenario.js?v=0.10.0';
 
 const T = (window.Telepatia = window.Telepatia || {});
 const log = (text) => { if (T.log) T.log('cena', text); };
@@ -24,10 +25,14 @@ const DAY = 86400e3;
 const SHELF_KEY = 'brains-prateleira';
 
 const DX = 0.46, DY = 0.66, NECK = -0.275;
-const WATER = new THREE.Color(0x49d6c4), STALE = new THREE.Color(0xc9b534);
+const WATER = new THREE.Color(0x1fb39b), STALE = new THREE.Color(0xc9b534), GLOW = new THREE.Color(0x3dffd2), STALE_GLOW = new THREE.Color(0xd6c22a);
 
 let renderer, scene, camera, canvas, host, labels, loader, raf = 0, lastDraw = 0, resizer = null;
 let audioCtx = null, shelves = [], shared = null;
+let backdrop = null, post = null, lights = null, neon = null, vines = [], motes = null, layoutSig = '';
+const upU = { value: new THREE.Vector3(0, 1, 0) }, mouse = { x: 0, y: 0, tx: 0, ty: 0 };
+const calm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const debug = {};                  // para testes: debug.hour força a hora do dia
 const people = new Map();          // id -> pessoa na prateleira
 const models = new Map();          // personagem -> promessa do arquivo
 let order = [];
@@ -107,15 +112,18 @@ function parts() {
     water: new THREE.CylinderGeometry(0.166, 0.166, 0.4, 48, 1, true),
     surface: new THREE.CircleGeometry(0.166, 48),
     bolt: new THREE.CylinderGeometry(0.0065, 0.0065, 0.006, 8),
-    led: new THREE.SphereGeometry(0.0075, 12, 8),
+    status: new THREE.TorusGeometry(0.2125, 0.0052, 10, 72),
+    pad: new THREE.RingGeometry(0.1, 0.158, 48),
+    poolG: new THREE.PlaneGeometry(0.86, 0.86),
+    kit: jarKit(),
     bubble: new THREE.SphereGeometry(0.007, 10, 8),
     metal: std({ color: 0x2b3936, metalness: 0.85, roughness: 0.38 }),
     steel: std({ color: 0xb4c2bd, metalness: 1, roughness: 0.22 }),
     rubber: std({ color: 0x0c0e0d, metalness: 0, roughness: 0.9 }),
     // Vidro em duas camadas: um véu claro e, por cima, só os reflexos do ambiente.
-    glassMat: new THREE.MeshBasicMaterial({ color: 0xe9fffb, transparent: true, opacity: 0.05, depthWrite: false, side: THREE.DoubleSide }),
+    glassMat: new THREE.MeshBasicMaterial({ color: 0xe9fffb, transparent: true, opacity: 0.03, depthWrite: false, side: THREE.DoubleSide }),
     shineMat: std({ color: 0xffffff, metalness: 1, roughness: 0.04, transparent: true, opacity: 0.11, blending: THREE.AdditiveBlending, depthWrite: false, envMapIntensity: 3 }),
-    bubbleMat: std({ color: 0xffffff, metalness: 1, roughness: 0.1, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false, envMapIntensity: 2 }),
+    bubbleMat: std({ color: 0xffffff, metalness: 1, roughness: 0.1, transparent: true, opacity: 0.3, blending: THREE.AdditiveBlending, depthWrite: false, envMapIntensity: 2 }),
     wood: std({ map: woodTexture('#4a2f1b', '20,10,4'), roughness: 0.62, metalness: 0.05 }),
     post: std({ color: 0x1b2422, metalness: 0.8, roughness: 0.45 }),
     dust: dustTexture(),
@@ -130,12 +138,20 @@ function buildJar(p) {
   add(s.ring, s.steel, -0.302).rotation.x = Math.PI / 2; add(s.gasket, s.rubber, -0.294).rotation.x = Math.PI / 2;
   add(s.collar, s.steel, 0).castShadow = true;
   for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2 + 0.39, b = add(s.bolt, s.steel, -0.355); b.position.x = Math.sin(a) * 0.201; b.position.z = Math.cos(a) * 0.201; }
-  p.ledMat = new THREE.MeshBasicMaterial({ color: 0x1d2624 });
-  const led = add(s.led, p.ledMat, -0.342); led.position.z = 0.207;
-  p.waterMat = new THREE.MeshBasicMaterial({ color: WATER.clone(), transparent: true, opacity: 0.24, toneMapped: false, depthWrite: false, side: THREE.DoubleSide });
-  add(s.water, p.waterMat, -0.1, 5);
-  const top = add(s.surface, p.waterMat, 0.1, 5); top.rotation.x = -Math.PI / 2;
-  add(s.glass, s.glassMat, 0, 6); add(s.glass, s.shineMat, 0, 7);
+  // anel de luz em volta da base: diz o estado da pessoa (ligada, falando, muda, fora)
+  p.ringMat = new THREE.MeshBasicMaterial({ color: 0x000000, toneMapped: false });
+  add(s.status, p.ringMat, -0.3625).rotation.x = Math.PI / 2;
+  // a luz do fundo do pote, e a poça de luz que ela deixa na prateleira
+  p.padMat = new THREE.MeshBasicMaterial({ color: 0x000000, toneMapped: false });
+  add(s.pad, p.padMat, -0.3052).rotation.x = -Math.PI / 2;
+  p.poolMat = new THREE.MeshBasicMaterial({ map: s.kit.pool, color: 0x000000, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false });
+  add(s.poolG, p.poolMat, -0.3805, 1).rotation.x = -Math.PI / 2;
+  // o líquido, com luz própria
+  p.liquid = s.kit.liquid(p.seed, false); add(s.water, p.liquid, -0.1, 5);
+  p.liquidTop = s.kit.liquid(p.seed, true); for (const k of ['uTint', 'uGlow', 'uLight']) p.liquidTop.uniforms[k] = p.liquid.uniforms[k];
+  add(s.surface, p.liquidTop, 0.1, 5).rotation.x = -Math.PI / 2;
+  add(s.glass, s.glassMat, 0, 6); add(s.glass, s.kit.glass, 0, 7);
+  p.jarU = { value: new THREE.Color(0) }; p.shadeU = { value: new THREE.Vector2(1, 1) };
   p.dustMat = new THREE.MeshBasicMaterial({ map: s.dust, transparent: true, opacity: 0, depthWrite: false });
   add(s.glass, p.dustMat, 0, 8).scale.set(1.004, 1.002, 1.004);
   p.bubbles = [];
@@ -183,12 +199,14 @@ async function dress(p) {
     if (/suit|shirt|dress|cloth|jacket|coat|sweater|blouse/i.test(n)) { o.visible = false; return; }
     if (o.morphTargetDictionary) { o.userData.map = USED.map((k) => o.morphTargetDictionary[k] ?? -1); o.morphTargetInfluences.fill(0); p.meshes.push(o); }
     // O arquivo marca tudo como translúcido; só pelos, cílios e córnea precisam disso.
-    if (/high-poly|eye(?!b|l)/i.test(n)) { m.transparent = true; m.depthWrite = false; m.alphaTest = 0.01; o.renderOrder = 1; }
+    if (/high-poly|eye(?!b|l)/i.test(n)) { m.transparent = true; m.depthWrite = false; m.alphaTest = 0.01; o.renderOrder = 1; m.envMapIntensity = 0.15; }
     else if (/brow|lash/i.test(n)) { m.transparent = true; m.depthWrite = false; m.alphaTest = 0.02; o.renderOrder = 2; }
-    else if (/hair|ponytail|bob|afro|braid|long|short/i.test(n)) { m.transparent = false; m.alphaTest = 0.35; m.depthWrite = true; m.side = THREE.DoubleSide; }
+    else if (/hair|ponytail|bob|afro|braid|long|short/i.test(n)) { m.transparent = false; m.alphaTest = 0.16; m.alphaToCoverage = true; m.depthWrite = true; m.side = THREE.DoubleSide; }   // fios com borda macia
     else { m.transparent = false; m.depthWrite = true; m.alphaTest = 0; m.side = THREE.FrontSide; }
-    if (/teeth/i.test(n)) m.color.multiplyScalar(0.38);    // dentes brancos demais chamam mais atenção que a boca
+    const mouth = /teeth|tongue/i.test(n);
+    if (mouth) m.color.multiplyScalar(0.3);            // dentes brancos demais chamam mais atenção que a boca
     m.clippingPlanes = [p.clip];                       // o pote corta no pescoço
+    if (!mouth) parts().kit.underlight(m, p.jarU, p.shadeU, upU);  // e a luz do pote bate na cabeça
     m.needsUpdate = true;
   });
   p.model = model; p.dressed = want; p.pivot.add(model);
@@ -272,7 +290,7 @@ function sync(list) {
 function drop(p) {
   undress(p); p.token = -1;
   if (p.source) { try { p.source.disconnect(); } catch (_) { /* já solto */ } }
-  scene.remove(p.jar); p.waterMat.dispose(); p.dustMat.dispose(); p.ledMat.dispose(); p.label.remove();
+  scene.remove(p.jar); for (const m of [p.liquid, p.liquidTop, p.dustMat, p.ringMat, p.padMat, p.poolMat]) m.dispose(); p.label.remove();
   people.delete(p.id);
 }
 
@@ -452,6 +470,7 @@ function pick(e) {
   return act ? { p, act, part, tip: part ? part.userData.tip : p.tip } : null;
 }
 addEventListener('mousemove', (e) => {
+  mouse.tx = (e.clientX / innerWidth) * 2 - 1; mouse.ty = (e.clientY / innerHeight) * 2 - 1;
   const h = state.inCall ? pick(e) : null;
   if ((h && h.p) !== (hover && hover.p) || (h && h.part) !== (hover && hover.part)) { if (hover) hover.p.label.classList.remove('mostra'); hover = h; if (h) { h.p.label.firstChild.textContent = h.tip; h.p.label.classList.add('mostra'); } }
   document.documentElement.style.cursor = hover ? 'pointer' : '';
@@ -462,70 +481,107 @@ const plankMats = new Map();
 function plankMat(wide) { const k = Math.round(wide * 4); if (!plankMats.has(k)) { const m = parts().wood.clone(); m.map = m.map.clone(); m.map.repeat.set(wide * 0.9, 1); m.map.needsUpdate = true; plankMats.set(k, m); } return plankMats.get(k); }
 let sun = null;
 // ---------- arrumação ----------
-// De cima para baixo: a TV em close (quando há transmissão), as prateleiras de potes e a bancada dos objetos.
+// De cima para baixo: o letreiro e a viga de cima (ou a TV em close, quando há transmissão), as prateleiras
+// de potes e a bancada dos objetos. O móvel só é refeito quando a arrumação muda de verdade.
 const DESK = 0.5, TV_BIG = 2.2, TV_W = 0.46, TV_H = 0.27;
+const strip = () => parts().strip || (parts().strip = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.5, 0.98, 0.5), toneMapped: false }));
+const brass = () => parts().brass || (parts().brass = new THREE.MeshStandardMaterial({ color: 0xb8924e, metalness: 1, roughness: 0.32 }));
 function arrange() {
   if (!renderer || !host) return;
   if (!props.chat) buildProps();
   const w = host.clientWidth || 1, h = host.clientHeight || 1, n = Math.max(1, order.length);
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+  const ratio = Math.min(window.devicePixelRatio || 1, quality === 2 ? 1.5 : quality === 1 ? 1.25 : 1);
+  renderer.setPixelRatio(ratio);
   renderer.setSize(w, h, false);
+  if (post) post.setSize(w, h, ratio);
   const aspect = w / h, fov = 24, tan = Math.tan(THREE.MathUtils.degToRad(fov / 2));
   const tvBlock = state.big ? TV_BIG + 0.2 : 0, tvWide = state.big ? TV_W * (TV_BIG / TV_H) + 0.1 : 0, room = Math.min(0.12, 30 / h);
+  // Com a TV em close não sobra altura para a bancada nem para o letreiro: os objetos sobem para as pontas da última prateleira.
+  const deskH = state.big ? 0 : DESK, rowWide = (c) => (state.big ? c * DX + 2.2 : Math.max(c * DX + 0.78, 2.45));
+  const headH = (wd) => (state.big ? 0 : 0.2 + 0.37 * Math.min(1, wd / 2.6));
   // Entre uma prateleira e a de baixo precisa caber a plaquinha com os botões: o vão é medido em pixels,
   // então depende do tamanho final dos potes. Três passadas bastam.
-  // Com a TV em close não sobra altura para a bancada: os objetos sobem para as pontas da última prateleira.
-  const deskH = state.big ? 0 : DESK, rowWide = (c) => (state.big ? c * DX + 2.2 : Math.max(c * DX + 0.3, 2.45));
   let cols = 1, best = 1e9, gap = 0.14, rowH = DY, total = 1;
   for (let pass = 0; pass < 3; pass++) {
     rowH = DY + gap; cols = 1; best = 1e9;
     for (let c = 1; c <= Math.min(n, 8); c++) {         // a grade que deixa os potes maiores
-      const r = Math.ceil(n / c), tall = tvBlock + r * rowH + deskH + 0.07, wide = Math.max(rowWide(c), tvWide);
-      const need = Math.max(tall / 2 / (1 - room), (wide + 0.3) / 2 / aspect);      // folga: o que está na frente da bancada aparece maior
+      const r = Math.ceil(n / c), wide = Math.max(rowWide(c), tvWide), tall = tvBlock + headH(rowWide(c)) + r * rowH + deskH + 0.07;
+      const need = Math.max(tall / 2 / (1 - room), (wide + 0.5) / 2 / aspect);      // folga: o que está na frente da bancada aparece maior
       if (need < best - 1e-6) { best = need; cols = c; total = tall; }
     }
     gap = 78 * (2 * best * 1.04 / h);
   }
-  const rows = Math.ceil(n / cols);
-  camera.fov = fov; camera.aspect = aspect;
+  const rows = Math.ceil(n / cols), wideRow = rowWide(cols), head = headH(wideRow);
+  camera.fov = fov; camera.aspect = aspect; camera.updateProjectionMatrix();
   const dist = best / tan * 1.04, drop = room * dist * tan;
-  camera.position.set(0, 0.03 - drop, dist); camera.lookAt(0, -drop, 0); camera.updateProjectionMatrix(); camera.updateMatrixWorld();
-  wide.pos.copy(camera.position); wide.look.set(0, -drop, 0); shot = null;
-  for (const s of shelves) scene.remove(s);
-  shelves = [];
-  const v = new THREE.Vector3(), px = (x, y, z) => { v.set(x, y, z).project(camera); return [(v.x + 1) / 2 * w, (1 - v.y) / 2 * h]; };
+  wide.pos.set(0, 0.03 - drop, dist); wide.look.set(0, -drop, 0);
+  const sig = [w, h, cols, rows, state.big, wideRow.toFixed(3), total.toFixed(3), order.join(',')].join('|'), changed = sig !== layoutSig;
+  if (changed) shot = null;
+  if (changed || !directing()) { camera.position.copy(wide.pos); camera.lookAt(wide.look); camera.updateMatrixWorld(); }
   let top = total / 2 - 0.07;
-  const tvTop = top; top -= tvBlock;
-  const wideRow = rowWide(cols);
+  const tvTop = top; top -= tvBlock + head;
   order.forEach((id, i) => {
     const p = people.get(id); if (!p) return;
     const r = Math.floor(i / cols), inRow = r === rows - 1 ? n - r * cols : cols, c = i - r * cols;
     p.x = (c - (inRow - 1) / 2) * DX; p.y = top - r * rowH - 0.2;
     p.jar.position.set(p.x, p.y, 0);
-    const [lx, ly] = px(p.x, p.y - 0.4, 0.2);
-    p.label.style.left = (p.me ? clamp(lx, Math.min(150, w / 2), Math.max(w - 150, w / 2)) : lx) + 'px';      // meus botões não podem sair da tela
-    p.label.style.top = ly + 'px';
-    p.label.style.fontSize = clamp(h / ((rows + 1) * 26), 10, 15) + 'px';
   });
-  for (let r = 0; r < rows; r++) {
-    const plank = new THREE.Mesh(new RoundedBoxGeometry(wideRow, 0.04, 0.54, 2, 0.008), plankMat(wideRow));
-    plank.position.set(0, top - r * rowH - 0.6025, 0); plank.receiveShadow = plank.castShadow = true; scene.add(plank); shelves.push(plank);
-  }
-  // Bancada dos objetos.
   const deskY = state.big ? top - (rows - 1) * rowH - 0.5825 : top - rows * rowH - (DESK - 0.14);
-  if (!state.big) { desk = new THREE.Mesh(new RoundedBoxGeometry(wideRow, 0.06, 0.7, 2, 0.01), plankMat(wideRow)); desk.position.set(0, deskY - 0.03, 0.06); desk.receiveShadow = true; scene.add(desk); shelves.push(desk); }
-  // Montantes de metal atrás, segurando as prateleiras.
-  const bottom = (state.big ? top - (rows - 1) * rowH - 0.6 : deskY) - 0.1, high = top - 0.05 - bottom;
-  for (const sgn of [-1, 1]) { const post = new THREE.Mesh(new RoundedBoxGeometry(0.035, high, 0.035, 2, 0.006), parts().post); post.position.set(sgn * (wideRow / 2 - 0.06), bottom + high / 2, -0.26); post.castShadow = true; scene.add(post); shelves.push(post); }
-  if (sun) { const c = sun.shadow.camera, half = Math.max(wideRow, tvWide) / 2 + 0.5; c.left = -half; c.right = half; c.top = total / 2 + 0.6; c.bottom = -total / 2 - 0.6; c.near = 0.1; c.far = 14; c.updateProjectionMatrix(); }
-  const place = (k, x, y, size) => { const p = props[k]; p.size = size; p.baseY = y; p.g.userData.grow = size; p.g.position.set(x, y, state.big && k !== 'tv' ? 0 : 0.05); const [lx, ly] = px(x, y - 0.03, 0.4); p.label.style.left = lx + 'px'; p.label.style.top = ly + 'px'; };
-  const edge = wideRow / 2;
+  const edge = wideRow / 2, beamY = top + 0.085;
+  if (changed) {
+    layoutSig = sig;
+    for (const s of shelves) { scene.remove(s); if (s.geometry) s.geometry.dispose(); }
+    shelves = [];
+    const put = (geo, mat, x, y, z, shadow) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); if (shadow) m.castShadow = m.receiveShadow = true; scene.add(m); shelves.push(m); return m; };
+    const lit = (y, wd) => { put(new THREE.BoxGeometry(wd - 0.16, 0.007, 0.016), strip(), 0, y, 0.215); put(new RoundedBoxGeometry(wd - 0.12, 0.012, 0.03, 1, 0.003), parts().post, 0, y + 0.006, 0.215); };
+    // prateleiras de madeira com filete de latão na frente e uma fita de luz por baixo, iluminando a fileira seguinte
+    for (let r = 0; r < rows; r++) {
+      const y = top - r * rowH - 0.6025;
+      put(new RoundedBoxGeometry(wideRow, 0.04, 0.54, 2, 0.008), plankMat(wideRow), 0, y, 0, true);
+      put(new RoundedBoxGeometry(wideRow, 0.01, 0.008, 1, 0.003), brass(), 0, y + 0.012, 0.272);
+      if (r < rows - 1 || !state.big) lit(y - 0.026, wideRow);
+    }
+    // bancada dos objetos
+    if (!state.big) { put(new RoundedBoxGeometry(wideRow + 0.1, 0.06, 0.74, 2, 0.01), plankMat(wideRow), 0, deskY - 0.03, 0.06, true); put(new RoundedBoxGeometry(wideRow + 0.1, 0.012, 0.008, 1, 0.003), brass(), 0, deskY - 0.012, 0.432); }
+    // estrutura de aço preto: quatro montantes, travessas na altura de cada prateleira e a viga de cima com sua fita de luz
+    const bottom = (state.big ? top - (rows - 1) * rowH - 0.6 : deskY) - 0.12, topY = state.big ? top + 0.06 : beamY + 0.02, high = topY - bottom;
+    for (const sx of [-1, 1]) {
+      for (const z of [-0.265, 0.265]) put(new RoundedBoxGeometry(0.028, high, 0.028, 1, 0.005), parts().post, sx * (edge + 0.014), bottom + high / 2, z, true);
+      for (let r = 0; r <= rows; r++) put(new THREE.BoxGeometry(0.02, 0.02, 0.53), parts().post, sx * (edge + 0.014), r === 0 ? topY - 0.014 : top - (r - 1) * rowH - 0.6025, 0);
+    }
+    if (!state.big) { for (const z of [-0.265, 0.265]) put(new RoundedBoxGeometry(wideRow + 0.056, 0.028, 0.028, 1, 0.005), parts().post, 0, beamY, z, true); lit(beamY - 0.018, wideRow); }
+    if (sun) { const c = sun.shadow.camera, half = Math.max(wideRow, tvWide) / 2 + 0.6; c.left = -half; c.right = half; c.top = total / 2 + 0.7; c.bottom = -total / 2 - 0.7; c.near = 0.1; c.far = 16; c.updateProjectionMatrix(); }
+  }
+  // letreiro, plantas e poeira no ar acompanham o tamanho do móvel
+  if (neon) { const s = Math.min(1, wideRow / 2.6); neon.group.visible = !state.big; neon.group.scale.setScalar(s); neon.group.position.set(0, beamY + 0.05 + 0.2 * s, 0.03); }
+  vines.forEach((v, i) => { v.group.visible = !state.big; v.group.position.set((i ? 1 : -1) * (edge - 0.17), beamY + 0.014, 0.02); });
+  if (motes) motes.u.uBox.value.set(edge + 0.7, total / 2 + 0.1, 1.3);
+  const place = (k, x, y, size) => { const p = props[k]; p.size = size; p.baseY = y; p.g.userData.grow = size; p.g.position.set(x, y, state.big && k !== 'tv' ? 0 : 0.05); };
   place('chat', -edge + 0.22, deskY, 1); place('radio', edge - 0.22, deskY, 1); place('clock', edge - 0.53, deskY, 1);
   place('mesa', state.big ? -edge + 0.66 : 0.165, deskY, 1);
   if (state.big) place('tv', 0, tvTop - 0.07 - TV_BIG, TV_BIG / TV_H); else place('tv', -edge + 0.72, deskY, 1);
-  // Onde a tela da TV cai na janela, para o app encaixar a transmissão em cima.
-  const tv = props.tv; tv.g.scale.setScalar(tv.size); tv.g.updateMatrixWorld(true);
-  const corner = (sx, sy) => { v.set(sx * 0.175, sy * 0.1075, 0).applyMatrix4(tv.screen.matrixWorld).project(camera); return [(v.x + 1) / 2 * w, (1 - v.y) / 2 * h]; };
+  props.tv.g.scale.setScalar(props.tv.size);
+  project();
+}
+// Onde cada plaquinha e a tela da TV caem na janela, com a câmera como está agora.
+const pv3 = new THREE.Vector3();
+function project() {
+  if (!host || !camera) return;
+  const w = host.clientWidth || 1, h = host.clientHeight || 1;
+  camera.updateMatrixWorld();
+  const px = (x, y, z) => { pv3.set(x, y, z).project(camera); return [(pv3.x + 1) / 2 * w, (1 - pv3.y) / 2 * h]; };
+  const pitch = Math.abs(px(DX, 0, 0.2)[0] - px(0, 0, 0.2)[0]), font = clamp(pitch / 9.2, 8.5, 15).toFixed(1) + 'px';      // as plaquinhas encolhem quando os potes ficam juntos
+  if (font !== labels.style.fontSize) labels.style.fontSize = font;
+  for (const p of people.values()) {
+    if (p.x === undefined) continue;
+    const [lx, ly] = px(p.x, p.y - 0.4, 0.2);
+    p.label.style.left = (p.me ? clamp(lx, Math.min(150, w / 2), Math.max(w - 150, w / 2)) : lx).toFixed(1) + 'px';      // meus botões não podem sair da tela
+    p.label.style.top = ly.toFixed(1) + 'px';
+  }
+  for (const k in props) { const p = props[k], [lx, ly] = px(p.g.position.x, p.baseY - 0.03, 0.4); p.label.style.left = lx.toFixed(1) + 'px'; p.label.style.top = ly.toFixed(1) + 'px'; }
+  const tv = props.tv; if (!tv) return;
+  tv.g.updateMatrixWorld(true);
+  const corner = (sx, sy) => { pv3.set(sx * 0.175, sy * 0.1075, 0).applyMatrix4(tv.screen.matrixWorld).project(camera); return [(pv3.x + 1) / 2 * w, (1 - pv3.y) / 2 * h]; };
   const a = corner(-1, 1), b = corner(1, -1), box0 = host.getBoundingClientRect();
   tvRect = { left: box0.left + a[0], top: box0.top + a[1], width: b[0] - a[0], height: b[1] - a[1] };
   if (api.onLayout) api.onLayout();
@@ -657,9 +713,9 @@ function animate(p, now, dt, speaker) {
       else if (talking ? r < 0.65 : r < 0.3) { p.gyaw = (Math.random() - 0.5) * 0.08; p.gpitch = (Math.random() - 0.5) * 0.05; }      // para quem assiste
       else { const a = talking ? 0.3 : 0.5; p.gyaw = (Math.random() - 0.5) * 2 * a * (1 - tired * 0.6); p.gpitch = (Math.random() - 0.45) * 0.26; if (other) hold = 700 + Math.random() * 1100; }
       p.gazeUntil = now + hold * (1 + tired * 1.5);
-      if (Math.random() < 0.45) p.blink = now;          // piscar ao mudar o olhar
+      if (Math.random() < 0.45 && dt < 0.09) p.blink = now;          // piscar ao mudar o olhar
     }
-    if (now > p.blinkAt) { p.blink = now; p.blinkAt = now + (Math.random() < 0.15 ? 320 : 2200 + Math.random() * 4800); }
+    if (now > p.blinkAt) { if (now - p.blinkAt < 250) p.blink = now; p.blinkAt = now + (Math.random() < 0.15 ? 320 : 2200 + Math.random() * 4800); }   // piscada perdida (aba parada) não vira olho fechado
     let lid = now - p.blink < 140 ? 1 : 0;
     yaw = (p.gyaw || 0) * 0.62 + Math.sin(t * 0.11) * 0.02;
     pitch = (p.gpitch || 0) * 0.6 + Math.sin(t * 0.087 + 1) * 0.015;
@@ -723,10 +779,20 @@ function animate(p, now, dt, speaker) {
   const days = p.online || p.lobby ? 0 : (Date.now() - p.since) / DAY;
   p.dustMat.opacity = clamp((days - DUST_FROM) / (DUST_FULL - DUST_FROM)) * 0.85;
   const old = clamp((days - YELLOW_FROM) / (YELLOW_FULL - YELLOW_FROM));
-  p.waterMat.color.copy(WATER).lerp(STALE, old); p.waterMat.opacity = 0.24 + old * 0.2;
-
-  // Luz na base: verde ligada, forte ao falar, vermelha no mudo, apagada para quem está fora.
-  p.ledMat.color.setHex(!p.online ? 0x1d2624 : p.jaw > 0.12 ? 0x9dffd0 : p.track || p.fake ? 0x25c47a : 0xff4a3a);
+  // A luz do pote conta o estado: acesa para quem está na chamada, pulsando com a voz, quase apagada para quem saiu.
+  const L = p.liquid.uniforms, speaking = p.jaw > 0.12, mutedNow = p.online && !(p.track || p.fake);
+  L.uTint.value.copy(WATER).lerp(STALE, old); L.uGlow.value.copy(GLOW).lerp(STALE_GLOW, old);
+  const want = p.online ? 1 + (speaking ? 0.1 + p.jaw * 0.22 : 0) : p.lobby ? 0.32 : 0.08 + old * 0.12;
+  p.lit = p.lit === undefined ? want : p.lit + (want - p.lit) * Math.min(1, dt * 7);
+  L.uLight.value = p.lit;
+  p.jarU.value.copy(L.uGlow.value).multiplyScalar(0.3 * Math.min(p.lit, 1.1));      // a voz pulsa no líquido, não estoura o rosto
+  p.shadeU.value.set(p.online ? 1 : p.lobby ? 0.8 : 0.45, p.online ? 1 : p.lobby ? 0.8 : 0.5);
+  p.padMat.color.copy(L.uGlow.value).multiplyScalar(0.85 * p.lit);
+  p.poolMat.color.copy(L.uGlow.value).multiplyScalar(0.16 * p.lit);
+  if (!p.online) p.ringMat.color.setRGB(0.012, 0.02, 0.018);
+  else if (mutedNow) p.ringMat.color.setRGB(2.4, 0.22, 0.16);
+  else if (speaking) p.ringMat.color.setRGB(0.9, 2.6, 2.0).multiplyScalar(0.8 + p.jaw * 0.6);
+  else p.ringMat.color.setRGB(0.12, 1.15, 0.85);
 
   // Tempo discreto embaixo do nome.
   let text = '';
@@ -743,6 +809,7 @@ function look(tg, x, y) {       // x: para a direita de quem olha a tela; y: par
   tg[U.eyeLookUpLeft] = tg[U.eyeLookUpRight] = Math.max(0, y); tg[U.eyeLookDownLeft] = tg[U.eyeLookDownRight] = Math.max(0, -y);
 }
 let floor = null, floorAt = 0;
+const WHITE = new THREE.Color(0xffffff);
 function draw(now) {
   const dt = Math.min(0.1, (now - lastDraw) / 1000 || 0.016); lastDraw = now;
   // Quem está com a palavra: o mais alto, e continua sendo por um instante depois de parar (pausas entre frases).
@@ -750,13 +817,60 @@ function draw(now) {
   for (const p of people.values()) if (p.online && (p.jaw || 0) > 0.12 && (!loud || p.jaw > loud.jaw)) loud = p;
   if (loud) { if (!floor || floor === loud || loud.jaw > (floor.jaw || 0) + 0.25) floor = loud; floorAt = now; }
   else if (floor && (now - floorAt > 1400 || !people.has(floor.id))) floor = null;
+  const t = now / 1000, kit = parts().kit;
+  kit.time.value = t;
   for (const p of people.values()) animate(p, now, dt, floor);
   animateProps(now, dt);
   if (directing()) direct(now);
-  renderer.render(scene, camera);
+  else {
+    // Fora do programa a câmera respira de leve e acompanha um pouco o mouse: dá profundidade entre o móvel e a floresta.
+    mouse.x += (mouse.tx - mouse.x) * Math.min(1, dt * 2.5); mouse.y += (mouse.ty - mouse.y) * Math.min(1, dt * 2.5);
+    const k = calm ? 0 : 1, sx = (Math.sin(t * 0.11) * 0.03 + mouse.x * 0.11) * k, sy = (Math.sin(t * 0.14 + 1) * 0.016 - mouse.y * 0.05) * k;
+    camera.position.set(wide.pos.x + sx, wide.pos.y + sy, wide.pos.z); camera.lookAt(wide.look.x + sx * 0.25, wide.look.y + sy * 0.25, 0);
+    if (k) project();
+  }
+  camera.updateMatrixWorld();
+  upU.value.set(0, 1, 0).transformDirection(camera.matrixWorldInverse);
+  // O fundo e a luz acompanham a hora de quem assiste.
+  const d = new Date(), hour = debug.hour !== undefined ? debug.hour : d.getHours() + d.getMinutes() / 60;
+  camera.updateMatrixWorld();
+  backdrop.update(now, hour, camera, show.brk ? 0.45 : 1, quality === 2 ? 0 : quality === 1 ? 2 : 3);
+  if (post.finish) post.finish.uniforms.uFade.value = clamp((now - startedAt - 250) / 1400);      // a cena abre saindo do escuro
+  const sky = backdrop.sky, live = show.on && !show.brk, L = lights;
+  // A luz da sala segue a hora: de dia entra claridade pela janela; à noite sobram a luz dos potes e o neon.
+  L.hemi.intensity = sky.amb * (show.brk ? 0.6 : 1); L.hemi.color.copy(sky.fog).lerp(WHITE, 0.35);
+  const closeUp = clamp(1.6 / Math.max(0.8, camera.position.z) - 0.15);                 // 0 no plano aberto, 1 no close
+  L.key.intensity = 1.9 * sky.key * (live ? 1.08 : show.brk ? 0.4 : 1) * (1 - 0.38 * closeUp);   // de perto a mesma luz estouraria a pele
+  L.rim.color.copy(sky.rim); L.rim.intensity = sky.rimI * 0.9;
+  L.fill.intensity = 0.28 + sky.amb * 0.3;
+  L.air.intensity += ((live ? 1.6 + Math.sin(t * 2.1) * 0.25 : 0) - L.air.intensity) * 0.1;
+  if (props.mesa) L.air.position.set(props.mesa.g.position.x - 0.1, props.mesa.g.position.y + 0.3, 0.35);
+  kit.glassU.uRimCol.value.copy(sky.rim).multiplyScalar(sky.rimI * 0.5); kit.glassU.uEnv.value.copy(sky.fog).lerp(WHITE, 0.45).multiplyScalar(0.55 + sky.amb);
+  kit.glassU.uKeyCol.value.copy(L.key.color).multiplyScalar(0.6 + 0.5 * sky.key);
+  strip().color.setRGB(1.5, 0.98, 0.5).multiplyScalar(show.brk ? 0.35 : 1);
+  if (post.bloom) post.bloom.strength += ((0.5 - 0.3 * closeUp) - post.bloom.strength) * 0.2;   // de perto o halo ocuparia a tela toda
+  if (neon) neon.update(now, state.big ? 0 : show.brk ? 0.5 : 1);
+  for (const v of vines) v.update(t);
+  if (motes) { motes.u.uTime.value = t; motes.u.uColor.value.copy(sky.light).lerp(WHITE, 0.5); }
+  post.render(now);
+}
+// Qualidade: 2 é tudo ligado; 1 tira a suavização e desenha o fundo com metade da frequência; 0 tira brilho e sombras.
+// Se a máquina não dá conta (menos de uns 20 quadros por segundo por alguns segundos), desce um nível sozinha e lembra disso.
+let quality = 2, slow = 0, lastRaf = 0, startedAt = 0;
+try { const q = Number(localStorage.getItem('brains-qualidade')); if (q === 0 || q === 1) quality = q; } catch (_) { /* sem armazenamento */ }
+function setQuality(q, keep) {
+  quality = Math.max(0, Math.min(2, q)); slow = 0;
+  if (keep) { try { localStorage.setItem('brains-qualidade', String(quality)); } catch (_) { /* sem armazenamento */ } }
+  if (!renderer) return;
+  post.setLevel(quality); renderer.shadowMap.enabled = quality > 0; if (sun) sun.castShadow = quality > 0;
+  scene.traverse((o) => { if (o.material && !Array.isArray(o.material)) o.material.needsUpdate = true; });
+  layoutSig = ''; arrange();
+  log('qualidade da imagem: ' + ['leve', 'média', 'alta'][quality]);
 }
 function loop(now) {
   raf = requestAnimationFrame(loop);
+  const gap = now - lastRaf; lastRaf = now;
+  if (!document.hidden && gap < 1000 && now - startedAt > 9000 && quality > 0) { slow = gap > 50 ? slow + gap : Math.max(0, slow - gap * 2); if (slow > 4500) setQuality(quality - 1, true); }
   if (now - lastDraw < 30) return;                      // no máximo uns 30 quadros por segundo
   try { draw(now); } catch (err) { if (!loop.warned) { loop.warned = true; log('quadro falhou: ' + err.message); } }
 }
@@ -769,20 +883,30 @@ function mount(box, uiBox) {
   canvas = document.createElement('canvas');
   labels = el('div', 'cena-labels');
   host.append(canvas); (uiBox || host).append(labels);
-  renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
+  renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, powerPreference: 'high-performance' });
   renderer.localClippingEnabled = true;
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0;
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   scene = new THREE.Scene();
   camera = new THREE.PerspectiveCamera(24, 1, 0.05, 40);
-  // Luz: um ambiente de estúdio para os reflexos (vidro, metal), céu esverdeado, sol quente com sombra e contraluz frio.
-  const pmrem = new THREE.PMREMGenerator(renderer); scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture; scene.environmentIntensity = 0.3; pmrem.dispose();
-  scene.add(new THREE.HemisphereLight(0xdfffee, 0x12332a, 1.0));
-  sun = new THREE.DirectionalLight(0xfff1dc, 1.9); sun.position.set(2.2, 3.4, 5); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.01; sun.shadow.radius = 5; scene.add(sun);
-  const rim = new THREE.DirectionalLight(0x8fffe6, 1.2); rim.position.set(-1.6, 1.0, -1.2); scene.add(rim);
+  backdrop = createBackdrop(renderer); scene.add(backdrop.mesh);
+  post = createPost(renderer, scene, camera);
+  // Luz. Um ambiente de estúdio fraco só para os reflexos de metal; uma luz principal morna, de frente e de cima,
+  // que faz as sombras; um preenchimento esverdeado; e o contraluz que vem da janela, da cor do céu daquela hora.
+  const pmrem = new THREE.PMREMGenerator(renderer); scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture; scene.environmentIntensity = 0.2; pmrem.dispose();
+  const hemi = new THREE.HemisphereLight(0xbfe9e0, 0x07110e, 0.4); scene.add(hemi);
+  sun = new THREE.DirectionalLight(0xffe4c4, 2.1); sun.position.set(-2.6, 3.6, 5.2); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.012; sun.shadow.radius = 6; scene.add(sun);
+  const fill = new THREE.DirectionalLight(0x7fe6d0, 0.4); fill.position.set(3, 0.6, 4); scene.add(fill);
+  const rim = new THREE.DirectionalLight(0x9fd0ff, 1.2); rim.position.set(2.4, 2.2, -4); scene.add(rim);
+  const air = new THREE.PointLight(0xff2a1f, 0, 2.4, 1.8); scene.add(air);          // o vermelho do NO AR
+  lights = { hemi, key: sun, fill, rim, air };
+  neon = createNeon(); scene.add(neon.group);
+  vines = [createVines(7), createVines(23)]; for (const v of vines) scene.add(v.group);
+  motes = createMotes(); scene.add(motes.points);
   loader = loader || new GLTFLoader();
   resizer = new ResizeObserver(() => arrange()); resizer.observe(host);
-  lastDraw = performance.now();
+  lastDraw = startedAt = performance.now();
+  if (quality < 2) setQuality(quality);
   raf = requestAnimationFrame(loop);
 }
 function unmount() {
@@ -792,10 +916,12 @@ function unmount() {
   for (const p of [...people.values()]) drop(p);
   for (const k in props) { props[k].label.remove(); delete props[k]; }
   order = []; shelves = [];
+  if (backdrop) { backdrop.dispose(); backdrop = null; }
+  if (post) { post.dispose(); post = null; }
   if (renderer) { renderer.dispose(); renderer = null; }
   if (labels) labels.remove();
   if (host) { host.replaceChildren(); host.hidden = true; }
-  scene = camera = canvas = labels = host = null; sun = null; shared = null; plankMats.clear();
+  scene = camera = canvas = labels = host = null; sun = null; shared = null; plankMats.clear(); lights = neon = motes = null; vines = []; layoutSig = '';
 }
 
 // ---------- câmera: só mede o rosto, nada sai daqui além dos números ----------
@@ -844,6 +970,6 @@ function measure() {
 
 const slot = el('div', 'cena-slot');
 const clockSlot = el('span', 'cena-relogio');
-const api = { slot, clockSlot, setProps, setShow, onShot: null, onAct: null, onLayout: null, get tvRect() { return tvRect; }, pause: () => { cancelAnimationFrame(raf); raf = 0; }, step: (now) => draw(now), get pose() { return mine; }, shot: (now) => { draw(now === undefined ? performance.now() : now); return canvas.toDataURL('image/jpeg', 0.88); }, CAST, mount, unmount, sync, merge, forget, onForget: null, shelf: shelfList, watch, unwatch, onPose: null, get mounted() { return !!renderer; }, get people() { return people; } };
+const api = { debug, get quality() { return quality; }, setQuality: (q) => setQuality(q, true), slot, clockSlot, setProps, setShow, onShot: null, onAct: null, onLayout: null, get tvRect() { return tvRect; }, pause: () => { cancelAnimationFrame(raf); raf = 0; }, step: (now) => draw(now), get pose() { return mine; }, shot: (now) => { draw(now === undefined ? performance.now() : now); return canvas.toDataURL('image/jpeg', 0.88); }, CAST, mount, unmount, sync, merge, forget, onForget: null, shelf: shelfList, watch, unwatch, onPose: null, get mounted() { return !!renderer; }, get people() { return people; } };
 T.cena = api;
 window.dispatchEvent(new Event('brains-cena'));
