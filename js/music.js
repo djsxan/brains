@@ -6,7 +6,7 @@
 
   const DRIFT = 2.5; // segundos de diferença antes de ajustar o ponto
   const AUDIO_FILE = /\.(mp3|ogg|oga|opus|m4a|aac|wav|flac|webm)(\?.*)?$/i;
-  const NAMES = { youtube: 'YouTube', spotify: 'Spotify', deezer: 'Deezer', soundcloud: 'SoundCloud', file: 'Arquivo' };
+  const NAMES = { youtube: 'YouTube', spotify: 'Spotify', deezer: 'Deezer', soundcloud: 'SoundCloud', file: 'Arquivo', radio: 'Rádio ao vivo' };
 
   const randomKey = () => Array.from(crypto.getRandomValues(new Uint8Array(6)), (b) => b.toString(16).padStart(2, '0')).join('');
 
@@ -44,6 +44,7 @@
       deezer: /^(track|album|playlist)\/\d+$/,
       soundcloud: /^https:\/\/(www\.|m\.)?soundcloud\.com\//,
       file: /^https:\/\//,
+      radio: /^https:\/\//,
     }[item.kind].test(ref);
     if (!ok) return null;
     return {
@@ -128,6 +129,24 @@
         widget.bind(window.SC.Widget.Events.PLAY_PROGRESS, (e) => { position = e.currentPosition / 1000; });
         widget.bind(window.SC.Widget.Events.FINISH, () => on.ended());
       });
+    },
+
+    // Rádio ao vivo: cada um ouve a transmissão direto da emissora; não existe "posição" para acertar entre as pessoas.
+    async radio(box, item, on) {
+      const audio = document.createElement('audio');
+      audio.controls = true;
+      audio.src = item.ref;
+      audio.onerror = () => on.error('esta rádio não respondeu');
+      box.replaceChildren(audio);
+      T.setSink(audio, api.outputId());
+      return {
+        play: () => { const p = audio.play(); if (p) p.catch((e) => { if (e && e.name === 'NotSupportedError') on.error('esta rádio não respondeu'); }); },
+        pause: () => audio.pause(),
+        seek: () => {},
+        time: () => null,
+        volume: (v) => { audio.volume = v / 100; },
+        destroy: () => { audio.pause(); audio.removeAttribute('src'); box.replaceChildren(); },
+      };
     },
 
     async file(box, item, on) {
@@ -264,7 +283,7 @@
         const made = await players[item.kind](box, item, {
           title: (title) => { if (alive() && current().title !== title) { current().title = title.slice(0, 150); render(); } },
           ended: () => { if (alive()) commit((s) => { s.index += 1; s.position = 0; s.playing = s.index < s.queue.length; }); },
-          error: (why) => api.notice(`🎵 ${why}. Use !pular para a próxima.`),
+          error: (why) => say(`${why[0].toUpperCase() + why.slice(1)}. Tente outro link ou pule para a próxima.`),
         });
         if (loading !== item.key || !alive()) { made.destroy(); return; }
         player = made;
@@ -277,7 +296,7 @@
         else player.pause();
       } catch (err) {
         loading = '';
-        api.notice('🎵 Não consegui abrir o player: ' + err.message);
+        say('Não consegui abrir o player: ' + err.message + '.');
       }
       return;
     }
@@ -297,10 +316,38 @@
     if (now != null && now > 0 && Math.abs(now - at) > DRIFT * 2) player.seek(at);
   }, 5000);
 
+  // Aviso que fica no painel de música até a próxima tentativa (e também passa pelo chat).
+  function say(text, link) {
+    const box = $('music-msg'); if (!box) return;
+    box.replaceChildren(); box.hidden = !text;
+    if (!text) return;
+    box.append(text);
+    if (link) { const a = document.createElement('a'); a.href = link.href; a.target = '_blank'; a.rel = 'noopener'; a.textContent = link.text; box.append(' ', a); }
+    else api.notice('🎵 ' + text);
+  }
+
+  // Rádios ao vivo pelo catálogo aberto Radio Browser (gratuito, sem chave). Só emissoras em https e que tocam direto no navegador.
+  const RADIO_HOSTS = ['de1.api.radio-browser.info', 'fi1.api.radio-browser.info', 'de2.api.radio-browser.info', 'all.api.radio-browser.info'];
+  async function radio(query) {
+    const ask = async (field) => {
+      const q = new URLSearchParams({ [field]: query, limit: 25, hidebroken: 'true', is_https: 'true', order: 'clickcount', reverse: 'true' });
+      for (const host of RADIO_HOSTS) {
+        try { const res = await fetch(`https://${host}/json/stations/search?${q}`, { signal: AbortSignal.timeout(6000) }); if (res.ok) return await res.json(); } catch (_) { /* tenta o próximo servidor */ }
+      }
+      throw new Error('O catálogo de rádios não respondeu. Tente de novo daqui a pouco.');
+    };
+    const usable = (list) => (Array.isArray(list) ? list : []).filter((s) => s && !s.hls && /^https:\/\//.test(s.url_resolved || '') && /^(mp3|aac|aac\+|ogg)$/i.test(s.codec || ''));
+    let list = usable(await ask('tag'));
+    if (list.length < 3) list = list.concat(usable(await ask('name')));
+    if (!list.length) throw new Error(`Não achei rádio de "${query}". Tente um estilo: rock, mpb, samba, jazz, lofi.`);
+    const s = list[Math.floor(Math.random() * Math.min(list.length, 8))];        // uma das mais ouvidas, para variar a cada pedido
+    return { kind: 'radio', ref: String(s.url_resolved).slice(0, 500), title: String(s.name || 'Rádio').trim().slice(0, 120) };
+  }
+
   // ---------- adicionar e comandos ----------
   async function search(query) {
     const key = api.youtubeKey();
-    if (!key) throw new Error('Para procurar pelo nome, coloque uma chave da API do YouTube no painel de música. Ou cole um link.');
+    if (!key) { const e = new Error('Pelo nome da música só dá com a chave gratuita do YouTube (abaixo, em "Buscar pelo nome"). Sem chave: ache a música no YouTube e cole o link aqui, ou toque uma rádio.'); e.link = { href: 'https://www.youtube.com/results?search_query=' + encodeURIComponent(query), text: 'Abrir a busca no YouTube' }; throw e; }
     const res = await fetch('https://www.googleapis.com/youtube/v3/search?' + new URLSearchParams({
       part: 'snippet', type: 'video', maxResults: 1, videoEmbeddable: 'true', q: query, key,
     }));
@@ -333,7 +380,9 @@
     if (!item && /^https?:\/\//i.test(query.trim())) {
       throw new Error('Não reconheci o link. Aceito YouTube, Spotify, Deezer (link completo), SoundCloud e arquivos de áudio.');
     }
-    if (!item) item = await search(query);
+    const station = /^r[aá]dio[:\s]+(.+)$/i.exec(query.trim());
+    if (!item && station) item = await radio(station[1].trim());
+    else if (!item) item = await search(query);
     else {
       item.title = await lookupTitle(item, query.trim());
       // Com a chave do YouTube, faixas do Spotify tocam inteiras.
@@ -486,10 +535,12 @@
       const query = input.value.trim();
       if (!query) return;
       input.value = '';
-      try { api.toast(await add(query)); } catch (err) { api.toast(err.message); input.value = query; }
+      say('');
+      try { api.toast(await add(query)); } catch (err) { say(err.message, err.link); api.toast(err.message); input.value = query; }
     });
     $('music-key').addEventListener('change', (e) => api.setYoutubeKey(e.target.value.trim()));
     $('music-key').value = api.youtubeKey();
+    for (const b of document.querySelectorAll('#music-radios button')) b.addEventListener('click', async () => { say(''); b.disabled = true; try { api.toast(await add('rádio ' + b.dataset.q)); } catch (err) { say(err.message); } b.disabled = false; });
   }
 
   T.music = {

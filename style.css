@@ -737,3 +737,14 @@ body.camarim #ensaio { display: none; }
 #caretas button { width: 38px; height: 38px; border-radius: 12px; border: 1px solid transparent; background: transparent; font-size: 21px; line-height: 1; cursor: pointer; transition: transform .12s, background .12s; }
 #caretas button:hover { background: rgba(190, 255, 238, .12); border-color: var(--fio); transform: translateY(-2px) scale(1.12); }
 #caretas button:active { transform: scale(.94); }
+
+/* música: aviso que fica e rádios de um toque */
+#music-msg { padding: 7px 10px; border-radius: 10px; border: 1px solid rgba(255, 201, 138, .45); background: rgba(255, 201, 138, .1); color: var(--ambar); font: 500 12.5px/1.4 var(--fonte); }
+#music-msg[hidden] { display: none; }
+#music-msg a { color: var(--agua); font-weight: 700; text-decoration: underline; white-space: nowrap; }
+#music-radios { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
+#music-radios .chip { padding: 3px 10px; border-radius: 999px; border: 1px solid var(--fio); background: transparent; color: var(--tinta); font: 600 11.5px/1.5 var(--fonte); cursor: pointer; }
+#music-radios .chip:hover { border-color: rgba(190, 255, 238, .6); background: rgba(190, 255, 238, .1); }
+#music-radios .chip:disabled { opacity: .5; cursor: wait; }
+#music-player .music-box:has(> audio) { height: auto; min-height: 0; aspect-ratio: auto; padding: 0; }
+#music-player audio { width: 100%; display: block; }
