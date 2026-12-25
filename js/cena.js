@@ -6,10 +6,10 @@ import * as THREE from '../vendor/three.module.js';
 import { GLTFLoader } from '../vendor/jsm/loaders/GLTFLoader.js';
 import { RoundedBoxGeometry } from '../vendor/jsm/geometries/RoundedBoxGeometry.js';
 import { RoomEnvironment } from '../vendor/jsm/environments/RoomEnvironment.js';
-import { createBackdrop, createPost, jarKit, createNeon, createVines, createMotes, LOOKS, parseLook, makeLook, buildExtras, weatherAt, createLamp, createXmas } from './cenario.js?v=0.28.3';
-import * as objetos from './objetos.js?v=0.28.3';
-import { USED, U, talhar, ouvir, calada, articular, Camera, daCamera, CAM, EMO, H, LIMITE, emotar as emote, sentir, molas, Mola, JEITO, silaba, daSilaba } from './rosto.js?v=0.28.3';
-import { canto } from './canto.js?v=0.28.3';
+import { createBackdrop, createPost, jarKit, createNeon, createVines, createMotes, LOOKS, parseLook, makeLook, buildExtras, weatherAt, createLamp, createXmas } from './cenario.js?v=0.29.0';
+import * as objetos from './objetos.js?v=0.29.0';
+import { USED, U, talhar, ouvir, calada, articular, Camera, daCamera, CAM, EMO, H, LIMITE, emotar as emote, sentir, molas, Mola, JEITO, silaba, daSilaba } from './rosto.js?v=0.29.0';
+import { canto } from './canto.js?v=0.29.0';
 
 const T = (window.Telepatia = window.Telepatia || {});
 const log = (text) => { if (T.log) T.log('cena', text); };
@@ -233,7 +233,7 @@ function loadModel(id) {
   if (!CAST[id]) id = 'capita';
   if (!models.has(id)) {
     models.set(id, new Promise((resolve, reject) => {
-      loader.load('avatars/' + id + '.glb?v=0.28.3', (gltf) => resolve(measureHead(gltf.scene)), undefined, () => { models.delete(id); reject(new Error('não carregou ' + id)); });
+      loader.load('avatars/' + id + '.glb?v=0.29.0', (gltf) => resolve(measureHead(gltf.scene)), undefined, () => { models.delete(id); reject(new Error('não carregou ' + id)); });
     }));
   }
   return models.get(id);
@@ -488,7 +488,8 @@ function arrange() {
   renderer.setPixelRatio(ratio);
   renderer.setSize(w, h, false);
   if (post) post.setSize(w, h, ratio);
-  const aspect = w / h, fov = 24, tan = Math.tan(THREE.MathUtils.degToRad(fov / 2));
+  // lente mais aberta e câmera fora do eixo: o móvel ganha perspectiva em vez de parecer uma vitrine chapada
+  const aspect = w / h, fov = aspect < 0.8 ? 28 : 34, vies = aspect < 0.8 ? 0.07 : aspect < 1.2 ? 0.14 : 0.23, tan = Math.tan(THREE.MathUtils.degToRad(fov / 2));
   const tvBig = aspect < 0.8 ? 1.35 : TV_BIG;
   const tvBlock = state.big ? tvBig + 0.06 : 0, tvWide = state.big ? TV_W * (tvBig / TV_H) + 0.1 : 0, room = Math.min(0.12, 30 / h);
   // Com a TV em close não sobra altura para a bancada nem para o letreiro: os objetos sobem para as pontas da última prateleira.
@@ -508,9 +509,9 @@ function arrange() {
     gap = 78 * (2 * best * 1.04 / h);
   }
   const rows = Math.ceil(n / cols), wideRow = rowWide(cols), head = headH(wideRow);
-  camera.fov = fov; camera.aspect = aspect; camera.updateProjectionMatrix();
-  const dist = best / tan * 1.04, drop = room * dist * tan;
-  wide.pos.set(0, 0.03 - drop, dist); wide.look.set(0, -drop, 0);
+  wide.fov = fov; camera.fov = directing() ? 24 : fov; camera.aspect = aspect; camera.updateProjectionMatrix();      // os planos do programa foram medidos com a lente fechada
+  const dist = best / tan * (aspect < 0.8 ? 1.04 : 0.95 + 0.3 * vies), drop = room * dist * tan;
+  wide.pos.set(dist * Math.sin(vies), 0.03 - drop + dist * 0.02, dist * Math.cos(vies)); wide.look.set(0.04, -drop - 0.02, 0);
   const sig = [w, h, cols, rows, state.big, tall2, wideRow.toFixed(3), total.toFixed(3), order.join(',')].join('|'), changed = sig !== layoutSig;
   if (changed) shot = null;
   if (changed || !directing()) { camera.position.copy(wide.pos); camera.lookAt(wide.look); camera.updateMatrixWorld(); }
@@ -1270,15 +1271,17 @@ function viver(now, dt) {
   bocejar(now);
 }
 function desenhar(now, dt, t, kit) {
+  { const f = directing() ? 24 : wide.fov || 34; if (camera.fov !== f) { camera.fov = f; camera.updateProjectionMatrix(); } }
   if (directing()) direct(now);
   else {
     // Fora do programa a câmera respira de leve e acompanha um pouco o mouse: dá profundidade entre o móvel e a floresta.
     mouse.x += (mouse.tx - mouse.x) * Math.min(1, dt * 2.5); mouse.y += (mouse.ty - mouse.y) * Math.min(1, dt * 2.5);
-    const k = calm ? 0 : 1, sx = (Math.sin(t * 0.11) * 0.03 + mouse.x * 0.11) * k, sy = (Math.sin(t * 0.14 + 1) * 0.016 - mouse.y * 0.05) * k;
+    const k = calm ? 0 : 1, sx = (Math.sin(t * 0.09) * 0.09 + mouse.x * 0.13) * k, sy = (Math.sin(t * 0.14 + 1) * 0.022 - mouse.y * 0.05) * k;
     camera.position.set(wide.pos.x + sx, wide.pos.y + sy, wide.pos.z); lookV.set(wide.look.x + sx * 0.25, wide.look.y + sy * 0.25, 0);
     // No camarim a câmera chega perto do meu pote, com a cabeça na parte de cima da tela (o painel fica embaixo).
     const mine = people.get('me'); focusK += ((focusOn && mine && mine.x !== undefined ? 1 : 0) - focusK) * Math.min(1, dt * 5);
-    if (focusK > 0.002 && mine) { const e = focusK * focusK * (3 - 2 * focusK); camera.position.lerp(focusV.set(mine.x + 0.32, mine.y - 0.2, 2.25), e); lookV.lerp(focusV.set(mine.x, mine.y - 0.3, 0), e); }
+    const fk = Math.tan(THREE.MathUtils.degToRad(12)) / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+    if (focusK > 0.002 && mine) { const e = focusK * focusK * (3 - 2 * focusK); camera.position.lerp(focusV.set(mine.x + 0.32 * fk, mine.y - 0.2 * fk, 2.25 * fk), e); lookV.lerp(focusV.set(mine.x, mine.y - 0.3, 0), e); }
     camera.lookAt(lookV);
     if (k) project();
   }
