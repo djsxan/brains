@@ -6,10 +6,10 @@ import * as THREE from '../vendor/three.module.js';
 import { GLTFLoader } from '../vendor/jsm/loaders/GLTFLoader.js';
 import { RoundedBoxGeometry } from '../vendor/jsm/geometries/RoundedBoxGeometry.js';
 import { RoomEnvironment } from '../vendor/jsm/environments/RoomEnvironment.js';
-import { createBackdrop, createPost, jarKit, createNeon, createVines, createMotes, LOOKS, parseLook, makeLook, buildExtras, weatherAt, createLamp, createXmas } from './cenario.js?v=0.27.0';
-import * as objetos from './objetos.js?v=0.27.0';
-import { USED, U, talhar, ouvir, calada, articular, Camera, daCamera, CAM, EMO, H, LIMITE, emotar as emote, sentir, molas, Mola, JEITO, silaba, daSilaba } from './rosto.js?v=0.27.0';
-import { canto } from './canto.js?v=0.27.0';
+import { createBackdrop, createPost, jarKit, createNeon, createVines, createMotes, LOOKS, parseLook, makeLook, buildExtras, weatherAt, createLamp, createXmas } from './cenario.js?v=0.28.0';
+import * as objetos from './objetos.js?v=0.28.0';
+import { USED, U, talhar, ouvir, calada, articular, Camera, daCamera, CAM, EMO, H, LIMITE, emotar as emote, sentir, molas, Mola, JEITO, silaba, daSilaba } from './rosto.js?v=0.28.0';
+import { canto } from './canto.js?v=0.28.0';
 
 const T = (window.Telepatia = window.Telepatia || {});
 const log = (text) => { if (T.log) T.log('cena', text); };
@@ -233,7 +233,7 @@ function loadModel(id) {
   if (!CAST[id]) id = 'capita';
   if (!models.has(id)) {
     models.set(id, new Promise((resolve, reject) => {
-      loader.load('avatars/' + id + '.glb?v=0.27.0', (gltf) => resolve(measureHead(gltf.scene)), undefined, () => { models.delete(id); reject(new Error('não carregou ' + id)); });
+      loader.load('avatars/' + id + '.glb?v=0.28.0', (gltf) => resolve(measureHead(gltf.scene)), undefined, () => { models.delete(id); reject(new Error('não carregou ' + id)); });
     }));
   }
   return models.get(id);
@@ -1305,11 +1305,11 @@ function desenhar(now, dt, t, kit) {
   { const k = L.k += ((live ? 1 : 0) - L.k) * Math.min(1, dt * 2.2), on = [...people.values()].filter((p) => p.online && p.x !== undefined);
     if (on.length) { const xs = on.map((p) => p.x), yy = on.map((p) => p.y), gx = (Math.max(...xs) + Math.min(...xs)) / 2, gy = (Math.max(...yy) + Math.min(...yy)) / 2 - 0.12, r = Math.hypot(Math.max(...xs) - Math.min(...xs), Math.max(...yy) - Math.min(...yy)) / 2 + 0.38; if (L.k < 0.02) { L.g.set(gx, gy, 0); L.raio = r; } else { L.g.x += (gx - L.g.x) * Math.min(1, dt * 3); L.g.y += (gy - L.g.y) * Math.min(1, dt * 3); L.raio += (r - L.raio) * Math.min(1, dt * 3); } }
     const quem = floor && floor.online && floor.x !== undefined ? floor : null; L.q.x += ((quem ? quem.x : L.g.x) - L.q.x) * Math.min(1, dt * 4); L.q.y += ((quem ? quem.y - 0.1 : L.g.y) - L.q.y) * Math.min(1, dt * 4);
-    L.hemi.intensity *= 1 - 0.55 * k; L.key.intensity *= 1 - 0.62 * k; L.fill.intensity *= 1 - 0.45 * k; L.rim.intensity *= 1 + 1.1 * k;
+    L.hemi.intensity *= 1 - (quality ? 0.55 : 0.35) * k; L.key.intensity *= 1 - (quality ? 0.62 : 0.25) * k; L.fill.intensity *= 1 - 0.45 * k; L.rim.intensity *= 1 + 1.1 * k;
     for (const s of [L.a, L.b]) { s.position.set(L.g.x + Math.sign(s.position.x - L.g.x || 1) * 2.2, L.g.y + 2.5, 3.4); s.target.position.copy(L.g); s.angle = Math.min(0.6, Math.atan(L.raio / 4.6) + 0.035); s.intensity = (s === L.a ? 62 : 34) * k * (1 - 0.42 * closeUp); }
     L.canhao.position.set(L.g.x * 0.5 + 0.3, L.g.y + 2.2, 3.6); L.canhao.target.position.copy(L.q); L.canhao.intensity += ((quem ? 46 * k * (1 - 0.55 * closeUp) : 0) - L.canhao.intensity) * Math.min(1, dt * 5);
     if (post.finish) post.finish.uniforms.uVignette.value = 0.5 + 0.3 * k;
-    for (const f of L.fachos) { f.visible = k > 0.02 && !calm; if (!f.visible) continue; const u = f.userData; f.position.set(L.g.x + u.lado * (L.raio + 0.55), L.g.y + 0.92, -0.42); f.rotation.z = -u.lado * 0.6 + Math.sin(t * 0.33 + u.i * 1.9) * 0.16; f.material.uniforms.uA.value = k * (0.7 - 0.42 * closeUp) * (0.8 + 0.2 * Math.sin(t * 0.9 + u.i)); } }
+    for (const f of L.fachos) { f.visible = k > 0.02 && !calm && quality === 2; if (!f.visible) continue; const u = f.userData; f.position.set(L.g.x + u.lado * (L.raio + 0.55), L.g.y + 0.92, -0.42); f.rotation.z = -u.lado * 0.6 + Math.sin(t * 0.33 + u.i * 1.9) * 0.16; f.material.uniforms.uA.value = k * (0.7 - 0.42 * closeUp) * (0.8 + 0.2 * Math.sin(t * 0.9 + u.i)); } }
   L.air.intensity += ((live ? 1.6 + Math.sin(t * 2.1) * 0.25 : 0) - L.air.intensity) * 0.1;
   if (props.mesa) L.air.position.set(props.mesa.g.position.x - 0.1, props.mesa.g.position.y + 0.3, 0.35);
   kit.glassU.uRimCol.value.copy(sky.rim).multiplyScalar(sky.rimI * 0.5); kit.glassU.uEnv.value.copy(sky.fog).lerp(WHITE, 0.45).multiplyScalar(0.55 + sky.amb);
@@ -1330,6 +1330,7 @@ let quality = 2, slow = 0, lastRaf = 0, startedAt = 0;
 try { const q = localStorage.getItem('brains-qualidade'); if (q === '0' || q === '1') quality = Number(q); else if (q === null && window.matchMedia && window.matchMedia('(pointer: coarse)').matches) quality = 1; } catch (_) { /* sem armazenamento */ }      // celular começa no nível médio
 function setQuality(q, keep) {
   quality = Math.max(0, Math.min(2, q)); slow = 0;
+  if (lights && lights.a) for (const s of [lights.a, lights.b, lights.canhao]) s.visible = quality > 0;      // no modo leve o programa só escurece o cenário, sem refletores
   if (keep) { try { localStorage.setItem('brains-qualidade', String(quality)); } catch (_) { /* sem armazenamento */ } }
   if (!renderer) return;
   post.setLevel(quality); renderer.shadowMap.enabled = quality > 0; if (sun) sun.castShadow = quality > 0;
@@ -1341,7 +1342,7 @@ debug.draw = (now) => draw(now); debug.passo = (now, dt) => viver(now, dt); debu
 function loop(now) {
   raf = requestAnimationFrame(loop);
   const gap = now - lastRaf; lastRaf = now;
-  if (!document.hidden && gap < 1000 && now - startedAt > 9000 && quality > 0) { slow = gap > 50 ? slow + gap : Math.max(0, slow - gap * 2); if (slow > 4500) setQuality(quality - 1, true); }
+  if (!document.hidden && gap < 1000 && now - startedAt > 9000 && quality > 0) { slow = gap > 38 ? slow + gap : Math.max(0, slow - gap * 2); if (slow > 5000) { setQuality(quality - 1, true); if (api.onQuality) api.onQuality(quality); } }      // abaixo de uns 26 quadros por segundo durante cinco segundos: tira efeitos sozinho
   if (now - lastDraw < 30) return;                      // no máximo uns 30 quadros por segundo
   try { draw(now); } catch (err) { if (!loop.warned) { loop.warned = true; log('quadro falhou: ' + err.message); } }
 }
@@ -1462,6 +1463,6 @@ const api = { abre, get abrindo() { return !!intro; }, canto, silaba, daSilaba, 
     const now = performance.now();
     if (directing() && !palco.on && shot && shot.subj !== p && shot.kind !== 'abertura' && now - shot.at > 2500) { const sp = shot.speaker; cut('close', p, null, now, Math.min(3200, EMO[kind].dur + 800), { move: 'push' }); shot.speaker = sp; }
   },
-  LOOKS, lookOf, cleanLook, makeLook, focus: (on) => { focusOn = !!on; }, debug, get quality() { return quality; }, setQuality: (q) => setQuality(q, true), slot, clockSlot, setProps, setShow, onShot: null, onAct: null, onLayout: null, onPalco: null, onPlateia: null, balao, tecla: () => { tecla = performance.now(); }, get palco() { return palco.on ? palco.mode : ''; }, get tvRect() { return tvRect; }, get termRect() { return termRect; }, get rola() { return state.rola; }, pause: () => { cancelAnimationFrame(raf); raf = 0; }, step: (now) => draw(now), get pose() { return mine; }, shot: (now) => { draw(now === undefined ? performance.now() : now); return canvas.toDataURL('image/jpeg', 0.88); }, CAST, mount, unmount, sync, merge, forget, onForget: null, shelf: shelfList, watch, unwatch, onPose: null, get mounted() { return !!renderer; }, get people() { return people; } };
+  LOOKS, lookOf, cleanLook, makeLook, focus: (on) => { focusOn = !!on; }, debug, get quality() { return quality; }, setQuality: (q) => setQuality(q, true), slot, clockSlot, setProps, setShow, onShot: null, onAct: null, onLayout: null, onPalco: null, onPlateia: null, onQuality: null, dicas(ms) { for (const k in props) props[k].label.classList.add('guia'); setTimeout(() => { for (const k in props) props[k].label.classList.remove('guia'); }, ms); }, balao, tecla: () => { tecla = performance.now(); }, get palco() { return palco.on ? palco.mode : ''; }, get tvRect() { return tvRect; }, get termRect() { return termRect; }, get rola() { return state.rola; }, pause: () => { cancelAnimationFrame(raf); raf = 0; }, step: (now) => draw(now), get pose() { return mine; }, shot: (now) => { draw(now === undefined ? performance.now() : now); return canvas.toDataURL('image/jpeg', 0.88); }, CAST, mount, unmount, sync, merge, forget, onForget: null, shelf: shelfList, watch, unwatch, onPose: null, get mounted() { return !!renderer; }, get people() { return people; } };
 T.cena = api;
 window.dispatchEvent(new Event('brains-cena'));

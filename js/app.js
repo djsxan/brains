@@ -1283,6 +1283,24 @@
     g.style.clipPath = `path(evenodd, "M-9 -9H${b.width + 9}V${b.height + 9}H-9z${caixa(x, y, w, h, r)}${caixa(x + (w - k) / 2, y + h, k, u * 0.12, u * 0.01)}")`;
   }
 
+  // ---------- Ajuda ----------
+  // Muita coisa mora em teclas e em objetos da bancada. Na primeira chamada o app mostra tudo uma vez; depois fica no "?".
+  const TOQUE = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+  function pintaAjuda() {
+    const q = TOQUE ? 'Toque' : 'Clique', sec = (t, linhas) => { const s = el('section'); s.append(el('h3', '', t)); const ul = el('ul'); for (const [a, b] of linhas) { const li = el('li'); li.append(el('b', '', a), el('span', '', b)); ul.append(li); } s.append(ul); return s; };
+    const blocos = [sec('Na bancada', [['Terminal', q + ' para escrever no chat sem sair da cena.'], ['TV', 'Transmite a sua tela. ' + q + ' de novo para aumentar ou diminuir.'], ['Mesa de som', 'O botão vermelho põe o programa no ar: vinheta, câmeras, plateia e debate.'], ['Caixa', 'Os arquivos da turma. O dossiê rosa avisa que chegou algo novo.'], ['Rádio', 'Música para todos, com a opção de dublar.']]),
+      sec('No seu pote', [['Microfone e fone', 'Ligam e desligam o seu som.'], ['Câmera', 'A sua cabeça copia o seu rosto. A imagem não sai do aparelho.'], ['Caretas', 'Riso, susto, choro, beijo e outras, para quando a voz não basta.'], ['Camarim', 'Troca de cabeça, cabelo, chapéu e óculos.']])];
+    if (!TOQUE) blocos.push(sec('No teclado', [['Enter', 'Escreve no chat.'], ['M', 'Dubla a música que está tocando.'], ['Esc', 'Fecha o que estiver aberto.'], ['?', 'Abre esta ajuda.'], [CARETAS.map((x) => x[2]).join(' '), 'Caretas: ' + CARETAS.map((x) => x[3].toLowerCase()).join(', ') + '.'], ['1 a 0', 'Efeitos de som, com o programa no ar.'], ['Arrastar', 'Solte um arquivo na janela para mandar à caixa.']]));
+    $('ajuda-corpo').replaceChildren(...blocos);
+  }
+  function abreAjuda(on) { const a = $('ajuda'); if (on) pintaAjuda(); a.hidden = !on; if (!on) { try { localStorage.setItem('brains-ajuda', '1'); } catch (_) { /* sem armazenamento */ } } }
+  let ajudaVista = false; try { ajudaVista = localStorage.getItem('brains-ajuda') === '1'; } catch (_) { /* sem armazenamento */ }
+  function primeiraVez() { if (ajudaVista || !room) return; ajudaVista = true; setTimeout(() => { if (!room || show.on) return; abreAjuda(true); if (T.cena && T.cena.dicas) T.cena.dicas(9000); }, 2200); }
+  function ligarAjuda() {
+    $('ajuda-btn').addEventListener('click', () => abreAjuda($('ajuda').hidden)); $('ajuda-ok').addEventListener('click', () => abreAjuda(false)); $('ajuda').addEventListener('click', (e) => { if (e.target === $('ajuda')) abreAjuda(false); });
+    addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('ajuda').hidden) return abreAjuda(false); if (e.key !== '?' || !room || e.ctrlKey || e.metaKey || (e.target && e.target.closest && e.target.closest('input, textarea, select, [contenteditable]'))) return; e.preventDefault(); abreAjuda($('ajuda').hidden); });
+  }
+
   // ---------- Debate ----------
   // Cada pessoa tem a sua vez: 3 segundos de chamada, o tempo de fala, e no fim 20 segundos de votação e o resultado.
   const D_VEZ = 3000, D_VOTO = 20000, D_FIM = 9000;
@@ -1473,6 +1491,7 @@
       const lado = r.left + r.width + 176 < innerWidth; bar.hidden = tvMini; bar.classList.toggle('lado', lado); bar.style.left = (lado ? r.left + r.width * 1.035 + 10 : r.left + r.width / 2) + 'px'; bar.style.top = (lado ? r.top : Math.min(innerHeight - 52, r.top + r.height * 1.1)) + 'px';
     };
     // Com transmissão no programa, cada divisão do quadro tem o seu lugar para a legenda e os recados.
+    T.cena.onQuality = (q) => toast(q ? 'Tirei alguns efeitos visuais para a chamada ficar fluida.' : 'Passei para o modo leve para a chamada ficar fluida. Dá para mudar nas configurações.');
     let plateiaAt = 0; T.cena.onPlateia = (k) => { const now = performance.now(); if (!show.on || !show.pl || show.brk > Date.now() || now - plateiaAt < (k === 'riso' ? 5000 : 15000)) return; plateiaAt = now; T.sons.plateia(k); };
     T.cena.onPalco = (modo) => { document.body.classList.remove('palco', 'palco-conteudo', 'palco-comenta', 'palco-canto', 'palco-mesa'); if (modo) document.body.classList.add('palco', 'palco-' + modo); if (modo === 'conteudo' || modo === 'mesa') $('gc').hidden = true; };
     // Legenda de quem está no quadro.
@@ -1508,7 +1527,7 @@
     room.peers.forEach((peer) => T.cena.merge(peer.state.shelf));   // cada aparelho conta quem já viu
     room.peers.forEach((peer) => list.push({ id: peer.id, name: peer.name, head: peer.state.head, dubla: !!peer.state.dubla, peer, track: peer.state.muted ? null : room.voiceOf(peer).track }));
     if (ensaio) for (const b of bots) list.push({ id: b.id, name: b.name, head: b.head, fake: b.fake, bot: true, dubla: dublando });
-    T.sons.carrega(); if (document.fonts && !sceneSync.fontes) { sceneSync.fontes = true; document.fonts.load("20px 'Brainshow Script'").catch(() => {}); document.fonts.load("20px 'Brainshow Caps'").catch(() => {}); }
+    primeiraVez(); T.sons.carrega(); if (document.fonts && !sceneSync.fontes) { sceneSync.fontes = true; document.fonts.load("20px 'Brainshow Script'").catch(() => {}); document.fonts.load("20px 'Brainshow Caps'").catch(() => {}); }
     $('ensaio').hidden = false; $('ensaio').textContent = ensaio ? 'Encerrar o ensaio' : 'Ensaiar com bonecos'; $('ensaio').classList.toggle('on', ensaio);
     T.cena.sync(list);
     const mine = T.cena.shelf();
@@ -1984,7 +2003,7 @@
       for (let i = o.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [o[i], o[j]] = [o[j], o[i]]; }
       $('debate-form').hidden = true; showSet({ brk: 0, deb: { t: $('deb-entrada').value.trim() || 'tema livre', o, s: Number($('deb-seg').value) || 60, t0: Date.now() + 1200 } }); $('deb-entrada').value = ''; });
     $('deb-passa').addEventListener('click', () => { const a = debAgora(); if (a && (a.fase === 'fala' || a.fase === 'vez')) showSet({ deb: { ...show.deb, t0: show.deb.t0 - a.resta + (a.fase === 'vez' ? -show.deb.s * 1000 : 0) } }); });
-    $('mesa-ui').append(mt, mp, md, mb, me); ligarLinha(); ligarCaixa();
+    $('mesa-ui').append(mt, mp, md, mb, me); ligarLinha(); ligarCaixa(); ligarAjuda();
     $('com-voltar').addEventListener('click', breakToggle);
     addEventListener('keydown', (e) => {
       if (!room || !show.on || e.ctrlKey || e.metaKey || e.altKey || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.isContentEditable) return;

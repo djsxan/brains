@@ -41,6 +41,7 @@ export function talhar(root, A) {
     const g = o.geometry; if (g.userData.talhada) { o.updateMorphTargets(); continue; }
     g.userData.talhada = true; const pos = g.attributes.position, lista = g.morphAttributes.position || (g.morphAttributes.position = []), dic = o.morphTargetDictionary || {}, nomes = Object.keys(dic).sort((a, b) => dic[a] - dic[b]);
     if (/brow/i.test(nome(o))) alisarSobrancelha(o, lista, A);
+    if (/short03/i.test(nome(o))) aparar(o, A);                      // este corte tem uma franja que caía em cima do olho
     inv.setFromMatrix4(o.matrixWorld).invert();
     for (const n of EXTRAS) {
       const a = new Float32Array(pos.count * 3); let algo = 0;
@@ -51,6 +52,15 @@ export function talhar(root, A) {
     g.morphTargetsRelative = true; if (!lista.length) delete g.morphAttributes.position;
     o.morphTargetInfluences = lista.map(() => 0); o.morphTargetDictionary = Object.fromEntries(nomes.map((n, i) => [n, i])); o.userData.nomes = nomes;
   }
+}
+// Franja acima dos olhos: o que descia além da sobrancelha, na frente do rosto, é recolhido para cima.
+function aparar(o, A) {
+  const pos = o.geometry.attributes.position, v = new THREE.Vector3(), inv = new THREE.Matrix4().copy(o.matrixWorld).invert(), teto = A.eyeY + A.eyeR + 0.014;
+  for (let i = 0; i < pos.count; i++) {
+    v.fromBufferAttribute(pos, i).applyMatrix4(o.matrixWorld); const k = suave((v.z - (A.eyeZ - 0.035)) / 0.02) * suave((A.eyeX + 0.045 - Math.abs(v.x - A.cx)) / 0.015), d = teto - v.y; if (k <= 0 || d <= 0) continue;
+    v.y += d * k * 1.1; v.z -= d * k * 0.15; v.applyMatrix4(inv); pos.setXYZ(i, v.x, v.y, v.z);
+  }
+  pos.needsUpdate = true; o.geometry.computeBoundingSphere();
 }
 // A sobrancelha é uma tirinha colada na pele; quando a testa desce, a borda de cima anda menos que a de baixo e ela virava
 // um risco. Aqui cada pedaço anda inteiro (a média dos vizinhos ao longo da tira) e um fio à frente da pele.
