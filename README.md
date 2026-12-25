@@ -8,7 +8,7 @@ Chamadas de voz em que cada pessoa é uma cabeça num pote, numa prateleira de e
 
 1. Escreva seu nome na plaquinha do seu pote, escolha a cabeça pelas setas e clique em **Entrar**. Fora da chamada você continua vendo a prateleira, sem som.
 2. O botão de paleta abre o **camarim**: cor de pele e de cabelo, óculos, chapéu, fone e bigode. **Sortear** monta um visual ao acaso.
-3. Na base do seu pote ficam microfone, fone, câmera e **Sair**. O resto está na bancada: o terminal abre o chat, a TV transmite a tela, o rádio toca música, o despertador marca a hora e o tempo de chamada.
+3. Na base do seu pote ficam microfone, fone, câmera e **Sair**. O resto está na bancada: o terminal é o chat (clique nele ou aperte Enter e escreva ali mesmo), a TV transmite a tela, o rádio toca música, o despertador marca a hora e o tempo de chamada.
 4. O botão vermelho da mesa de som põe o **programa no ar** para todos: a câmera passa a cortar sozinha, os botões coloridos (ou as teclas 1 a 0) disparam efeitos, e o botão amarelo abre o intervalo.
 
 A imagem da sua câmera nunca sai do aparelho: ela só mede o rosto, e o que os amigos recebem são alguns números (giro da cabeça, olhos, sobrancelhas).
@@ -22,13 +22,14 @@ Quem sai continua na prateleira, dormindo. O pote junta poeira depois de 3 dias 
 - `js/cena.js`: a cena. Potes, cabeças (a boca vem do som de cada pessoa, medido no próprio aparelho), objetos da bancada, arrumação das prateleiras, o diretor de cortes do programa e a leitura do rosto pela câmera (MediaPipe Face Landmarker).
 - `js/cenario.js`: o que dá o clima. A floresta é um vale em 3D (rio em degraus, árvores, paredões, vaga-lumes) filmado pela mesma câmera numa imagem pequena e desfocado, e segue a hora do dia de quem assiste. Também ficam aqui o líquido e o vidro dos potes, o letreiro de neon, as plantas e o acabamento da imagem (brilho, cor, grão).
 - O tempo lá fora também muda: em alguns períodos chove, com gotas escorrendo no vidro. Sai da data e da hora, então todos veem o mesmo. No console, `Telepatia.cena.debug.rain = 1` força a chuva e `debug.hour = 21` força a hora.
+- `js/rosto.js`: o rosto. Formas da boca tiradas da voz (ressonâncias F1 e F2, lábios fechados, chiado), leitura da câmera com ajuste ao neutro de cada pessoa, emoções, molas e formas extras esculpidas em qualquer cabeça.
 - `js/sons.js`: vinhetas e efeitos do programa, feitos por síntese. Não há arquivo de som.
 - `avatars/*.glb`: as cabeças. `models/`: o modelo de rastreio do rosto. `vendor/`: three.js, MediaPipe Tasks Vision e MQTT.js.
 - Sem etapa de build: JavaScript puro. Para rodar localmente, sirva a pasta por HTTP (`python -m http.server`).
 
 A imagem se ajusta sozinha à máquina: se os quadros por segundo caem, a cena desliga primeiro a suavização e depois o brilho e as sombras, e lembra da escolha. Para voltar ao máximo, rode `Telepatia.cena.setQuality(2)` no console.
 
-Ao publicar uma mudança, troque o valor `brains-0.21.0` no `index.html` e no `version.json` (e o `?v=` do `cenario.js` dentro de `js/cena.js`) para os navegadores buscarem os arquivos novos.
+Ao publicar uma mudança, troque o valor `brains-0.22.0` no `index.html` e no `version.json` (e o `?v=` do `cenario.js` dentro de `js/cena.js`) para os navegadores buscarem os arquivos novos.
 
 ## Créditos e licenças
 

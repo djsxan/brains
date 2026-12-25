@@ -1305,8 +1305,9 @@
 
   // ---------- Caretas ----------
   // Um rosto inteiro com um toque (ou uma tecla): vale para a minha cabeça em todas as telas.
-  const CARETAS = [['riso', '😂', 'R', 'Gargalhada'], ['sorriso', '😊', 'S', 'Sorriso'], ['surpresa', '😮', 'O', 'Surpresa'], ['raiva', '😠', 'B', 'Bravo'], ['triste', '😢', 'T', 'Triste'], ['nojo', '🤢', 'N', 'Nojo'], ['duvida', '🤨', 'D', 'Desconfiado'],
-    ['tedio', '🙄', 'E', 'Tédio'], ['lingua', '😛', 'L', 'Língua'], ['piscadela', '😉', 'P', 'Piscadela'], ['beijo', '😘', 'K', 'Beijo'], ['ai', '😖', 'A', 'Ai!'], ['susto', '😱', 'U', 'Susto'], ['sim', '👍', 'Y', 'Sim'], ['nao', '👎', 'X', 'Não']];
+  const CARETAS = [['riso', '😄', 'R', 'Riso'], ['gargalhada', '😂', 'G', 'Gargalhada'], ['sorriso', '😊', 'S', 'Sorriso'], ['surpresa', '😮', 'O', 'Surpresa'], ['raiva', '😠', 'B', 'Bravo'], ['triste', '😢', 'T', 'Triste'], ['nojo', '🤢', 'N', 'Nojo'], ['duvida', '🤨', 'D', 'Desconfiado'],
+    ['tedio', '🙄', 'E', 'Tédio'], ['lingua', '😛', 'L', 'Língua'], ['piscadela', '😉', 'P', 'Piscadela'], ['beijo', '😘', 'K', 'Beijo'], ['ai', '😖', 'A', 'Ai!'], ['susto', '😱', 'U', 'Susto'], ['sim', '👍', 'Y', 'Sim'], ['nao', '👎', 'X', 'Não'],
+    ['choro', '😭', 'C', 'Choro'], ['caraca', '🫢', 'Q', 'Queixo caído'], ['pensando', '🤔', 'H', 'Pensando'], ['deboche', '😏', 'W', 'Deboche'], ['vergonha', '😳', 'V', 'Vergonha'], ['bocejo', '🥱', 'Z', 'Bocejo'], ['zonzo', '😵‍💫', 'J', 'Zonzo']];
   function careta(kind) { if (!room || !T.cena) return; T.cena.emote(null, kind); room.sendFx({ e: kind }); }
 
   // ---------- Ensaio: bonecos para testar sozinho ----------
@@ -1314,7 +1315,7 @@
   // programa, os cortes e os efeitos sem precisar de mais ninguém. Só existem neste aparelho e somem quando alguém entra.
   let ensaio = false, botTimer = 0;
   const bots = [{ id: 'bot1', name: 'Zé Ensaio', head: 'mecanico~e1~t3', pitch: 115 }, { id: 'bot2', name: 'Dona Deixa', head: 'diplomata~c5~e3', pitch: 210 }, { id: 'bot3', name: 'Tio Teste', head: 'anciao~f1~t1', pitch: 95 }];
-  for (const b of bots) { b.at = 0; b.amp = 0; b.fake = (now) => { const d = now - b.at, j = d > 0 && d < 170 ? Math.sin(d / 170 * Math.PI) * b.amp : 0; return { jaw: j, round: j * b.round, wide: 0, tone: b.tone || 0, voiced: now }; }; }
+  for (const b of bots) { b.at = 0; b.amp = 0; b.fake = (now) => ({ ...(T.cena.daSilaba ? T.cena.daSilaba(b.sil, now - b.at, b.amp) : { jaw: 0 }), tone: b.tone || 0, voiced: now }); }
   const talk = { who: -1, until: 0, next: 0 };
   function botTick() {
     const now = performance.now();
@@ -1322,7 +1323,7 @@
       const quiet = Math.random() < 0.22; let who = Math.floor(Math.random() * bots.length); if (who === talk.who) who = (who + 1) % bots.length;
       talk.who = quiet ? -1 : who; talk.until = now + (quiet ? 900 + Math.random() * 3500 : 2200 + Math.random() * Math.random() * 16000); talk.next = now + 250;
     }
-    const say = (b, loud) => { b.at = now; b.amp = loud; b.round = Math.random() < 0.3 ? 0.5 : 0.1; b.tone = (Math.random() - 0.4) * 1.2; T.sons.fala(b.pitch * (1 + b.tone * 0.15)); };
+    const say = (b, loud) => { b.at = now; b.amp = loud; b.sil = T.cena.silaba(); b.tone = (Math.random() - 0.4) * 1.2; T.sons.fala(b.pitch * (1 + b.tone * 0.15)); };
     if (Math.random() < 0.0035 && T.cena) T.cena.emote(bots[Math.floor(Math.random() * bots.length)].id, CARETAS[Math.floor(Math.random() * CARETAS.length)][0]);      // uma careta de vez em quando
     if (talk.who >= 0 && now > talk.next) { say(bots[talk.who], 0.5 + Math.random() * 0.45); talk.next = now + (Math.random() < 0.16 ? 380 + Math.random() * 500 : 150 + Math.random() * 90); }   // sílabas, com pausas entre palavras
     if (talk.who >= 0 && Math.random() < 0.006) say(bots[(talk.who + 1 + Math.floor(Math.random() * 2)) % bots.length], 0.45);                  // um "aham" de quem ouve
@@ -1345,7 +1346,7 @@
     if (!T.cena || !T.cena.mounted) return;
     const badge = $('chat-badge');
     const chat = T.chatUi && T.chatUi.chat, canal = (T.chatUi && T.chatUi.channel) || 'geral';
-    const msgs = room && chat ? chat.list(canal).slice(-8).map((m) => ({ n: m.author === chat.me ? 'eu' : m.name || '?', t: m.text || (m.file ? 'enviou ' + (m.file.name || 'um arquivo') : '') })) : [];
+    const msgs = room && chat ? chat.list(canal).slice(-40).map((m) => ({ n: m.author === chat.me ? 'eu' : m.name || '?', t: m.text || (m.file ? 'enviou ' + (m.file.name || 'um arquivo') : '') })) : [];
     T.cena.setProps({ msgs, canal, inCall: !!room, music: $('open-music').classList.contains('on') && !!T.music.state.playing, unread: badge.hidden ? 0 : parseInt(badge.textContent, 10) || 0 });
   }
   function sceneSync() {
@@ -1426,11 +1427,11 @@
   function mime(id) {
     if (!mimes.has(id)) {
       const seed = Math.random() * 10;
+      let sil = null, at = 0;
       mimes.set(id, (now) => {
         const p = presence && presence.people.get(id), t = now / 1000 + seed;
-        if (!p || !p.speak) return { jaw: 0, round: 0, wide: 0 };
-        const phrase = Math.sin(t * 0.9) > -0.55 ? 1 : 0, jaw = phrase * Math.max(0, 0.2 + 0.6 * Math.abs(Math.sin(t * 8.3)) * (0.55 + 0.45 * Math.sin(t * 2.1)));
-        return { jaw, round: jaw * (Math.sin(t * 3.1) > 0.3 ? 0.35 : 0), wide: 0 };
+        if (p && p.speak && T.cena.silaba && Math.sin(t * 0.9) > -0.55 && (!sil || now - at > sil.dur)) { sil = T.cena.silaba(); at = now; }
+        return T.cena.daSilaba ? T.cena.daSilaba(sil, now - at, 0.75) : { jaw: 0 };
       });
     }
     return mimes.get(id);
@@ -1881,6 +1882,7 @@
     $('jar-emo').addEventListener('click', () => { box.hidden = !box.hidden; $('jar-emo').classList.toggle('on', !box.hidden); });
     addEventListener('keydown', (e) => {
       if (!room || e.ctrlKey || e.metaKey || e.altKey || e.repeat || (e.target && e.target.closest && e.target.closest('input, textarea, select, [contenteditable]'))) return;
+      if (cfg.mode === 'ptt' && e.code === cfg.pttKey) return;      // a tecla de falar manda mais que a careta
       const c = CARETAS.find((x) => x[2] === e.key.toUpperCase()); if (c) careta(c[0]);
     });
     $('tv-min').addEventListener('click', () => tvSize(true));

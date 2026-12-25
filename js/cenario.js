@@ -490,7 +490,7 @@ export function jarKit() {
         sh.uniforms.uJar = jar; sh.uniforms.uShade = shade; sh.uniforms.uUpV = up; sh.uniforms.uTint = tint || NO_TINT;
         sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uJar, uUpV; uniform vec2 uShade; uniform vec4 uTint;')
           .replace('#include <map_fragment>', '#include <map_fragment>\n  { float tl = dot(diffuseColor.rgb, vec3(0.3, 0.55, 0.15)); vec3 tc = tl * uTint.rgb * (uTint.a > 1.5 ? 2.3 : 1.35); tc = tc / (1.0 + max(tc.r, max(tc.g, tc.b)) * 0.3); diffuseColor.rgb = mix(diffuseColor.rgb, tc, min(uTint.a, 1.0)); }')
-          .replace('#include <opaque_fragment>', 'float under = clamp(dot(normal, -uUpV) * 0.5 + 0.5, 0.0, 1.0);\n  outgoingLight = mix(vec3(dot(outgoingLight, vec3(0.3, 0.6, 0.1))), outgoingLight, uShade.y) * uShade.x + diffuseColor.rgb * uJar * (0.16 + 0.95 * pow(under, 1.5));\n  #include <opaque_fragment>');
+          .replace('#include <opaque_fragment>', '#if defined( USE_COLOR ) || defined( USE_COLOR_ALPHA )\n  { float forro = smoothstep(0.25, 0.9, dot(vColor.rgb, vec3(0.333))); outgoingLight = mix(diffuseColor.rgb * 0.35, outgoingLight, forro); }\n#endif\n  float under = clamp(dot(normal, -uUpV) * 0.5 + 0.5, 0.0, 1.0);\n  outgoingLight = mix(vec3(dot(outgoingLight, vec3(0.3, 0.6, 0.1))), outgoingLight, uShade.y) * uShade.x + diffuseColor.rgb * uJar * (0.16 + 0.95 * pow(under, 1.5));\n  #include <opaque_fragment>');
       };
       material.customProgramCacheKey = () => 'brains-pote';
     },

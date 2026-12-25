@@ -232,3 +232,4 @@ body.palco-conteudo #no-ar { opacity: 0; transition: opacity .5s 1.5s; }
 body.palco-comenta #gc { left: auto; right: 14px; bottom: 14px; } body.palco-canto #gc { left: 5vw; bottom: 34px; } body.palco #gc b { font-size: clamp(16px, 1.6vw, 24px); }
 body.palco-conteudo #recado, body.palco-comenta #recado { left: 24px; right: auto; bottom: 30px; border-radius: 18px 18px 18px 5px; }
 @media (max-aspect-ratio: 1/1) { body.palco-comenta #gc, body.palco-canto #gc { left: 12px; right: auto; bottom: 26px; } body.palco #no-ar { top: 10px; } }
+#caretas { width: max-content; max-width: min(94vw, 700px); }

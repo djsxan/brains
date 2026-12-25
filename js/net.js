@@ -387,7 +387,7 @@
           // Pose do rosto (cena dos potes): chega várias vezes por segundo e não mexe no resto.
           // Evento do programa (efeito sonoro, programa no ar, intervalo): repassa ao app.
           if (data.x !== undefined) { if (this.events.onFx && data.x && typeof data.x === 'object') this.events.onFx(peer, data.x); return; }
-          if (data.f !== undefined) { peer.face = Array.isArray(data.f) ? data.f.slice(0, 28).map(Number) : null; peer.faceAt = performance.now(); return; }
+          if (data.f !== undefined) { peer.face = Array.isArray(data.f) ? data.f.slice(0, 64).map(Number) : null; peer.faceAt = performance.now(); return; }
           if (data.want) {
             const level = (v) => Math.max(0, Math.min(3, Math.floor(Number(v) || 0)));
             peer.want = { v: level(data.want.v), s: level(data.want.s), h: Math.max(0, Number(data.want.h) || 0), off: !!data.want.off };
