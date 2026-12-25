@@ -6,9 +6,9 @@ import * as THREE from '../vendor/three.module.js';
 import { GLTFLoader } from '../vendor/jsm/loaders/GLTFLoader.js';
 import { RoundedBoxGeometry } from '../vendor/jsm/geometries/RoundedBoxGeometry.js';
 import { RoomEnvironment } from '../vendor/jsm/environments/RoomEnvironment.js';
-import { createBackdrop, createPost, jarKit, createNeon, createVines, createMotes, LOOKS, parseLook, makeLook, buildExtras, weatherAt, createLamp, createXmas } from './cenario.js?v=0.22.0';
-import * as objetos from './objetos.js?v=0.22.0';
-import { USED, U, talhar, ouvir, calada, articular, Camera, daCamera, CAM, EMO, H, LIMITE, emotar as emote, sentir, molas, Mola, JEITO, silaba, daSilaba } from './rosto.js?v=0.22.0';
+import { createBackdrop, createPost, jarKit, createNeon, createVines, createMotes, LOOKS, parseLook, makeLook, buildExtras, weatherAt, createLamp, createXmas } from './cenario.js?v=0.22.1';
+import * as objetos from './objetos.js?v=0.22.1';
+import { USED, U, talhar, ouvir, calada, articular, Camera, daCamera, CAM, EMO, H, LIMITE, emotar as emote, sentir, molas, Mola, JEITO, silaba, daSilaba } from './rosto.js?v=0.22.1';
 
 const T = (window.Telepatia = window.Telepatia || {});
 const log = (text) => { if (T.log) T.log('cena', text); };
@@ -232,7 +232,7 @@ function loadModel(id) {
   if (!CAST[id]) id = 'capita';
   if (!models.has(id)) {
     models.set(id, new Promise((resolve, reject) => {
-      loader.load('avatars/' + id + '.glb?v=0.22.0', (gltf) => resolve(measureHead(gltf.scene)), undefined, () => { models.delete(id); reject(new Error('não carregou ' + id)); });
+      loader.load('avatars/' + id + '.glb?v=0.22.1', (gltf) => resolve(measureHead(gltf.scene)), undefined, () => { models.delete(id); reject(new Error('não carregou ' + id)); });
     }));
   }
   return models.get(id);
@@ -640,26 +640,27 @@ const between = ([a, b]) => a + Math.random() * (b - a);
 let swaps = [], overlap = 0, opening = false, shakeUntil = 0, shakeAmp = 0;
 const flash = new THREE.Vector4(0, 0, 0, 0), camV = new THREE.Vector3(), lookT = new THREE.Vector3();
 // ---------- programa com transmissão ----------
-// A TV sai da bancada e vira o telão: fica presa à câmera, sempre de frente, e divide o quadro com as cabeças.
+// A TV da bancada some e a imagem vira um quadro plano, sem moldura, que divide a tela com as cabeças. O objeto 3D,
+// invisível, continua dizendo onde o quadro fica.
 //   conteudo: a tela toma o quadro · comenta: tela grande e quem fala ao lado · canto: a pessoa em cheio, a tela pequena
 //   mesa: tela em cima e todo mundo embaixo, para quando a conversa esquenta
 const palco = { on: false, mode: 'conteudo', since: 0, cx: 0.5, cy: 0.5, h: 0.2, ox: 0, oy: 0, k: 0.1 };
-function quadro(mode) {               // centro e altura da imagem (a moldura sobra em volta) e a área livre das pessoas, em frações do quadro
-  const a = camera.aspect, W2H = 16 / 9, H = (larg, alt) => Math.min(alt, larg * a / W2H), base = 0.2, topo = 0.075, lado = 0.0425;
+function quadro(mode) {               // centro e altura da imagem e a área livre das pessoas, em frações do quadro
+  const a = camera.aspect, W2H = 16 / 9, H = (larg, alt) => Math.min(alt, larg * a / W2H), my = 0.028, mx = my / a;
   if (a < 1) {
-    const h = H(0.9, 0.56), hc = H(0.5, 0.3), t = 0.07;
+    const h = H(1, 0.56), hc = H(0.52, 0.3), t = 0.066;
     if (mode === 'conteudo') return { cx: 0.5, cy: 0.42, h, r: { cx: 0.5, cy: 0.82, w: 1, h: 0.34 } };
-    if (mode === 'canto') return { cx: 0.29, cy: t + hc * (topo + 0.5), h: hc, r: { cx: 0.5, cy: 0.6, w: 1, h: 0.78 } };
-    const fim = t + h * (1 + topo + base); return { cx: 0.5, cy: t + h * (topo + 0.5), h, r: { cx: 0.5, cy: (1 + fim) / 2, w: 1, h: 1 - fim } };
+    if (mode === 'canto') return { cx: 0.29, cy: t + hc / 2, h: hc, r: { cx: 0.5, cy: 0.6, w: 1, h: 0.78 } };
+    const fim = t + h; return { cx: 0.5, cy: t + h / 2, h, r: { cx: 0.5, cy: (1 + fim) / 2, w: 1, h: 1 - fim } };
   }
-  if (mode === 'conteudo') return { cx: 0.5, cy: 0.49, h: H(0.95, 0.94), r: { cx: 0.5, cy: 0.5, w: 1, h: 1 } };
-  if (mode === 'canto') { const h = H(0.3, 0.36), w = h * W2H / a; return { cx: 0.015 + w * (lado + 0.5), cy: 0.03 + h * (topo + 0.5), h, r: { cx: 0.62, cy: 0.5, w: 0.6, h: 1 } }; }
-  if (mode === 'mesa') { const h = H(0.6, 0.5), fim = 0.015 + h * (1 + topo + base); return { cx: 0.5, cy: 0.015 + h * (topo + 0.5), h, r: { cx: 0.5, cy: (1 + fim) / 2, w: 1, h: 1 - fim } }; }
-  const h = H(0.625, 0.74), w = h * W2H / a, fim = 0.012 + w * (1 + 2 * lado); return { cx: 0.012 + w * (lado + 0.5), cy: 0.47, h, r: { cx: (1 + fim) / 2, cy: 0.5, w: 1 - fim, h: 1 } };
+  if (mode === 'conteudo') return { cx: 0.5, cy: 0.5, h: H(1, 1), r: { cx: 0.5, cy: 0.5, w: 1, h: 1 } };
+  if (mode === 'canto') { const h = H(0.32, 0.38), w = h * W2H / a; return { cx: mx + w / 2, cy: my + h / 2, h, r: { cx: 0.62, cy: 0.5, w: 0.6, h: 1 } }; }
+  if (mode === 'mesa') { const h = H(0.7, 0.6), fim = my + h; return { cx: 0.5, cy: my + h / 2, h, r: { cx: 0.5, cy: (1 + fim) / 2, w: 1, h: 1 - fim } }; }
+  const h = H(0.69, 0.94), w = h * W2H / a, fim = mx + w; return { cx: mx + w / 2, cy: 0.5, h, r: { cx: (1 + fim) / 2, cy: 0.5, w: 1 - fim, h: 1 } };
 }
 const area = () => (palco.on ? quadro(palco.mode).r : { cx: 0.5, cy: 0.5, w: 1, h: 1 });
 function vai(mode, now) { if (palco.mode === mode && palco.on) return; palco.mode = mode; palco.since = now; if (api.onPalco) api.onPalco(mode); }
-function sairPalco() { if (!palco.on) return; palco.on = false; if (camera) camera.clearViewOffset(); if (props.tv) props.tv.g.quaternion.identity(); shot = null; if (api.onPalco) api.onPalco(''); arrange(); }
+function sairPalco() { if (!palco.on) return; palco.on = false; if (camera) camera.clearViewOffset(); if (props.tv) { props.tv.g.quaternion.identity(); props.tv.g.visible = true; } shot = null; if (api.onPalco) api.onPalco(''); arrange(); }
 const comTela = () => state.palco && show.on && !show.brk;
 function cut(kind, p, q, now, dur, opt = {}) {
   const t12 = Math.tan(THREE.MathUtils.degToRad(12)), R = area(), aspect = camera.aspect * R.w / R.h;
@@ -805,7 +806,7 @@ function emCena(now, dt) {
   palco.k = Math.min(1, dt * 5.5);
   if (palco.on) {
     const Q = quadro(palco.mode), k = palco.k; palco.cx += (Q.cx - palco.cx) * k; palco.cy += (Q.cy - palco.cy) * k; palco.h += (Q.h - palco.h) * k;
-    naFrente(props.tv.g, palco.cx, palco.cy, palco.h, objetos.TV.sh, props.tv.screen.position.y, 0.1062, 0.42, 1); props.tv.stand.visible = false;
+    naFrente(props.tv.g, palco.cx, palco.cy, palco.h, objetos.TV.sh, props.tv.screen.position.y, 0.1062, 0.42, 1); props.tv.g.visible = false;
   }
   // o terminal vem para perto quando estou escrevendo
   frente += ((state.digita ? 1 : 0) - frente) * Math.min(1, dt * 7); if (frente < 0.004) frente = 0;

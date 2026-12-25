@@ -233,3 +233,7 @@ body.palco-comenta #gc { left: auto; right: 14px; bottom: 14px; } body.palco-can
 body.palco-conteudo #recado, body.palco-comenta #recado { left: 24px; right: auto; bottom: 30px; border-radius: 18px 18px 18px 5px; }
 @media (max-aspect-ratio: 1/1) { body.palco-comenta #gc, body.palco-canto #gc { left: 12px; right: auto; bottom: 26px; } body.palco #no-ar { top: 10px; } }
 #caretas { width: max-content; max-width: min(94vw, 700px); }
+/* no programa a transmissão é um quadro plano */
+body.palco #grid .tile, body.palco #grid .tile::after { border-radius: 14px; } body.palco #grid .tile { box-shadow: 0 0 0 1px rgba(255, 255, 255, .16), 0 26px 70px -18px rgba(0, 0, 0, .8); transition: border-radius .4s; }
+body.palco-conteudo #grid .tile, body.palco-conteudo #grid .tile::after { border-radius: 0; } body.palco-conteudo #grid .tile { box-shadow: none; }
+@media (max-aspect-ratio: 1/1) { body.palco-comenta #grid .tile, body.palco-mesa #grid .tile { border-radius: 0; } }
