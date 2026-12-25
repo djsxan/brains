@@ -23,6 +23,7 @@ Quem sai continua na prateleira, dormindo. O pote junta poeira depois de 3 dias 
 - `js/cenario.js`: o que dá o clima. A floresta é um vale em 3D (rio em degraus, árvores, paredões, vaga-lumes) filmado pela mesma câmera numa imagem pequena e desfocado, e segue a hora do dia de quem assiste. Também ficam aqui o líquido e o vidro dos potes, o letreiro de neon, as plantas e o acabamento da imagem (brilho, cor, grão).
 - O tempo lá fora também muda: em alguns períodos chove, com gotas escorrendo no vidro. Sai da data e da hora, então todos veem o mesmo. No console, `Telepatia.cena.debug.rain = 1` força a chuva e `debug.hour = 21` força a hora.
 - `js/rosto.js`: o rosto. Formas da boca tiradas da voz (ressonâncias F1 e F2, lábios fechados, chiado), leitura da câmera com ajuste ao neutro de cada pessoa, emoções, molas e formas extras esculpidas em qualquer cabeça.
+- Debate (no programa): um tema, um tempo igual para cada pessoa com cronômetro e gongo, votação e vencedor. Tudo sai do relógio, então os aparelhos ficam iguais sem servidor. Quem põe o programa no ar é o apresentador e abre a vinheta.
 - Caixa de arquivos: a caixa de papelão da bancada guarda tudo o que a turma manda (até 100 MB por arquivo, direto entre os computadores). Arrastar um arquivo para a janela manda para a caixa.
 - `js/canto.js`: a dublagem da música (pelo som da rádio, pela letra com tempo ou de improviso).
 - `js/sons.js`: vinhetas e efeitos do programa, feitos por síntese. Não há arquivo de som.
@@ -31,7 +32,7 @@ Quem sai continua na prateleira, dormindo. O pote junta poeira depois de 3 dias 
 
 A imagem se ajusta sozinha à máquina: se os quadros por segundo caem, a cena desliga primeiro a suavização e depois o brilho e as sombras, e lembra da escolha. Para voltar ao máximo, rode `Telepatia.cena.setQuality(2)` no console.
 
-Ao publicar uma mudança, troque o valor `brains-0.25.0` no `index.html` e no `version.json` (e o `?v=` do `cenario.js` dentro de `js/cena.js`) para os navegadores buscarem os arquivos novos.
+Ao publicar uma mudança, troque o valor `brains-0.26.0` no `index.html` e no `version.json` (e o `?v=` do `cenario.js` dentro de `js/cena.js`) para os navegadores buscarem os arquivos novos.
 
 ## Créditos e licenças
 

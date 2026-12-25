@@ -30,7 +30,7 @@
     s.connect(f).connect(g).connect(dest || out); s.start(t, Math.random()); s.stop(t + dur + 0.05);
   }
   const faixas = {}; let abertura = null;
-  function carrega() { audio(); for (const id of ['vinheta', 'volta']) if (!faixas[id]) { faixas[id] = 'indo'; fetch('sons/' + id + '.mp3?v=0.25.0').then((r) => (r.ok ? r.arrayBuffer() : Promise.reject())).then((b) => ctx.decodeAudioData(b)).then((b) => { faixas[id] = b; }).catch(() => { faixas[id] = null; }); } }
+  function carrega() { audio(); for (const id of ['vinheta', 'volta']) if (!faixas[id]) { faixas[id] = 'indo'; fetch('sons/' + id + '.mp3?v=0.26.0').then((r) => (r.ok ? r.arrayBuffer() : Promise.reject())).then((b) => ctx.decodeAudioData(b)).then((b) => { faixas[id] = b; }).catch(() => { faixas[id] = null; }); } }
   function gravada(id, t) {
     const b = faixas[id]; if (!b || !b.duration) return false; if (abertura) { try { abertura.g.gain.setTargetAtTime(0.0001, t, 0.08); } catch (_) { /* já parou */ } }
     const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = b; g.gain.value = 0.62; s.connect(g).connect(ctx.destination); s.start(t); abertura = { s, g }; s.onended = () => { if (abertura && abertura.s === s) abertura = null; }; return true;
@@ -104,6 +104,8 @@
     mudo: () => false,                                   // o app troca por "estou com o fone desligado?"
     toca(id) { const fx = FX[id]; if (!fx || T.sons.mudo()) return; try { fx.toca(audio().currentTime + 0.03); } catch (_) { /* som não é essencial */ } },
     intervalo, carrega,
+    // Sinais do debate: o gongo de cada vez e o tique dos últimos segundos.
+    sinal(k) { if (T.sons.mudo()) return; try { const t = audio().currentTime + 0.03; if (k === 'tique') tone('square', 1040, t, 0.06, 0.16); else for (const at of [0, 0.3]) { tone('sine', 1318, t + at, 1.3, 0.42); tone('sine', 1976, t + at, 0.8, 0.2); tone('triangle', 659, t + at, 0.5, 0.2); } } catch (_) { /* som não é essencial */ } },
     // A plateia do programa: os mesmos sons, bem mais baixos e ao fundo.
     plateia(k) { const fx = FX[k === 'riso' ? 'risada' : 'aplausos']; if (T.sons.mudo()) return; try { const t = audio().currentTime + 0.05, real = out, g = ctx.createGain(), f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 3200; g.gain.value = k === 'riso' ? 0.34 : 0.26; g.connect(f).connect(real); out = g; try { fx.toca(t); } finally { out = real; } } catch (_) { /* som não é essencial */ } },
     // A abertura inteira (11 s). Devolve false quando só há a versão sintetizada.

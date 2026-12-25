@@ -1211,7 +1211,11 @@
   // O estado vai com um número de versão: vale sempre o mais novo, e quem chega depois copia de quem já está.
   let show = { v: 0, on: false, brk: 0, pl: false }, brkTimer = 0, adTimer = 0;
   // O que vai e vem pela rede sobre o programa, sempre conferido: versão, no ar, intervalo, plateia.
-  const showDe = (s) => ({ v: Number(s.v) || 0, on: !!s.on, brk: s.on ? Number(s.brk) || 0 : 0, pl: !!s.pl });
+  const showDe = (s) => ({ v: Number(s.v) || 0, on: !!s.on, brk: s.on ? Number(s.brk) || 0 : 0, pl: !!s.pl, host: s.on && typeof s.host === 'string' ? s.host.slice(0, 40) : '', deb: s.on ? debDe(s.deb) : null });
+  // Debate: tema, ordem de quem fala, segundos por pessoa e a hora em que começou. Todo o resto sai do relógio, igual em todos os aparelhos.
+  function debDe(d) { if (!d || typeof d !== 'object') return null; const o = Array.isArray(d.o) ? d.o.filter((x) => typeof x === 'string').slice(0, 12).map((x) => x.slice(0, 40)) : [], t0 = Number(d.t0) || 0; return o.length && t0 ? { t: String(d.t || '').slice(0, 90), o, s: Math.max(15, Math.min(180, Number(d.s) || 60)), t0 } : null; }
+  const loc = (id) => (room && id === room.id ? 'me' : id);                              // na cena, eu sou sempre 'me'
+  function nomeDe(id) { if (room && id === room.id) return cfg.name || 'Você'; const p = room && room.peers.get(id); if (p) return p.name; const b = bots.find((x) => x.id === id); return b ? b.name : 'alguém'; }
   const ADS = [
     ['Água de Pote Premium', 'A mesma água. Há trinta dias. Agora num tom dourado que só o tempo dá.', 'Não beba.'],
     ['Tira-Pó Turbo', 'Seu amigo sumiu e o pote dele já parece um sótão? Uma passada e ele volta a ser só ausente.', 'Não devolve o amigo.'],
@@ -1228,7 +1232,7 @@
     if (show.on && T.mostraMesa && !document.body.classList.contains('programa')) T.mostraMesa(4500);
     document.body.classList.toggle('programa', show.on);
     $('no-ar').hidden = !show.on; $('mesa-ui').hidden = !show.on; if (!show.on) $('gc').hidden = true;
-    if (T.cena) { T.cena.setShow({ on: show.on, brk: inBreak }); if (was.on !== show.on && tvList.length) { if (show.on) tvMini = false; setTimeout(sceneSync); } }
+    if (T.cena) { T.cena.setShow({ on: show.on, brk: inBreak, host: show.host ? loc(show.host) : '' }); if (was.on !== show.on && tvList.length) { if (show.on) tvMini = false; setTimeout(sceneSync); } }
     clearTimeout(brkTimer); clearInterval(adTimer);
     $('comercial').hidden = !inBreak;
     if (inBreak) {
@@ -1244,12 +1248,13 @@
       const wasBreak = was.brk > Date.now() - 1500;
       if (show.on && !was.on) { T.sons.abre(); T.music.abafar(11500); if (T.cena && T.cena.abre) T.cena.abre(); card(); } else if (show.on && !inBreak && wasBreak) T.sons.toca('volta'); else if (!show.on && was.on) T.sons.toca('volta');
     }
+    debLiga(); $('mesa-deb').textContent = show.deb ? 'Encerrar debate' : 'Debate'; if (!show.on) $('debate-form').hidden = true;
     $('mesa-brk').textContent = inBreak ? 'Voltar do intervalo' : 'Intervalo'; $('mesa-pl').textContent = show.pl ? 'Plateia: ligada' : 'Plateia: desligada'; $('mesa-pl').classList.toggle('on', show.pl);
   }
   // A cartela acompanha a música da abertura: faixas de cinema, fachos de luz e o nome no acorde final.
   let cartaz = 0;
   function card() {
-    const c = $('cartela'), nomes = [cfg.name || '']; if (room) room.peers.forEach((peer) => nomes.push(peer.name)); if (ensaio) for (const b of bots) nomes.push(b.name);
+    const c = $('cartela'), eu = room && show.host === room.id, nomes = eu ? [] : [cfg.name || '']; if (room) room.peers.forEach((peer) => { if (peer.id !== show.host) nomes.push(peer.name); }); if (ensaio) for (const b of bots) nomes.push(b.name);      // o apresentador abre a vinheta; a cartela é dos convidados
     const lista = [...new Set(nomes.map((n) => String(n || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt-BR')), vai = lista.length > 6 ? [...lista.slice(0, 5), 'mais ' + (lista.length - 5)] : lista;      // em ordem alfabética: a mesma cartela para todos
     const com = document.createElement('span'), quem = document.createElement('span'); com.className = 'com'; com.textContent = 'com'; quem.textContent = new Intl.ListFormat('pt-BR', { style: 'long', type: 'conjunction' }).format(vai); $('cartela-com').replaceChildren(...(vai.length ? [com, quem] : []));
     c.hidden = false; c.classList.remove('entra'); void c.offsetWidth; c.classList.add('entra'); document.body.classList.add('abrindo'); clearTimeout(cartaz);
@@ -1261,7 +1266,7 @@
     const next = Object.assign({}, show, patch, { v: Math.max(show.v, Date.now()) + 1 });
     showApply(next, true); room.setState({ show: { ...show } }); room.sendFx({ show: { ...show } });
   }
-  const showToggle = () => showSet({ on: !show.on, brk: 0 });
+  const showToggle = () => showSet({ on: !show.on, brk: 0, deb: null, host: !show.on && room ? room.id : '' });      // quem põe no ar é o apresentador
   const breakToggle = () => { if (show.on) showSet({ brk: show.brk > Date.now() ? 0 : Date.now() + 60000 }); };
   function sfx(id) { if (!room) return; T.sons.toca(id); if (T.cena) T.cena.fx(id); room.sendFx({ s: id }); }
   function showFx(peer, x) {
@@ -1276,6 +1281,44 @@
     const b = g.getBoundingClientRect(), u = tr.width / 0.398, x = tr.left - b.left - u * 0.031, y = tr.top - b.top - u * 0.031, w = u * 0.46, h = u * 0.262, r = u * 0.05, k = u * 0.42;
     const caixa = (X, Y, W, H, R) => `M${X + R} ${Y}h${W - 2 * R}a${R} ${R} 0 0 1 ${R} ${R}v${H - 2 * R}a${R} ${R} 0 0 1 ${-R} ${R}h${2 * R - W}a${R} ${R} 0 0 1 ${-R} ${-R}v${2 * R - H}a${R} ${R} 0 0 1 ${R} ${-R}z`;
     g.style.clipPath = `path(evenodd, "M-9 -9H${b.width + 9}V${b.height + 9}H-9z${caixa(x, y, w, h, r)}${caixa(x + (w - k) / 2, y + h, k, u * 0.12, u * 0.01)}")`;
+  }
+
+  // ---------- Debate ----------
+  // Cada pessoa tem a sua vez: 3 segundos de chamada, o tempo de fala, e no fim 20 segundos de votação e o resultado.
+  const D_VEZ = 3000, D_VOTO = 20000, D_FIM = 9000;
+  let debTimer = 0, debEra = '', meuVoto = null, debSeg = -1;
+  function debAgora() {
+    const d = show.deb; if (!d || !show.on || show.brk > Date.now()) return null; const e = Date.now() - d.t0, volta = D_VEZ + d.s * 1000, n = d.o.length;
+    if (e < 0) return { fase: 'vez', i: 0, resta: D_VEZ - e };
+    if (e < n * volta) { const i = Math.floor(e / volta), x = e - i * volta; return x < D_VEZ ? { fase: 'vez', i, resta: D_VEZ - x } : { fase: 'fala', i, resta: volta - x }; }
+    const v = e - n * volta; return v < D_VOTO ? { fase: 'voto', resta: D_VOTO - v } : v < D_VOTO + D_FIM ? { fase: 'fim', resta: D_VOTO + D_FIM - v } : null;
+  }
+  function apura() {
+    const d = show.deb, c = new Map(d.o.map((id) => [id, 0])), soma = (v) => { if (v && typeof v === 'object' && Number(v.d) === d.t0 && c.has(v.q)) c.set(v.q, c.get(v.q) + 1); };
+    soma(meuVoto); if (room) room.peers.forEach((p) => soma(p.state.voto)); if (ensaio) bots.forEach((b, i) => soma({ d: d.t0, q: d.o[(Math.floor(d.t0 / 1000) + i * 5) % d.o.length] }));
+    const max = Math.max(...c.values()); return { c, max, quem: max > 0 ? d.o.filter((id) => c.get(id) === max) : [] };
+  }
+  function debLiga() { clearInterval(debTimer); debTimer = 0; if (show.deb && show.on) { debTimer = setInterval(debTick, 200); debTick(); } else { debEra = ''; $('debate').hidden = true; if (T.cena) T.cena.setShow({ vez: null }); } }
+  function debTick() {
+    const a = debAgora(), box = $('debate'), d = show.deb; box.hidden = !a;
+    if (!a) { if (debEra) { debEra = ''; if (T.cena) T.cena.setShow({ vez: null }); } if (d && Date.now() > d.t0 + d.o.length * (D_VEZ + d.s * 1000) + D_VOTO + D_FIM) { show.deb = null; clearInterval(debTimer); $('mesa-deb').textContent = 'Debate'; } return; }
+    const chave = a.fase + (a.i === undefined ? '' : a.i), vez = a.i === undefined ? '' : d.o[a.i], seg = Math.ceil(a.resta / 1000), lista = new Intl.ListFormat('pt-BR', { style: 'long', type: 'conjunction' });
+    if (chave !== debEra) {
+      debEra = chave; box.dataset.fase = a.fase; $('deb-tema').textContent = d.t; $('deb-votos').replaceChildren();
+      if (a.fase === 'vez') { T.sons.sinal('gongo'); if (T.cena) T.cena.setShow({ vez: loc(vez) }); $('deb-quem').textContent = 'Vez de ' + nomeDe(vez); }
+      else if (a.fase === 'fala') $('deb-quem').textContent = nomeDe(vez);
+      else if (a.fase === 'voto') {
+        T.sons.sinal('gongo'); if (T.cena) T.cena.setShow({ vez: null }); $('deb-quem').textContent = 'Quem venceu?';
+        $('deb-votos').replaceChildren(...d.o.filter((id) => !room || id !== room.id).map((id) => { const b = el('button', 'btn small', nomeDe(id)); b.type = 'button'; b.addEventListener('click', () => { meuVoto = { d: d.t0, q: id }; if (room) room.setState({ voto: meuVoto }); for (const x of $('deb-votos').children) x.classList.toggle('on', x === b); }); return b; }));
+      } else {
+        const r = apura(); $('deb-quem').textContent = r.quem.length === 1 ? 'Venceu: ' + nomeDe(r.quem[0]) : r.quem.length ? 'Empate: ' + lista.format(r.quem.map(nomeDe)) : 'Ninguém votou';
+        if (r.quem.length) { T.sons.toca('aplausos'); if (T.cena) for (const id of d.o) T.cena.emote(loc(id), r.quem.includes(id) ? (r.quem.length === 1 ? 'gargalhada' : 'sorriso') : ['choro', 'tedio', 'triste', 'deboche'][Math.floor(Math.random() * 4)]); } else T.sons.toca('grilos');
+      }
+    }
+    $('deb-tempo').textContent = a.fase === 'fim' ? '' : Math.floor(seg / 60) + ':' + String(seg % 60).padStart(2, '0'); box.classList.toggle('acabando', a.fase === 'fala' && seg <= 10);
+    $('deb-barra').style.transform = 'scaleX(' + (a.fase === 'fala' ? a.resta / (d.s * 1000) : a.fase === 'voto' ? a.resta / D_VOTO : 1).toFixed(3) + ')';
+    $('deb-passa').hidden = !(a.fase === 'fala' || a.fase === 'vez') || !room || !(vez === room.id || show.host === room.id || !room.peers.has(vez));
+    if (a.fase === 'fala' && seg <= 5 && seg !== debSeg) T.sons.sinal('tique'); debSeg = seg;
   }
 
   // ---------- Caixa de arquivos ----------
@@ -1436,7 +1479,7 @@
     T.cena.onShot = (kind, name, off) => {
       const g = $('gc'), showIt = show.on && kind !== 'aberto' && kind !== 'fora' && kind !== 'mesa' && !!name;
       g.hidden = !showIt; if (!showIt) return;
-      g.firstChild.textContent = name; g.lastChild.textContent = T.cena.abrindo ? 'esta noite no Brainshow' : off ? 'ausente, direto do pote' : kind === 'reacao' ? 'ouvindo' : kind === 'dupla' ? 'com a palavra' : 'ao vivo';
+      g.firstChild.textContent = name; const anf = show.host && name === nomeDe(show.host); g.lastChild.textContent = T.cena.abrindo ? (anf ? 'o seu anfitrião' : 'esta noite no Brainshow') : anf && kind !== 'reacao' ? 'apresentação' : off ? 'ausente, direto do pote' : kind === 'reacao' ? 'ouvindo' : kind === 'dupla' ? 'com a palavra' : 'ao vivo';
       g.classList.remove('entra'); void g.offsetWidth; g.classList.add('entra');
     };
     if (!T.cena.clockSlot.firstChild) { const t = el('span', 'clock-call'); t.dataset.callTime = ''; T.cena.clockSlot.append(t); }
@@ -1935,7 +1978,13 @@
     mt.addEventListener('click', () => { modo = (modo + 1) % 3; mt.textContent = MODOS[modo][1]; if (T.cena) T.cena.setProps({ modo: MODOS[modo][0] }); });
     // plateia: risadas e palmas ao fundo, só quando a turma quiser. Desligada, o programa é só a conversa.
     const mp = el('button', 'mesa-btn', 'Plateia: desligada'); mp.id = 'mesa-pl'; mp.type = 'button'; mp.title = 'Risadas e palmas ao fundo quando alguém ri ou empolga'; mp.addEventListener('click', () => showSet({ pl: !show.pl }));
-    $('mesa-ui').append(mt, mp, mb, me); ligarLinha(); ligarCaixa();
+    const md = el('button', 'mesa-btn', 'Debate'); md.id = 'mesa-deb'; md.type = 'button'; md.title = 'Um tema, um minuto para cada um, e a turma vota em quem venceu';
+    md.addEventListener('click', () => { if (show.deb) return showSet({ deb: null }); const f = $('debate-form'); f.hidden = !f.hidden; if (!f.hidden) $('deb-entrada').focus(); });
+    $('debate-form').addEventListener('submit', (e) => { e.preventDefault(); if (!room) return; const o = [room.id]; room.peers.forEach((p) => o.push(p.id)); if (ensaio) for (const b of bots) o.push(b.id);
+      for (let i = o.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [o[i], o[j]] = [o[j], o[i]]; }
+      $('debate-form').hidden = true; showSet({ brk: 0, deb: { t: $('deb-entrada').value.trim() || 'tema livre', o, s: Number($('deb-seg').value) || 60, t0: Date.now() + 1200 } }); $('deb-entrada').value = ''; });
+    $('deb-passa').addEventListener('click', () => { const a = debAgora(); if (a && (a.fase === 'fala' || a.fase === 'vez')) showSet({ deb: { ...show.deb, t0: show.deb.t0 - a.resta + (a.fase === 'vez' ? -show.deb.s * 1000 : 0) } }); });
+    $('mesa-ui').append(mt, mp, md, mb, me); ligarLinha(); ligarCaixa();
     $('com-voltar').addEventListener('click', breakToggle);
     addEventListener('keydown', (e) => {
       if (!room || !show.on || e.ctrlKey || e.metaKey || e.altKey || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.isContentEditable) return;

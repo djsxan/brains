@@ -6,10 +6,10 @@ import * as THREE from '../vendor/three.module.js';
 import { GLTFLoader } from '../vendor/jsm/loaders/GLTFLoader.js';
 import { RoundedBoxGeometry } from '../vendor/jsm/geometries/RoundedBoxGeometry.js';
 import { RoomEnvironment } from '../vendor/jsm/environments/RoomEnvironment.js';
-import { createBackdrop, createPost, jarKit, createNeon, createVines, createMotes, LOOKS, parseLook, makeLook, buildExtras, weatherAt, createLamp, createXmas } from './cenario.js?v=0.25.0';
-import * as objetos from './objetos.js?v=0.25.0';
-import { USED, U, talhar, ouvir, calada, articular, Camera, daCamera, CAM, EMO, H, LIMITE, emotar as emote, sentir, molas, Mola, JEITO, silaba, daSilaba } from './rosto.js?v=0.25.0';
-import { canto } from './canto.js?v=0.25.0';
+import { createBackdrop, createPost, jarKit, createNeon, createVines, createMotes, LOOKS, parseLook, makeLook, buildExtras, weatherAt, createLamp, createXmas } from './cenario.js?v=0.26.0';
+import * as objetos from './objetos.js?v=0.26.0';
+import { USED, U, talhar, ouvir, calada, articular, Camera, daCamera, CAM, EMO, H, LIMITE, emotar as emote, sentir, molas, Mola, JEITO, silaba, daSilaba } from './rosto.js?v=0.26.0';
+import { canto } from './canto.js?v=0.26.0';
 
 const T = (window.Telepatia = window.Telepatia || {});
 const log = (text) => { if (T.log) T.log('cena', text); };
@@ -233,7 +233,7 @@ function loadModel(id) {
   if (!CAST[id]) id = 'capita';
   if (!models.has(id)) {
     models.set(id, new Promise((resolve, reject) => {
-      loader.load('avatars/' + id + '.glb?v=0.25.0', (gltf) => resolve(measureHead(gltf.scene)), undefined, () => { models.delete(id); reject(new Error('não carregou ' + id)); });
+      loader.load('avatars/' + id + '.glb?v=0.26.0', (gltf) => resolve(measureHead(gltf.scene)), undefined, () => { models.delete(id); reject(new Error('não carregou ' + id)); });
     }));
   }
   return models.get(id);
@@ -620,7 +620,8 @@ let shot = null, lastFloor = null, floorSince = 0, lastSpeaker = null;
 const directing = () => show.on && !show.brk && !state.big && !!camera;
 function setShow(patch) {
   if (patch.on === false || patch.brk) intro = null;
-  const was = directing(), wasOn = show.on; Object.assign(show, patch); paintSign();
+  const was = directing(), wasOn = show.on, vez = show.vez; Object.assign(show, patch); paintSign();
+  if (show.vez && show.vez !== vez && directing() && !palco.on && !intro) { const q = people.get(show.vez); if (q && q.online) { cut('medio', q, null, performance.now(), 7000, { move: 'push' }); shot.speaker = q; lastSpeaker = q; } }
   if (show.on && !wasOn) opening = true;                 // o programa começa com a câmera descendo do letreiro
   if (was !== directing()) { shot = null; if (!directing() && camera) { camera.position.copy(wide.pos); camera.lookAt(wide.look); if (api.onShot) api.onShot('fora', '', false); arrange(); } }
 }
@@ -672,7 +673,7 @@ const comTela = () => state.palco && show.on && !show.brk && !intro;
 // prateleira, acorde final com todo mundo. Tempos em ms, medidos na partitura.
 const MARCA = { tema: 1304, breque: 6521, golpes: [6848, 7065, 7391], final: 7826, pa: 9783, fim: 11000 };
 let intro = null, geralLado = 1;
-function abre() { const l = [...people.values()].filter((p) => p.online); for (let i = l.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [l[i], l[j]] = [l[j], l[i]]; } intro = { at: performance.now(), l: l.slice(0, 4), fase: '', luz: 0 }; shot = null; }
+function abre() { const l = [...people.values()].filter((p) => p.online); for (let i = l.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [l[i], l[j]] = [l[j], l[i]]; } { const h = l.findIndex((p) => p.id === show.host); if (h > 0) l.unshift(l.splice(h, 1)[0]); } intro = { at: performance.now(), l: l.slice(0, 4), fase: '', luz: 0 }; shot = null; }
 function dirigeAbertura(now) {
   const e = now - intro.at; if (e > MARCA.fim || !intro.l.length) { intro = null; cut('aberto', null, null, now, 2600); shot.speaker = null; return false; }
   const n = intro.l.length, i = Math.min(n - 1, Math.floor((e - MARCA.tema) / ((MARCA.breque - MARCA.tema) / n))), fase = e < MARCA.tema ? 'letreiro' : e < MARCA.breque ? 'p' + i : e < MARCA.final ? 'breque' : 'final';
@@ -1177,6 +1178,7 @@ function draw(now) {
   for (const p of people.values()) if (p.online && voz(p) > 0.12 && (!loud || voz(p) > voz(loud))) loud = p;
   if (loud) { if (!floor || floor === loud || voz(loud) > voz(floor) + 0.25) floor = loud; floorAt = now; }
   else if (floor && (now - floorAt > 1400 || !people.has(floor.id))) floor = null;
+  if (show.vez) { const q = people.get(show.vez); if (q && q.online) { floor = q; floorAt = now; } }      // no debate, a palavra é de quem está na vez
   const t = now / 1000, kit = parts().kit;
   kit.time.value = t;
   // Cabeça dormindo ou fora da chamada mexe pouco: atualiza um quadro a cada três.
