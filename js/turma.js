@@ -2,7 +2,7 @@
 // abrem com a senha da turma, digitada uma vez em cada aparelho ou trazida por um link (#turma=...). A senha nunca é
 // enviada: a parte depois do # não sai do navegador, e o que fica guardado é a chave derivada dela.
 (() => {
-  const T = (window.Telepatia = window.Telepatia || {}), LUGAR = 'brains-turma', V = '?v=0.23.2', IT = 600000;
+  const T = (window.Telepatia = window.Telepatia || {}), LUGAR = 'brains-turma', V = '?v=0.24.0', IT = 600000;
   let key = null, lista = {}, abrindo = null; const ouvintes = new Set();
   const b64 = (u) => btoa(String.fromCharCode(...new Uint8Array(u))), un = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
   const pega = async (nome) => { const r = await fetch('turma/' + nome + V); if (!r.ok) throw new Error('não achei ' + nome); return new Uint8Array(await r.arrayBuffer()); };
