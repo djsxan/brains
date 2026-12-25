@@ -13,7 +13,7 @@
     echo: true, noise: true, agc: true,
     quality: '720', mirror: true, avatar: '', miniChat: false, camPos: { x: 0.02, y: 0.04 }, screenQuality: '1080', phoneTuned: false,
     turn: { url: '', user: '', pass: '' },
-    volumes: {}, musicVol: 40, youtubeKey: '', buffer: 200, autoReplay: false, antiFeedback: true,
+    volumes: {}, musicVol: 40, youtubeKey: '', buffer: 200, antiFeedback: true,
   };
 
   let cfg = Object.assign({}, DEFAULTS);
@@ -648,7 +648,6 @@
       if (!resumeId) resumeId = '';
       const chat = T.chatUi.start(code, { onPeer: (id) => T.music.hello(id), onOther: (id, data) => {
         if (data.t === 'music') T.music.receive(data);
-        else if (String(data.t).startsWith('replay')) T.recovery.receive(id, data);
       } });
       room = new T.Room(code, {
         name,
@@ -697,7 +696,6 @@
     stopAppAudio();
     T.chatUi.stop();
     T.music.reset();
-    T.recovery.reset();
     T.fallback.reset();
     if (room) room.leave();
     room = null;
@@ -709,7 +707,7 @@
     audios.forEach((a, id) => { a.srcObject = null; mic.dropVoice(id); });
     audios.clear();
     tiles.clear();
-    watching.clear();
+    watching.clear(); dispensadas.clear();
     rows.clear();
     $('grid').replaceChildren();
     $('members').replaceChildren();
@@ -729,7 +727,7 @@
   function chip(p) {
     const li = el('li', 'who-chip');
     const av = el('span', 'avatar');
-    if (WHO.some((w) => w[0] && w[0] === baseOf(p.avatar))) { const img = el('img'); img.src = 'avatars/thumbs/' + baseOf(p.avatar) + '.jpg'; img.alt = ''; av.append(img); }
+    if (WHO.some((w) => w[0] && w[0] === baseOf(p.avatar))) { const img = el('img'); img.src = fotoDe(baseOf(p.avatar)); img.alt = ''; av.append(img); }
     else paintAvatar(av, p.name, '');
     li.append(av, el('span', '', p.name + (p.me ? ' (você)' : '')));
     return li;
@@ -856,10 +854,12 @@
     if (peer.state.app && peer.connection === 'connected') playTrack(peer.id + MUSIC, peer.app);
     applyVolume(peer);
   }
-  // A transmissão de um amigo chega fechada: só abre quando eu clico em "Assistir".
+  // A transmissão de um amigo abre sozinha. Quem não quiser ver fecha, e ela fica fechada até a próxima.
+  const dispensadas = new Set();
   function setWatching(peerId, on) {
-    if (on) { watching.add(peerId); focusedTile = peerId + SCREEN; }
+    if (on) { watching.add(peerId); dispensadas.delete(peerId); focusedTile = peerId + SCREEN; }
     else {
+      dispensadas.add(peerId);
       watching.delete(peerId);
       if (focusedTile === peerId + SCREEN) focusedTile = null;
       if (solo === peerId + SCREEN) solo = null;
@@ -962,12 +962,6 @@
     li.appendChild(top);
     if (id !== 'me') {
       li.appendChild(el('div', 'member-info'));
-      const replay = el('button', 'link replay', '↺ ouvir de novo os últimos 20 s');
-      replay.type = 'button';
-      replay.addEventListener('click', () => {
-        const peer = room && room.peers.get(id);
-        if (peer) T.recovery.request(id, peer.name, 20, 20, true);
-      });
       const label = el('div', 'member-volume');
       const range = el('input');
       range.type = 'range';
@@ -984,7 +978,6 @@
       });
       label.append(range, el('span'));
       li.appendChild(label);
-      li.appendChild(replay);
       const again = el('button', 'link replay', '⟳ reconectar');
       again.type = 'button';
       again.addEventListener('click', () => { if (room) { room.reconnect(id); toast('Refazendo a ligação…'); } });
@@ -1174,7 +1167,7 @@
         ids.add(peer.id + MUSIC);
         paintMusic(peer.id + MUSIC, peer.name, false);
       }
-      if (!peer.state.screen) watching.delete(peer.id); // a próxima transmissão chega fechada
+      if (!peer.state.screen) { watching.delete(peer.id); dispensadas.delete(peer.id); } else if (!dispensadas.has(peer.id)) watching.add(peer.id);
       room.watchScreen(peer.id, watching.has(peer.id));
       if (peer.state.screen && peer.screen) {
         ids.add(peer.id + SCREEN);
@@ -1230,6 +1223,7 @@
   function showApply(next, fresh) {
     const was = show; show = { v: next.v, on: !!next.on, brk: next.on ? Number(next.brk) || 0 : 0 };
     const inBreak = show.brk > Date.now();
+    if (show.on && T.mostraMesa && !document.body.classList.contains('programa')) T.mostraMesa(4500);
     document.body.classList.toggle('programa', show.on);
     $('no-ar').hidden = !show.on; $('mesa-ui').hidden = !show.on; if (!show.on) $('gc').hidden = true;
     if (T.cena) T.cena.setShow({ on: show.on, brk: inBreak });
@@ -1274,7 +1268,7 @@
   // programa, os cortes e os efeitos sem precisar de mais ninguém. Só existem neste aparelho e somem quando alguém entra.
   let ensaio = false, botTimer = 0;
   const bots = [{ id: 'bot1', name: 'Zé Ensaio', head: 'mecanico~e1~t3', pitch: 115 }, { id: 'bot2', name: 'Dona Deixa', head: 'diplomata~c5~e3', pitch: 210 }, { id: 'bot3', name: 'Tio Teste', head: 'anciao~f1~t1', pitch: 95 }];
-  for (const b of bots) { b.at = 0; b.amp = 0; b.fake = (now) => { const d = now - b.at, j = d < 170 ? Math.sin(d / 170 * Math.PI) * b.amp : 0; return { jaw: j, round: j * b.round, wide: 0, tone: b.tone || 0, voiced: now }; }; }
+  for (const b of bots) { b.at = 0; b.amp = 0; b.fake = (now) => { const d = now - b.at, j = d > 0 && d < 170 ? Math.sin(d / 170 * Math.PI) * b.amp : 0; return { jaw: j, round: j * b.round, wide: 0, tone: b.tone || 0, voiced: now }; }; }
   const talk = { who: -1, until: 0, next: 0 };
   function botTick() {
     const now = performance.now();
@@ -1304,7 +1298,9 @@
   function propSync() {
     if (!T.cena || !T.cena.mounted) return;
     const badge = $('chat-badge');
-    T.cena.setProps({ inCall: !!room, music: $('open-music').classList.contains('on') && !!T.music.state.playing, unread: badge.hidden ? 0 : parseInt(badge.textContent, 10) || 0 });
+    const chat = T.chatUi && T.chatUi.chat, canal = (T.chatUi && T.chatUi.channel) || 'geral';
+    const msgs = room && chat ? chat.list(canal).slice(-8).map((m) => ({ n: m.author === chat.me ? 'eu' : m.name || '?', t: m.text || (m.file ? 'enviou ' + (m.file.name || 'um arquivo') : '') })) : [];
+    T.cena.setProps({ msgs, canal, inCall: !!room, music: $('open-music').classList.contains('on') && !!T.music.state.playing, unread: badge.hidden ? 0 : parseInt(badge.textContent, 10) || 0 });
   }
   function sceneSync() {
     if (!T.cena) return;
@@ -1321,7 +1317,8 @@
       const bar = $('tv-bar');
       if (!r || !document.body.classList.contains('tela')) { ['left', 'top', 'width', 'height'].forEach((k) => { g.style[k] = ''; }); bar.hidden = true; return; }
       g.style.left = r.left + 'px'; g.style.top = r.top + 'px'; g.style.width = r.width + 'px'; g.style.height = r.height + 'px';
-      bar.hidden = tvMini; bar.style.left = (r.left + r.width / 2) + 'px'; bar.style.top = (r.top + r.height * 1.12) + 'px';      // abaixo do gabinete
+      // os botões ficam ao lado da TV; sem espaço, embaixo dela
+      const lado = r.left + r.width + 176 < innerWidth; bar.hidden = tvMini; bar.classList.toggle('lado', lado); bar.style.left = (lado ? r.left + r.width * 1.035 + 10 : r.left + r.width / 2) + 'px'; bar.style.top = (lado ? r.top : Math.min(innerHeight - 52, r.top + r.height * 1.1)) + 'px';
     };
     // Legenda de quem está no quadro.
     T.cena.onShot = (kind, name, off) => {
@@ -1628,7 +1625,6 @@
     $('sel-screen').value = cfg.screenQuality;
     $('chk-mirror').checked = cfg.mirror;
     $('sel-buffer').value = String(cfg.buffer);
-    $('chk-autoreplay').checked = cfg.autoReplay;
     $('chk-feedback').checked = cfg.antiFeedback;
     $('preview').classList.toggle('mirror', cfg.mirror);
     $('turn-url').value = cfg.turn.url;
@@ -1720,7 +1716,6 @@
     on('chk-mirror', 'change', (t) => { cfg.mirror = t.checked; render(); });
     on('chk-mini-chat', 'change', (t) => setMiniChat(t.checked));
     on('sel-buffer', 'change', (t) => { cfg.buffer = Number(t.value); if (room) room.setBuffer(cfg.buffer); });
-    on('chk-autoreplay', 'change', (t) => { cfg.autoReplay = t.checked; });
     on('chk-feedback', 'change', (t) => { cfg.antiFeedback = t.checked; applyMicConfig(); });
     $('notch-release').addEventListener('click', () => mic.releaseNotches());
     ['url', 'user', 'pass'].forEach((key) => on('turn-' + key, 'change', (t) => {
@@ -1763,9 +1758,16 @@
   }
   function closeWho() { $('who-pop').hidden = true; $('open-who').setAttribute('aria-expanded', 'false'); }
   // O visual é a cabeça de base mais as opções do camarim (pele, cabelo, acessórios), num texto curto.
+  const WHO0 = WHO.length;
+  if (T.turma) T.turma.aoAbrir(() => {
+    WHO.length = WHO0; for (const id in T.turma.lista) WHO.unshift([id, T.turma.lista[id].nome, T.turma.lista[id].foto]);
+    if (T.cena && T.cena.redress) T.cena.redress(); render(); const b = $('camarim'); if (b && !b.hidden && refazCamarim) refazCamarim();
+  });
+  let refazCamarim = null;
+  const fotoDe = (id) => { const w = WHO.find((x) => x[0] === id); return (w && w[2]) || 'avatars/thumbs/' + (/^t\d$/.test(id) ? 'capita' : id) + '.jpg'; };
   function baseOf(look) { return String(look || 'capita').split('~')[0]; }
   async function setWho(id) {
-    cfg.avatar = WHO.some((w) => w[0] === baseOf(id)) ? (T.cena ? T.cena.cleanLook(id) : baseOf(id)) : 'capita';
+    cfg.avatar = WHO.some((w) => w[0] === baseOf(id)) || /^t\d$/.test(baseOf(id)) ? (T.cena ? T.cena.cleanLook(id) : baseOf(id)) : 'capita';
     save(); paintWho(); closeWho();
     if (presence) presence.set({ avatar: cfg.avatar });
     if (!room) return sceneSync();
@@ -1776,7 +1778,7 @@
     all('[data-who]').forEach((box) => {
       for (const [id, label] of WHO) {
         const b = el('button'); b.type = 'button'; b.dataset.id = id; b.title = label; b.setAttribute('aria-label', label);
-        if (id) { const img = el('img'); img.src = 'avatars/thumbs/' + id + '.jpg'; img.alt = ''; b.append(img); }
+        if (id) { const img = el('img'); img.src = fotoDe(id); img.alt = ''; b.append(img); }
         else b.textContent = 'Eu';
         b.addEventListener('click', () => setWho(id));
         box.append(b);
@@ -1850,7 +1852,14 @@
       const L = T.cena.lookOf(cfg.avatar), box = $('camarim-opcoes'); box.replaceChildren();
       const row = (title) => { const r = el('div', 'cam-row'); r.append(el('span', 'cam-nome', title)); const chips = el('div', 'cam-chips'); r.append(chips); box.append(r); return chips; };
       const heads = row('Cabeça');
-      for (const [id, label] of WHO) { const b = el('button', 'cam-head'); b.type = 'button'; b.title = label; b.setAttribute('aria-pressed', String(id === L.base)); const img = el('img'); img.src = 'avatars/thumbs/' + id + '.jpg'; img.alt = label; b.append(img); b.addEventListener('click', () => { setWho(T.cena.makeLook(Object.assign({}, L, { base: id }))); buildLook(); }); heads.append(b); }
+      for (const [id, label] of WHO) { const b = el('button', 'cam-head'); b.type = 'button'; b.title = label; b.setAttribute('aria-pressed', String(id === L.base)); const img = el('img'); img.src = fotoDe(id); img.alt = label; b.append(img); b.addEventListener('click', () => { setWho(T.cena.makeLook(Object.assign({}, L, { base: id }))); buildLook(); }); heads.append(b); }
+      if (T.turma && !T.turma.aberta) {
+        const caixa = row('Turma'), abre = el('button', 'cam-chip', 'Abrir com a senha da turma'); abre.type = 'button'; caixa.append(abre);
+        abre.addEventListener('click', () => {
+          const f = el('form', 'cam-senha'), i = el('input'), b = el('button', 'btn primary', 'Abrir'), aviso = el('small', 'muted-text'); i.placeholder = 'senha da turma'; i.autocomplete = 'off'; i.setAttribute('aria-label', 'Senha da turma'); b.type = 'submit'; f.append(i, b, aviso); caixa.replaceChildren(f); i.focus();
+          f.addEventListener('submit', async (e) => { e.preventDefault(); if (!i.value.trim()) return; b.disabled = true; aviso.textContent = 'Abrindo…'; let ok = false; try { ok = await T.turma.abrir(i.value); } catch (_) { aviso.textContent = 'Não consegui baixar. Confira a internet.'; b.disabled = false; return; } if (!ok) { aviso.textContent = 'Senha errada.'; b.disabled = false; i.select(); } });
+        });
+      }
       for (const k in T.cena.LOOKS) {
         const group = T.cena.LOOKS[k], chips = row(group.nome);
         group.itens.forEach(([name, color], i) => {
@@ -1860,6 +1869,7 @@
         });
       }
     }
+    refazCamarim = buildLook;
     $('jar-look').addEventListener('click', () => { const open = $('camarim').hidden; if (!open) return closeLook(); $('camarim').hidden = false; document.body.classList.add('camarim'); if (T.cena) T.cena.focus(true); buildLook(); });
     $('camarim-pronto').addEventListener('click', closeLook);
     $('camarim-sorte').addEventListener('click', () => { const L = T.cena.lookOf(cfg.avatar), r = (n) => Math.floor(Math.random() * n); L.base = WHO[r(WHO.length)][0]; for (const k in T.cena.LOOKS) L[k] = Math.random() < 0.6 ? r(T.cena.LOOKS[k].itens.length) : 0; setWho(T.cena.makeLook(L)); buildLook(); });
@@ -1870,6 +1880,11 @@
     // Objetos 3D da cena: o terminal abre o chat, o rádio abre a música, a TV liga a transmissão.
     document.querySelector('#chat header').append($('text-channels'));     // os canais de texto moram no terminal
     new MutationObserver(propSync).observe($('chat-badge'), { attributes: true, childList: true, characterData: true, subtree: true });
+    // Programa no ar: os botões somem para não cobrir a cena e voltam quando o mouse desce ou com um toque embaixo.
+    let mesaTimer = 0;
+    const mostraMesa = (ms) => { document.body.classList.add('mesa-viva'); clearTimeout(mesaTimer); mesaTimer = setTimeout(() => document.body.classList.remove('mesa-viva'), ms); };
+    addEventListener('mousemove', (e) => { if (show.on && e.clientY > innerHeight - 130) mostraMesa(2200); }); addEventListener('touchstart', (e) => { const t = e.touches[0]; if (show.on && t && t.clientY > innerHeight * 0.72) mostraMesa(5000); }, { passive: true });
+    $('mesa-ui').addEventListener('focusin', () => mostraMesa(6000)); T.mostraMesa = mostraMesa;
     let barTimer = 0;
     addEventListener('touchstart', (e) => { const t = e.touches[0]; if (!t || t.clientY < innerHeight - 44) return; document.body.classList.add('barra'); clearTimeout(barTimer); barTimer = setTimeout(() => document.body.classList.remove('barra'), 5000); }, { passive: true });
     addEventListener('mousemove', (e) => { if (e.clientY < innerHeight - 110) return; document.body.classList.add('barra'); clearTimeout(barTimer); barTimer = setTimeout(() => document.body.classList.remove('barra'), 2500); });
@@ -1973,16 +1988,9 @@
     youtubeKey: () => cfg.youtubeKey,
     setYoutubeKey: (v) => { cfg.youtubeKey = v; save(); },
   });
+  T.chatUi.aoMudar = () => propSync();
   T.musicButton = (on) => { $('open-music').classList.toggle('on', on); propSync(); };
   $('open-music').addEventListener('click', () => T.music.toggleAdd());
-  T.recovery.init({
-    toast,
-    peers: () => (room ? Array.from(room.peers.values()) : []),
-    sendTo: (id, data) => T.chatUi.chat && T.chatUi.chat.sendTo(id, data),
-    myClip: (ago, dur) => mic.clip(ago, dur),
-    autoPlay: () => cfg.autoReplay && !deaf,
-    playClip: (url) => mic.playClip(url, outId(), Math.max(0, Math.min(1, cfg.outVol / 100))),
-  });
   // Versão do site e, nos aplicativos, a versão instalada.
   const number = document.querySelector('meta[name="numero"]').content;
   const program = /BrainsDesktop\/([\d.]+)/.exec(navigator.userAgent);

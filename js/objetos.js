@@ -73,13 +73,13 @@ export function terminal(g, m) {
   const out = {};
   g.add(new THREE.Mesh(lathe([[0, 0], [0.105, 0], [0.108, 0.004], [0.104, 0.009], [0.05, 0.016], [0.04, 0.03], [0.044, 0.05], [0, 0.05]], 56), m.grafite));      // pé de metal torneado
   const head = new THREE.Group(); head.position.set(0, 0.168, 0); head.rotation.x = -0.07; g.add(head);
-  shell(head, 0.316, 0.238, 0.13, 0.044, 0.012, m.marfim, 0, 0, 0.035); shell(head, 0.27, 0.196, 0.14, 0.05, 0.03, m.marfim2, 0, 0, -0.055);          // carcaça em dois volumes: frente e o cano do tubo
-  frame(head, 0.284, 0.206, 0.03, 0.238, 0.16, 0.02, 0.004, 0.004, m.preto, 0, 0.004, 0.0995);
-  out.term = canvasTex(512, 344);
-  panel(head, 0.244, 0.166, 0.02, new THREE.MeshBasicMaterial({ map: out.term.t, color: new THREE.Color(1.3, 1.3, 1.3), toneMapped: false }), 0, 0.004, 0.1012); sheen(head, 0.244, 0.166, 0.02, 0, 0.004, 0.1018, 0.06);
-  rbox(head, 0.032, 0.006, 0.004, m.latao, -0.118, -0.1085, 0.1012, 0.002);
-  out.led = at(new THREE.Mesh(new THREE.CircleGeometry(0.0036, 20), new THREE.MeshBasicMaterial({ color: 0x143322, toneMapped: false })), head, 0.12, -0.1085, 0.1014);
-  for (let i = 0; i < 9; i++) rbox(head, 0.013, 0.003, 0.062, m.preto, -0.088 + i * 0.022, 0.1185, 0.03, 0.0014);
+  shell(head, 0.46, 0.248, 0.13, 0.044, 0.012, m.marfim, 0, 0, 0.035); shell(head, 0.4, 0.2, 0.14, 0.05, 0.03, m.marfim2, 0, 0, -0.055);          // carcaça em dois volumes: frente e o cano do tubo
+  frame(head, 0.43, 0.216, 0.03, 0.392, 0.178, 0.018, 0.004, 0.004, m.preto, 0, 0.004, 0.0995);
+  out.term = canvasTex(1024, 468);
+  panel(head, 0.398, 0.184, 0.018, new THREE.MeshBasicMaterial({ map: out.term.t, color: new THREE.Color(1.3, 1.3, 1.3), toneMapped: false }), 0, 0.004, 0.1012); sheen(head, 0.398, 0.184, 0.018, 0, 0.004, 0.1018, 0.06);
+  rbox(head, 0.032, 0.006, 0.004, m.latao, -0.188, -0.1135, 0.1012, 0.002);
+  out.led = at(new THREE.Mesh(new THREE.CircleGeometry(0.0036, 20), new THREE.MeshBasicMaterial({ color: 0x143322, toneMapped: false })), head, 0.19, -0.1135, 0.1014);
+  for (let i = 0; i < 13; i++) rbox(head, 0.013, 0.003, 0.062, m.preto, -0.144 + i * 0.024, 0.1235, 0.03, 0.0014);
   const kb = new THREE.Group(); kb.position.set(0, 0.014, 0.205); kb.rotation.x = 0.12; g.add(kb);
   shell(kb, 0.316, 0.104, 0.02, 0.016, 0.005, m.marfim, 0, 0, 0).rotation.x = -Math.PI / 2;
   const key = new RoundedBoxGeometry(0.0192, 0.0095, 0.0172, 3, 0.0032), mats = [m.marfim, m.marfim2, m.agua, m.rosa], sets = [[], [], [], []];
@@ -98,7 +98,7 @@ export function tv(g, m) {
   shell(g, 0.46, 0.27, 0.15, 0.026, 0.007, m.nogueira, 0, cy, 0.03); shell(g, 0.36, 0.2, 0.1, 0.03, 0.02, m.preto, 0, cy, -0.08);
   // na bancada, pés e antena; em close, pendurada por duas hastes de latão
   const stand = out.stand = new THREE.Group(), hang = out.hang = new THREE.Group(); hang.visible = false; g.add(stand, hang);
-  for (const s of [-1, 1]) { cyl(hang, 0.0028, 0.0028, 1, m.latao, s * 0.14, 0.8, 0.03, 14); cyl(hang, 0.009, 0.011, 0.008, m.latao, s * 0.14, 0.308, 0.03, 28); }
+  for (const s of [-1, 1]) { cyl(hang, 0.0028, 0.0028, 1, m.latao, s * 0.14, 0.8, 0.03, 14).userData.haste = true; cyl(hang, 0.009, 0.011, 0.008, m.latao, s * 0.14, 0.308, 0.03, 28); }
   for (const [x, z] of [[-0.17, 0.075], [0.17, 0.075], [-0.17, -0.02], [0.17, -0.02]]) { const s = Math.sign(x), leg = cyl(stand, 0.0085, 0.005, 0.04, m.ebano, x + s * 0.004, 0.02, z, 16); leg.rotation.z = s * 0.2; leg.castShadow = true; const tip = cyl(stand, 0.0056, 0.0046, 0.008, m.latao, x + s * 0.0075, 0.004, z, 16); tip.rotation.z = s * 0.2; }
   const sy = cy + 0.0085;
   frame(g, 0.442, 0.2565, 0.013, TV.sw + 0.004, TV.sh + 0.004, 0.006, 0.0022, 0.0016, m.latao, 0, sy, 0.1048);

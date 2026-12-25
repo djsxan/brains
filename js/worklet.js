@@ -158,41 +158,16 @@ class MicProcessor extends AudioWorkletProcessor {
     this.count = 0;
     this.peak = -100;
     this.speaking = false;
-    // Últimos 90 s do que foi enviado (16 kHz), para reenviar o que se perder na internet.
-    this.rate = 16000;
-    this.ring = new Int16Array(this.rate * 90);
-    this.written = 0;
-    this.acc = 0;
-    this.accCount = 0;
-    this.phase = 0;
     this.feedback = new FeedbackSuppressor();
     this.reportAt = 0;
     this.port.onmessage = (e) => {
-      if (e.data.clip) this.sendClip(e.data.clip);
-      else if (e.data.release) this.feedback.release();
+      if (e.data.release) this.feedback.release();
       else {
         Object.assign(this.cfg, e.data);
         if (e.data.notchSeconds) this.feedback.seconds = e.data.notchSeconds;
         if (e.data.antiFeedback === false) this.feedback.release();
       }
     };
-  }
-
-  remember(out) {
-    const step = this.rate / sampleRate;
-    for (let i = 0; i < out.length; i++) {
-      this.acc += out[i];
-      this.accCount++;
-      this.phase += step;
-      if (this.phase >= 1) {
-        this.phase -= 1;
-        const value = (this.acc / this.accCount) * 32767;
-        this.ring[this.written % this.ring.length] = value;
-        this.written++;
-        this.acc = 0;
-        this.accCount = 0;
-      }
-    }
   }
 
   // Blocos de 60 ms, na qualidade total, para o envio da voz pelo servidor; silêncio não é enviado.
@@ -208,19 +183,6 @@ class MicProcessor extends AudioWorkletProcessor {
       this.chunk = null;
     }
   }
-  sendClip({ id, ago, dur }) {
-    const oldest = Math.max(0, this.written - this.ring.length);
-    const from = Math.max(oldest, this.written - Math.round(ago * this.rate));
-    const to = Math.min(this.written, from + Math.round(dur * this.rate));
-    const pcm = new Int16Array(Math.max(0, to - from));
-    let loud = false;
-    for (let i = 0; i < pcm.length; i++) {
-      pcm[i] = this.ring[(from + i) % this.ring.length];
-      if (pcm[i] > 300 || pcm[i] < -300) loud = true;
-    }
-    this.port.postMessage({ clip: { id, rate: this.rate, pcm: loud ? pcm : null } });
-  }
-
   process(inputs, outputs) {
     const input = inputs[0];
     const out = outputs[0][0];
@@ -278,7 +240,6 @@ class MicProcessor extends AudioWorkletProcessor {
       out[i] = c.muted ? 0 : s;
     }
 
-    this.remember(out);
     if (this.cfg.stream) this.stream(out);
 
     this.count += n;

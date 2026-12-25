@@ -365,7 +365,7 @@
 
   function start(roomCode, extra = {}) {
     chat = new T.Chat(roomCode, {
-      onChange: () => { renderChannels(); renderMessages(); overlay(); },
+      onChange: () => { renderChannels(); renderMessages(); overlay(); if (T.chatUi.aoMudar) T.chatUi.aoMudar(); },
       onMessage: (msg, live) => {
         if (live && msg.author !== chat.me && (current !== msg.channel || document.hidden)) {
           unread.set(msg.channel, (unread.get(msg.channel) || 0) + 1);

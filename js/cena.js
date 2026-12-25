@@ -6,13 +6,13 @@ import * as THREE from '../vendor/three.module.js';
 import { GLTFLoader } from '../vendor/jsm/loaders/GLTFLoader.js';
 import { RoundedBoxGeometry } from '../vendor/jsm/geometries/RoundedBoxGeometry.js';
 import { RoomEnvironment } from '../vendor/jsm/environments/RoomEnvironment.js';
-import { createBackdrop, createPost, jarKit, createNeon, createVines, createMotes, LOOKS, parseLook, makeLook, buildExtras, weatherAt, createLamp, createXmas } from './cenario.js?v=0.19.0';
-import * as objetos from './objetos.js?v=0.19.0';
+import { createBackdrop, createPost, jarKit, createNeon, createVines, createMotes, LOOKS, parseLook, makeLook, buildExtras, weatherAt, createLamp, createXmas } from './cenario.js?v=0.20.0';
+import * as objetos from './objetos.js?v=0.20.0';
 
 const T = (window.Telepatia = window.Telepatia || {});
 const log = (text) => { if (T.log) T.log('cena', text); };
 
-const CAST = { capita: 'A Capitã', forasteiro: 'O Forasteiro', cientista: 'A Cientista', viajante: 'A Viajante', diplomata: 'A Diplomata', anciao: 'O Ancião', mecanico: 'O Mecânico', piloto: 'O Piloto' };
+const CAST = { capita: 'A Capitã', forasteiro: 'O Forasteiro', cientista: 'A Cientista', viajante: 'A Viajante', diplomata: 'A Diplomata', anciao: 'O Ancião', mecanico: 'O Mecânico', piloto: 'O Piloto', t1: 'Turma 1', t2: 'Turma 2', t3: 'Turma 3' };      // t1 a t3 são cifradas: ver turma.js
 const USED = ['eyeBlinkLeft', 'eyeBlinkRight', 'browInnerUp', 'browOuterUpLeft', 'browOuterUpRight', 'browDownLeft', 'browDownRight',
   'mouthSmileLeft', 'mouthSmileRight', 'cheekSquintLeft', 'cheekSquintRight', 'eyeWideLeft', 'eyeWideRight', 'jawOpen', 'mouthFunnel', 'mouthPucker',
   'mouthStretchLeft', 'mouthStretchRight', 'eyeLookInLeft', 'eyeLookOutLeft', 'eyeLookInRight', 'eyeLookOutRight', 'eyeLookUpLeft', 'eyeLookUpRight',
@@ -229,11 +229,17 @@ function measureHead(root) {
   root.userData.anchors = A;
   return root;
 }
+async function loadTurma(id) {
+  if (models.has(id)) return models.get(id);
+  const dado = T.turma ? await T.turma.cabeca(id).catch(() => null) : null; if (!dado) return null;      // sem a senha neste aparelho
+  if (!models.has(id)) models.set(id, new Promise((ok, no) => loader.parse(dado, '', (gltf) => ok(measureHead(gltf.scene)), no)).catch((e) => { models.delete(id); throw e; }));
+  return models.get(id);
+}
 function loadModel(id) {
   if (!CAST[id]) id = 'capita';
   if (!models.has(id)) {
     models.set(id, new Promise((resolve, reject) => {
-      loader.load('avatars/' + id + '.glb?v=0.19.0', (gltf) => resolve(measureHead(gltf.scene)), undefined, () => { models.delete(id); reject(new Error('não carregou ' + id)); });
+      loader.load('avatars/' + id + '.glb?v=0.20.0', (gltf) => resolve(measureHead(gltf.scene)), undefined, () => { models.delete(id); reject(new Error('não carregou ' + id)); });
     }));
   }
   return models.get(id);
@@ -241,7 +247,7 @@ function loadModel(id) {
 async function dress(p) {
   const want = lookOf(p.head).base, token = (p.token = (p.token || 0) + 1);
   let src;
-  try { src = await loadModel(want); } catch (err) { log(err.message); return; }
+  try { src = (/^t\d$/.test(want) && await loadTurma(want)) || await loadModel(/^t\d$/.test(want) ? 'capita' : want); } catch (err) { log(err.message); return; }
   if (p.token !== token || !people.has(p.id)) return;
   undress(p);
   const model = src.clone(true), at = src.userData.head;
@@ -276,6 +282,7 @@ async function dress(p) {
     s.position.copy(o.position); s.quaternion.copy(o.quaternion); s.scale.copy(o.scale); o.parent.add(s);
   }
   p.teethY = src.userData.teethY; p.anchors = src.userData.anchors;
+  p.pintada = !p.meshes.some((o) => /brow/i.test(o.name));      // sobrancelha na própria pele: puxar demais borra
   p.model = model; p.dressed = want; p.pivot.add(model);
   applyLook(p);
 }
@@ -394,7 +401,7 @@ function drop(p) {
 // ---------- objetos da cena ----------
 // Tudo 3D, na mesma luz dos potes, em cima de uma bancada embaixo das prateleiras:
 // o terminal (chat), a TV (transmissão), o despertador (hora e tempo de chamada) e o rádio (música).
-const props = {}, state = { inCall: false, tela: false, big: false, music: false, unread: 0 }; debug.props = props; debug.camera = () => camera;
+const props = {}, state = { msgs: [], canal: 'geral', inCall: false, tela: false, big: false, music: false, unread: 0 }; debug.props = props; debug.camera = () => camera;
 let desk = null, hover = null, tvRect = null;
 const show = { on: false, brk: false };
 function buildProps() {
@@ -419,14 +426,21 @@ function paintSign() {
 // A tela do terminal: o que há para ler, e o convite.
 function paintTerm(cursor) {
   const t = props.chat && props.chat.term; if (!t) return;
-  const g = t.g, W = 512, Hh = 344, on = state.inCall; g.setTransform(1, 0, 0, 1, 0, 0);
+  const g = t.g, W = t.c.width, Hh = t.c.height, on = state.inCall; g.setTransform(1, 0, 0, 1, 0, 0);
   const bg = g.createRadialGradient(W / 2, Hh / 2, 20, W / 2, Hh / 2, W * 0.62); bg.addColorStop(0, on ? '#0b2a1c' : '#07120d'); bg.addColorStop(1, on ? '#04120b' : '#030705'); g.fillStyle = bg; g.fillRect(0, 0, W, Hh);
-  g.textBaseline = 'alphabetic'; g.shadowColor = '#3dffa0'; g.shadowBlur = on ? 14 : 0; const F = (px, w = 600) => { g.font = `${w} ${px}px ui-monospace, "Cascadia Mono", Consolas, monospace`; };
-  if (on) {
-    g.fillStyle = '#3fbf83'; F(30); g.fillText('brains / geral', 36, 62);
-    g.fillStyle = '#8dffc4'; if (state.unread) { F(118, 700); g.fillText(state.unread > 99 ? '99+' : String(state.unread), 32, 204); F(36); g.fillText(state.unread === 1 ? 'mensagem nova' : 'mensagens novas', 36, 254); } else { F(46); g.fillText('tudo lido', 36, 168); }
-    F(42); g.fillText('>', 36, 308); if (cursor) g.fillRect(72, 278, 24, 34);
-  } else { g.fillStyle = '#1e5c40'; F(42); g.fillText('brains', 36, 190); }
+  g.textBaseline = 'alphabetic'; g.shadowColor = '#3dffa0'; g.shadowBlur = on ? 10 : 0; const F = (px, w = 600) => { g.font = `${w} ${px}px ui-monospace, "Cascadia Mono", Consolas, monospace`; };
+  if (!on) { g.fillStyle = '#1e5c40'; F(54); g.fillText('brains', 48, Hh / 2 + 16); }
+  else {
+    const msgs = state.msgs || [], L = 48, R = W - 48; g.fillStyle = '#3fbf83'; F(30); g.fillText('# ' + (state.canal || 'geral'), L, 58);
+    if (state.unread) { const s = state.unread > 99 ? '99+' : String(state.unread), n = s + (state.unread === 1 ? ' nova' : ' novas'); g.fillStyle = '#ffcf96'; F(30, 700); g.fillText(n, R - g.measureText(n).width, 58); }
+    // as últimas mensagens, de baixo para cima, quebrando as linhas compridas
+    F(40); const linhas = [];
+    for (const m of msgs) { const nome = m.n + ': ', wN = g.measureText(nome).width; let linha = '', x0 = wN, first = true; for (const pal of String(m.t).replace(/\s+/g, ' ').slice(0, 220).split(' ')) { const tenta = linha ? linha + ' ' + pal : pal; if (g.measureText(tenta).width > R - L - x0 && linha) { linhas.push([first ? nome : '', linha, x0]); first = false; x0 = 28; linha = pal; } else linha = tenta; } linhas.push([first ? nome : '', linha, x0]); }
+    const cabe = 5, vis = linhas.slice(-cabe); let y = 58 + 62;
+    for (const [nome, txt, x0] of vis) { g.save(); g.beginPath(); g.rect(L - 6, y - 44, R - L + 12, 60); g.clip(); if (nome) { g.fillStyle = '#ffcf96'; F(40, 700); g.fillText(nome, L, y); } g.fillStyle = '#a6ffd2'; F(40); g.fillText(txt, L + x0, y); g.restore(); y += 52; }
+    if (!msgs.length) { g.fillStyle = '#4f9f78'; g.fillText('ninguém escreveu ainda', L, y); }
+    g.fillStyle = '#a6ffd2'; F(40); g.fillText('>', L, Hh - 34); if (cursor) g.fillRect(L + 34, Hh - 62, 22, 32);
+  }
   g.shadowBlur = 0; t.t.needsUpdate = true;
 }
 // A tela da TV desligada: na chamada, convida a transmitir.
@@ -494,7 +508,7 @@ let sun = null;
 // ---------- arrumação ----------
 // De cima para baixo: o letreiro e a viga de cima (ou a TV em close, quando há transmissão), as prateleiras
 // de potes e a bancada dos objetos. O móvel só é refeito quando a arrumação muda de verdade.
-const DESK = 0.5, TV_BIG = 2.2, TV_W = objetos.TV.w, TV_H = objetos.TV.h;
+const DESK = 0.5, TV_BIG = 2.8, TV_W = objetos.TV.w, TV_H = objetos.TV.h;
 const strip = () => parts().strip || (parts().strip = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.5, 0.98, 0.5), toneMapped: false }));
 const brass = () => parts().brass || (parts().brass = new THREE.MeshStandardMaterial({ color: 0xb8924e, metalness: 1, roughness: 0.32 }));
 function arrange() {
@@ -506,8 +520,8 @@ function arrange() {
   renderer.setSize(w, h, false);
   if (post) post.setSize(w, h, ratio);
   const aspect = w / h, fov = 24, tan = Math.tan(THREE.MathUtils.degToRad(fov / 2));
-  const tvBig = aspect < 0.8 ? 1.1 : TV_BIG;
-  const tvBlock = state.big ? tvBig + 0.2 : 0, tvWide = state.big ? TV_W * (tvBig / TV_H) + 0.1 : 0, room = Math.min(0.12, 30 / h);
+  const tvBig = aspect < 0.8 ? 1.35 : TV_BIG;
+  const tvBlock = state.big ? tvBig + 0.06 : 0, tvWide = state.big ? TV_W * (tvBig / TV_H) + 0.1 : 0, room = Math.min(0.12, 30 / h);
   // Com a TV em close não sobra altura para a bancada nem para o letreiro: os objetos sobem para as pontas da última prateleira.
   const tall2 = aspect < 0.8 && !state.big;             // tela em pé: os objetos se dividem em duas bancadas e o móvel pode ser mais estreito
   const deskH = state.big ? 0 : tall2 ? DESK * 2 : DESK, rowWide = (c) => (state.big ? c * DX + (aspect < 0.8 ? 1.5 : 2.2) : Math.max(c * DX + (tall2 ? 0.62 : 0.78), tall2 ? 1.56 : 2.45));
@@ -532,7 +546,7 @@ function arrange() {
   if (changed) shot = null;
   if (changed || !directing()) { camera.position.copy(wide.pos); camera.lookAt(wide.look); camera.updateMatrixWorld(); }
   let top = total / 2 - 0.07;
-  const tvTop = top; top -= tvBlock + head;
+  top -= head;
   order.forEach((id, i) => {
     const p = people.get(id); if (!p) return;
     const r = Math.floor(i / cols), inRow = r === rows - 1 ? n - r * cols : cols, c = i - r * cols;
@@ -574,13 +588,14 @@ function arrange() {
   lamps.forEach((l, i) => { l.group.visible = !state.big && slack > 0.16; l.group.position.set((i ? 1 : -1) * (edge + 0.12 + slack * (i ? 0.45 : 0.6)), top - 0.12 - i * 0.34, 0.4); });
   if (xmas) { xmas.group.visible = !state.big; xmas.group.position.set(0, beamY - 0.04, 0.285); xmas.group.scale.set(wideRow / 2, 1, 1); }
   const place = (k, x, y, size) => { const p = props[k]; p.size = size; p.baseY = y; p.g.userData.grow = size; p.g.position.set(x, y, state.big && k !== 'tv' ? 0 : 0.05); };
-  if (tall2) { place('chat', -edge + 0.2, deskY, 1); place('tv', edge - 0.27, deskY, 1); place('mesa', -edge + 0.27, deskY2, 1); place('clock', 0.13, deskY2, 1); place('radio', edge - 0.2, deskY2, 1); }
+  if (tall2) { place('chat', -edge + 0.25, deskY, 1); place('tv', edge - 0.25, deskY, 1); place('mesa', -edge + 0.27, deskY2, 1); place('clock', 0.13, deskY2, 1); place('radio', edge - 0.2, deskY2, 1); }
   else {
-    place('chat', -edge + 0.22, deskY, 1); place('radio', edge - 0.4, deskY, 1); place('clock', edge - 0.7, deskY, 1);      // longe da trepadeira
-    place('mesa', state.big ? -edge + 0.66 : 0.165, deskY, 1);
-    if (state.big) place('tv', 0, tvTop - 0.07 - tvBig, tvBig / TV_H); else place('tv', -edge + 0.72, deskY, 1);
+    place('chat', -edge + 0.27, deskY, 1); place('radio', edge - 0.4, deskY, 1); place('clock', edge - 0.7, deskY, 1);      // longe da trepadeira
+    place('mesa', state.big ? -edge + 0.78 : 0.055, deskY, 1);
+    if (state.big) place('tv', 0, -total / 2 + 0.05, tvBig / TV_H); else place('tv', -edge + 0.78, deskY, 1);
   }
   props.tv.g.scale.setScalar(props.tv.size); props.tv.stand.visible = !state.big; props.tv.hang.visible = state.big;
+  if (state.big) { const sz = props.tv.size, len = Math.max(0.01, top - (rows - 1) * rowH - 0.62 - (props.tv.g.position.y + 0.3 * sz)) / sz; for (const r of props.tv.hang.children) if (r.userData.haste) { r.scale.y = len; r.position.y = 0.3 + len / 2; } }
   project();
 }
 // Onde cada plaquinha e a tela da TV caem na janela, com a câmera como está agora.
@@ -597,6 +612,9 @@ function project() {
     const [lx, ly] = px(p.x, p.y - 0.4, 0.2);
     p.label.style.left = (p.me ? clamp(lx, Math.min(150, w / 2), Math.max(w - 150, w / 2)) : lx).toFixed(1) + 'px';      // meus botões não podem sair da tela
     p.label.style.top = ly.toFixed(1) + 'px';
+    if (p.me && slot.parentNode === p.label) {              // com a TV em close, os meus botões vão para a esquerda, fora da imagem
+      const lado = state.big && w > h * 1.2; if (lado) { slot.style.position = 'absolute'; slot.style.left = (16 - parseFloat(p.label.style.left) + p.label.offsetWidth / 2).toFixed(1) + 'px'; slot.style.top = (h / 2 - 135 - ly).toFixed(1) + 'px'; } else if (slot.style.position) slot.style.cssText = ''; slot.classList.toggle('coluna', lado);
+    }
   }
   for (const k in props) { const p = props[k], [lx, ly] = px(p.g.position.x, p.baseY - 0.03, 0.4); p.label.style.left = lx.toFixed(1) + 'px'; p.label.style.top = ly.toFixed(1) + 'px'; }
   const tv = props.tv; if (!tv) return;
@@ -884,11 +902,20 @@ function animate(p, now, dt, speaker) {
   } else if (live) {
     const s = p.me ? -1 : 1, f = face;                  // na minha tela eu me vejo como num espelho
     yaw = f[0] * s; pitch = f[1]; roll = f[2] * s;
+    // De tempos em tempos a cabeça desvia da câmera e olha quem está com a palavra; mais vezes e por mais tempo se a fala é longa.
+    const other = speaker && speaker !== p && speaker.online ? speaker : null;
+    // pausa curta de quem fala não zera a contagem
+    if (other && (other.id !== p.ouve || now - (p.ouveFim || 0) > 5000)) { p.ouve = other.id; p.ouveDesde = now; p.olhaAt = now + 1400 + Math.random() * 1400; }
+    if (other && now > p.olhaAt) { const longa = now - p.ouveDesde > 9000; p.olhaAte = now + (longa ? 2800 + Math.random() * 2600 : 1500 + Math.random() * 1300); p.olhaAt = p.olhaAte + (longa ? 4800 + Math.random() * 3600 : 7000 + Math.random() * 5000); }
+    if (other) p.ouveFim = now;
+    const quer = other && now < (p.olhaAte || 0) && p.jaw < 0.2 ? 1 : 0; p.olha = (p.olha || 0) + (quer - (p.olha || 0)) * Math.min(1, dt * 5);
+    p.tg0 = p.tg0 || [0, 0]; if (other) { p.tg0[0] = clamp((other.x - p.x) * 0.95, -0.7, 0.7); p.tg0[1] = clamp((p.y - other.y) * 0.55, -0.3, 0.3); }
+    const olha = p.olha; yaw += (p.tg0[0] + yaw * 0.25 - yaw) * olha; pitch += (p.tg0[1] + pitch * 0.35 - pitch) * olha;
     tg[U.eyeBlinkLeft] = p.me ? f[4] : f[3]; tg[U.eyeBlinkRight] = p.me ? f[3] : f[4];
     tg[U.browInnerUp] = tg[U.browOuterUpLeft] = tg[U.browOuterUpRight] = f[5];
     tg[U.browDownLeft] = tg[U.browDownRight] = f[6];
     tg[U.mouthSmileLeft] = tg[U.mouthSmileRight] = f[7]; tg[U.cheekSquintLeft] = tg[U.cheekSquintRight] = f[7] * 0.6;
-    look(tg, f[8] * s, f[9]);
+    look(tg, f[8] * s * (1 - olha) + clamp((p.tg0[0] - p.yaw) * 1.9, -0.8, 0.8) * olha, f[9] * (1 - olha));
     tg[U.eyeWideLeft] = tg[U.eyeWideRight] = f[10]; tg[U.mouthPucker] = f[11]; tg[U.jawOpen] = f[12] || 0;
     if (f.length > 13) {                                 // o rosto completo da câmera: lados diferentes, careta, desdém, bico
       const g = (i) => f[i] || 0, L = (v) => Math.max(0, v * s), R = (v) => Math.max(0, -v * s);
@@ -984,7 +1011,7 @@ function animate(p, now, dt, speaker) {
   for (const s of ['Left', 'Right']) { const b = U['eyeBlink' + s], q = U['eyeSquint' + s]; tg[b] = Math.min(1, tg[b]); tg[q] = Math.min(tg[q], Math.max(0, 0.95 - tg[b])); if (tg[b] + tg[q] > 0.8) tg[U['cheekSquint' + s]] = Math.min(tg[U['cheekSquint' + s]], 0.45); }
   const rest = REST[(p.head || '').split('~')[0]] || 0; if (rest) tg[U.browInnerUp] += rest * (1 - Math.min(1, tg[U.browDownLeft]));
   const k = 1 - Math.pow(0.0000004, dt), kh = 1 - Math.pow(0.002, dt);
-  for (let i = 0; i < USED.length; i++) p.cur[i] += (Math.min(LIMIT[i], tg[i]) * GAIN[i] - p.cur[i]) * (i === U.jawOpen ? Math.min(1, k * 1.4) : k);
+  for (let i = 0; i < USED.length; i++) p.cur[i] += (Math.min(LIMIT[i], tg[i]) * (p.pintada ? 1 + (GAIN[i] - 1) * 0.15 : GAIN[i]) - p.cur[i]) * (i === U.jawOpen ? Math.min(1, k * 1.4) : k);
   for (const mesh of p.meshes) { const map = mesh.userData.map, inf = mesh.morphTargetInfluences; for (let i = 0; i < map.length; i++) if (map[i] >= 0) inf[map[i]] = p.cur[i]; }
   if (p.tongue) { const inn = 1 - clamp(p.cur[U.tongueOut] * 1.5), h = p.tongue.userData.home; p.tongue.position.set(h.x, h.y - 0.003 - inn * 0.011, h.z - 0.005 - inn * 0.016); }
   if (p.force) for (const mesh of p.meshes) for (const k in p.force) { const i = mesh.morphTargetDictionary[k]; if (i !== undefined) mesh.morphTargetInfluences[i] = p.force[k]; }
@@ -1223,7 +1250,7 @@ function measure() {
 
 const slot = el('div', 'cena-slot');
 const clockSlot = el('span', 'cena-relogio');
-const api = { fx, EMOTES: Object.keys(EMO),
+const api = { fx, redress() { for (const p of people.values()) if (/^t\d$/.test(lookOf(p.head).base)) dress(p); }, EMOTES: Object.keys(EMO),
   // Careta pedida por alguém (id vazio: eu). No programa, a câmera vai conferir.
   emote(id, kind) {
     let p = id ? people.get(id) : null; if (!id) for (const o of people.values()) if (o.me) p = o;

@@ -110,7 +110,7 @@ body:not(.na-chamada) #jar-power:hover { transform: translateY(-1px); box-shadow
 .cam-chip { padding: 7px 13px; border: 0; background: rgba(255, 255, 255, .07); font: 500 13px/1.2 var(--fonte); }
 .cam-chip:hover { background: rgba(255, 255, 255, .14); transform: none; }
 .cam-cor { width: 28px; height: 28px; border: 0; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .18), inset 0 -5px 9px rgba(0, 0, 0, .22); }
-.cam-head { width: 48px; height: 48px; border: 0; }
+.cam-head { width: 44px; height: 44px; border: 0; }
 .cam-cor:hover, .cam-head:hover { transform: scale(1.08); }
 #camarim .cam-chip[aria-pressed=true] { background: var(--agua); color: var(--accent-ink); box-shadow: none; }
 #camarim .cam-cor[aria-pressed=true], #camarim .cam-head[aria-pressed=true] { box-shadow: 0 0 0 2px #0f1a1c, 0 0 0 4px var(--agua); }
@@ -190,3 +190,27 @@ body.programa .cena-label.eu { bottom: 78px; } body.programa #caretas { bottom: 
 /* transmissão: o nome de quem transmite só aparece com o mouse em cima, para não cobrir a imagem */
 body.tela #grid .tile .tag { opacity: 0; transition: opacity .18s; } body.tela #grid .tile:hover .tag, body.tela #grid .tile.closed .tag { opacity: 1; }
 body.tela #grid .tile.speaking::after { border-color: transparent; }
+
+/* ---------- transmissão: botões ao lado da TV; o de parar de assistir só com o mouse em cima ---------- */
+#tv-bar.lado { transform: none; flex-direction: column; align-items: stretch; border-radius: 18px; }
+#tv-bar.lado button { min-height: 34px; padding: 0 12px; font-size: 12.5px; }
+body.tela #grid .tile .watch { opacity: 0; transition: opacity .18s; } body.tela #grid .tile:hover .watch, body.tela #grid .tile.closed .watch { opacity: 1; }
+
+/* ---------- programa: uma linha fina, que some sozinha ---------- */
+#mesa-ui { bottom: 10px; padding: 3px; gap: 0; } #mesa-ui .pad { width: 32px; height: 32px; } #mesa-ui .pad .ico { width: 16px; height: 16px; }
+#mesa-ui .mesa-btn { min-height: 32px; margin-left: 3px; padding: 0 12px; font-size: 12px; }
+body.programa .cena-label.eu { left: 10px !important; bottom: 10px; transform: none; align-items: flex-start; }
+body.programa.na-chamada .jar-row { padding: 3px; gap: 0; } body.programa .jar-btn, body.programa .jar-btn:hover { width: 32px; height: 32px; } body.programa .jar-btn .ico { width: 16px; height: 16px; }
+body.programa.na-chamada #jar-power { height: 32px; padding: 0 12px 0 10px; font-size: 12px; margin-left: 3px; }
+body.programa #mesa-ui, body.programa .cena-label.eu { transition: opacity .28s, translate .28s var(--curva); }
+body.programa:not(.mesa-viva) #mesa-ui:not(:hover):not(:focus-within), body.programa:not(.mesa-viva) .cena-label.eu:not(:hover):not(:focus-within) { opacity: 0; translate: 0 26px; pointer-events: none; }
+body.programa #caretas { bottom: 56px; } body.programa #status, body.programa #ensaio { opacity: 0; transition: opacity .28s; } body.programa.mesa-viva #ensaio { opacity: 1; }
+#no-ar { top: 14px; height: 26px; padding: 0 11px 0 9px; font-size: 11px; }
+#gc { bottom: 34px; padding: 9px 20px 9px 16px; border-radius: 14px; transition: bottom .28s var(--curva); } body.programa.mesa-viva #gc { bottom: 62px; }
+#gc b { font-size: clamp(18px, 1.8vw, 27px); } #gc span { padding-top: 2px; font-size: 12.5px; } #gc::before { top: 10px; bottom: 10px; width: 3px; }
+@media (max-width: 1080px) { body.programa .cena-label.eu { left: 50% !important; transform: translateX(-50%); bottom: 54px; } body.programa.mesa-viva #gc { bottom: 104px; } }
+@media (max-width: 620px) { #mesa-ui { bottom: 8px; } #mesa-ui .pad { width: 34px; height: 34px; } body.programa .cena-label.eu { bottom: 88px; } #no-ar { top: 10px; } #gc { bottom: 24px; } body.programa.mesa-viva #gc { bottom: 134px; } }
+
+/* ---------- senha da turma ---------- */
+.cam-senha { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; width: 100%; } .cam-senha input { flex: 1 1 200px; } .cam-senha .btn { min-height: 40px; }
+.cena-slot.coluna { margin: 0; } body.na-chamada .cena-slot.coluna .jar-row { flex-direction: column; border-radius: 26px; gap: 4px; } body.na-chamada .cena-slot.coluna #jar-power { width: 38px; padding: 0; margin: 4px 0 0; justify-content: center; } .cena-slot.coluna #jar-power span { display: none; } body.na-chamada .cena-slot.coluna #jar-power i { width: 12px; height: 12px; border-radius: 3px; }

@@ -80,13 +80,8 @@
       mon.channelCount = 1;
       node.connect(send, 0);
       node.connect(mon, 1);
-      this.clipWaiters = new Map();
       node.port.onmessage = (e) => {
-        if (e.data.clip) {
-          const done = this.clipWaiters.get(e.data.clip.id);
-          this.clipWaiters.delete(e.data.clip.id);
-          if (done) done(e.data.clip);
-        } else if (e.data.voice) {
+        if (e.data.voice) {
           if (this.onVoice) this.onVoice(e.data.voice);
         } else if (e.data.notches) {
           if (this.onNotches) this.onNotches(e.data.notches);
@@ -97,38 +92,6 @@
       this.node = node;
       this.track = send.stream.getAudioTracks()[0];
       this.monitorStream = mon.stream;
-    }
-
-    // Trecho do que foi enviado há "ago" segundos; null se estava em silêncio.
-    clip(ago, dur) {
-      if (!this.node) return Promise.resolve(null);
-      const id = Math.random().toString(36).slice(2);
-      return new Promise((resolve) => {
-        this.clipWaiters.set(id, (c) => resolve(c.pcm ? c : null));
-        this.node.port.postMessage({ clip: { id, ago, dur } });
-      });
-    }
-
-    // Toca um trecho recuperado; devolve { done, stop }.
-    async playClip(url, outputId, volume) {
-      let finish;
-      const done = new Promise((resolve) => { finish = resolve; });
-      if (this.native) { // app Android: toca pelo aplicativo
-        const source = this.ctx.createBufferSource();
-        source.buffer = await this.ctx.decodeAudioData(await (await fetch(url)).arrayBuffer());
-        const gain = this.ctx.createGain();
-        gain.gain.value = volume;
-        source.connect(gain).connect(this.native.bus);
-        source.onended = () => { gain.disconnect(); finish(); };
-        source.start();
-        return { done, stop: () => source.stop() };
-      }
-      const el = new Audio(url);
-      el.volume = volume;
-      el.onended = el.onerror = finish;
-      await setSink(el, outputId);
-      el.play().catch(finish);
-      return { done, stop: () => { el.pause(); finish(); } };
     }
 
     releaseNotches() {
