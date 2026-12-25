@@ -380,6 +380,7 @@
         }
       },
       onFile: (id) => {
+        if (T.chatUi.aoArquivo) T.chatUi.aoArquivo(id);
         const box = document.querySelector(`.attachment[data-file="${id}"]`);
         const msg = Array.from(chat.messages.values()).find((m) => m.file && m.file.id === id);
         if (box && msg) fillAttachment(box, msg.file);
@@ -416,7 +417,7 @@
   }
 
   T.chatUi = {
-    init, start, stop, open, notice, overlay, enviar, lido, enviarArquivos: (fs) => sendFiles(fs),
+    init, start, stop, open, notice, overlay, enviar, lido, salvar: (f) => saveFile(f), tamanho: (n) => size(n), enviarArquivos: (fs) => sendFiles(fs),
     get channel() { return current; },
     get chat() { return chat; },
   };

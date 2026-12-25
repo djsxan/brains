@@ -198,3 +198,28 @@ export function radio(g, m) {
   const ant = new THREE.Group(); ant.position.set(0.158, cy + 0.093, -0.036); ant.rotation.z = -0.5; g.add(ant); out.ant = ant; at(new THREE.Mesh(new THREE.SphereGeometry(0.0062, 16, 12), m.latao), ant, 0, 0, 0); cyl(ant, 0.0026, 0.0028, 0.13, m.aco, 0, 0.066, 0, 12); cyl(ant, 0.0015, 0.0016, 0.13, m.aco, 0, 0.19, 0, 12); at(new THREE.Mesh(new THREE.SphereGeometry(0.0046, 14, 10), m.latao), ant, 0, 0.257, 0);
   return out;
 }
+
+// Caixa de papelão dos arquivos: enche de pastas conforme a turma manda coisas; o dossiê rosa salta quando chega algo novo.
+export function caixa(g, m) {
+  const out = {}, W = 0.22, A = 0.135, D = 0.17, e = 0.005;
+  const t = canvasTex(1024, 640), c = t.g; c.fillStyle = '#b88a54'; c.fillRect(0, 0, 1024, 640);
+  for (let x = 0; x < 1024; x += 7) { c.fillStyle = `rgba(70, 44, 16, ${0.05 + Math.random() * 0.07})`; c.fillRect(x, 0, 2, 640); }
+  for (let i = 0; i < 900; i++) { c.fillStyle = `rgba(${Math.random() < 0.5 ? '255,236,200' : '60,36,12'}, ${Math.random() * 0.12})`; c.fillRect(Math.random() * 1024, Math.random() * 640, 2 + Math.random() * 5, 1 + Math.random() * 2); }
+  c.fillStyle = 'rgba(226, 204, 156, .9)'; c.fillRect(452, 0, 120, 150); c.fillStyle = 'rgba(255, 255, 255, .18)'; c.fillRect(452, 0, 120, 10);                           // fita
+  c.save(); c.translate(512, 380); c.rotate(-0.04); c.strokeStyle = c.fillStyle = 'rgba(58, 30, 10, .82)'; c.lineWidth = 12; c.beginPath(); c.roundRect(-400, -112, 800, 224, 20); c.stroke();
+  c.font = '800 150px "Segoe UI", system-ui, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; if ('letterSpacing' in c) c.letterSpacing = '10px'; c.fillText('ARQUIVOS', 6, 8); c.restore();
+  c.fillStyle = 'rgba(58, 30, 10, .7)'; c.font = '700 56px "Segoe UI", system-ui, sans-serif'; c.textAlign = 'left'; c.fillText('▲▲', 60, 160); c.textAlign = 'right'; c.fillText('FRÁGIL', 964, 160); t.t.needsUpdate = true;
+  const liso = new THREE.MeshStandardMaterial({ color: 0xab7f4a, roughness: 0.95 }), frente = new THREE.MeshStandardMaterial({ map: t.t, roughness: 0.92 }), fundo = new THREE.MeshStandardMaterial({ color: 0x6f4c28, roughness: 1 });
+  const cx = (w, h, d, mat) => new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+  at(cx(W, A, e, [liso, liso, liso, liso, frente, fundo]), g, 0, A / 2, D / 2, true); at(cx(W, A, e, [liso, liso, liso, liso, fundo, liso]), g, 0, A / 2, -D / 2, true);
+  at(cx(e, A, D, [liso, fundo, liso, liso, liso, liso]), g, W / 2, A / 2, 0, true); at(cx(e, A, D, [fundo, liso, liso, liso, liso, liso]), g, -W / 2, A / 2, 0, true); at(cx(W, e, D, fundo), g, 0, e / 2, 0, true);
+  const aba = (w, d, x, z, rx, rz) => { const pv = new THREE.Group(); pv.position.set(x, A, z); pv.rotation.set(rx, 0, rz); at(cx(w, 0.07, d, liso), pv, 0, 0.035, 0, true); g.add(pv); };
+  aba(W - 0.006, 0.004, 0, D / 2, 2.05, 0); aba(W - 0.006, 0.004, 0, -D / 2, -0.55, 0); aba(0.004, D - 0.006, W / 2, 0, 0, -1.95); aba(0.004, D - 0.006, -W / 2, 0, 0, 1.95);
+  const cores = [0xe2c27a, 0xd9b565, 0xcfd9a8, 0xe8cf94, 0xd6a45c];
+  const pasta = (cor, z, extra) => { const pv = new THREE.Group(), mat = new THREE.MeshStandardMaterial({ color: cor, roughness: 0.8, emissive: cor, emissiveIntensity: 0 }); pv.position.set(0, 0.012, z);
+    at(cx(W - 0.035, 0.145, 0.004, mat), pv, 0, 0.0725, 0, true); at(cx(0.055, 0.016, 0.004, mat), pv, extra, 0.152, 0, true); at(cx(W - 0.05, 0.14, 0.0015, new THREE.MeshStandardMaterial({ color: 0xf6f1e4, roughness: 0.9 })), pv, 0.004, 0.076, 0.004); g.add(pv); return { pv, mat }; };
+  const pastas = cores.map((cor, i) => { const q = pasta(cor, -D / 2 + 0.028 + i * 0.024, -0.05 + i * 0.025); q.pv.rotation.x = -0.1 + (i % 2) * 0.05; q.pv.rotation.z = (i % 3 - 1) * 0.03; q.pv.visible = false; return q; });
+  const d = pasta(0xff5c9c, D / 2 - 0.03, 0.045); d.pv.visible = false; d.pv.rotation.x = -0.06; out.dossie = d.pv; out.dossieMat = d.mat; out.dossieY = 0.012;
+  out.nivel = (n, novos) => { const velhas = Math.max(0, n - (novos ? 1 : 0)); pastas.forEach((q, i) => { q.pv.visible = i < Math.min(5, velhas); }); d.pv.visible = novos > 0; };
+  return out;
+}

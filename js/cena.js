@@ -6,10 +6,10 @@ import * as THREE from '../vendor/three.module.js';
 import { GLTFLoader } from '../vendor/jsm/loaders/GLTFLoader.js';
 import { RoundedBoxGeometry } from '../vendor/jsm/geometries/RoundedBoxGeometry.js';
 import { RoomEnvironment } from '../vendor/jsm/environments/RoomEnvironment.js';
-import { createBackdrop, createPost, jarKit, createNeon, createVines, createMotes, LOOKS, parseLook, makeLook, buildExtras, weatherAt, createLamp, createXmas } from './cenario.js?v=0.24.0';
-import * as objetos from './objetos.js?v=0.24.0';
-import { USED, U, talhar, ouvir, calada, articular, Camera, daCamera, CAM, EMO, H, LIMITE, emotar as emote, sentir, molas, Mola, JEITO, silaba, daSilaba } from './rosto.js?v=0.24.0';
-import { canto } from './canto.js?v=0.24.0';
+import { createBackdrop, createPost, jarKit, createNeon, createVines, createMotes, LOOKS, parseLook, makeLook, buildExtras, weatherAt, createLamp, createXmas } from './cenario.js?v=0.25.0';
+import * as objetos from './objetos.js?v=0.25.0';
+import { USED, U, talhar, ouvir, calada, articular, Camera, daCamera, CAM, EMO, H, LIMITE, emotar as emote, sentir, molas, Mola, JEITO, silaba, daSilaba } from './rosto.js?v=0.25.0';
+import { canto } from './canto.js?v=0.25.0';
 
 const T = (window.Telepatia = window.Telepatia || {});
 const log = (text) => { if (T.log) T.log('cena', text); };
@@ -23,7 +23,7 @@ const SHELF_KEY = 'brains-prateleira';
 
 const DX = 0.46, DY = 0.66, NECK = -0.275;
 // A água é a mesma para todo mundo: clara, de rio. Só muda com o abandono (amarela).
-const WATER = new THREE.Color(0x2f9aa0), STALE = new THREE.Color(0xc9b534), GLOW = new THREE.Color(0x4fdcdc), STALE_GLOW = new THREE.Color(0xd6c22a);
+const WATER = new THREE.Color(0x2f9aa0), STALE = new THREE.Color(0xc9b534), GLOW = new THREE.Color(0x4fdcdc), STALE_GLOW = new THREE.Color(0xd6c22a), SONO = new THREE.Color(0x6f86ff);
 
 let renderer, scene, camera, canvas, host, labels, loader, raf = 0, lastDraw = 0, resizer = null;
 let audioCtx = null, shelves = [], shared = null;
@@ -233,7 +233,7 @@ function loadModel(id) {
   if (!CAST[id]) id = 'capita';
   if (!models.has(id)) {
     models.set(id, new Promise((resolve, reject) => {
-      loader.load('avatars/' + id + '.glb?v=0.24.0', (gltf) => resolve(measureHead(gltf.scene)), undefined, () => { models.delete(id); reject(new Error('não carregou ' + id)); });
+      loader.load('avatars/' + id + '.glb?v=0.25.0', (gltf) => resolve(measureHead(gltf.scene)), undefined, () => { models.delete(id); reject(new Error('não carregou ' + id)); });
     }));
   }
   return models.get(id);
@@ -364,7 +364,7 @@ function drop(p) {
 // ---------- objetos da cena ----------
 // Tudo 3D, na mesma luz dos potes, em cima de uma bancada embaixo das prateleiras:
 // o terminal (chat), a TV (transmissão), o despertador (hora e tempo de chamada) e o rádio (música).
-const props = {}, state = { palco: false, modo: 'auto', digita: false, rascunho: '', rola: 0, msgs: [], canal: 'geral', inCall: false, tela: false, big: false, music: false, unread: 0 }; debug.props = props; debug.camera = () => camera;
+const props = {}, state = { palco: false, modo: 'auto', digita: false, rascunho: '', rola: 0, arquivos: 0, novos: 0, msgs: [], canal: 'geral', inCall: false, tela: false, big: false, music: false, unread: 0 }; debug.props = props; debug.camera = () => camera;
 let desk = null, hover = null, tvRect = null, termRect = null;
 const show = { on: false, brk: false };
 function buildProps() {
@@ -375,6 +375,7 @@ function buildProps() {
   const g3 = make('clock', null, ''); Object.assign(props.clock, objetos.clock(g3, m));
   const g4 = make('radio', 'radio', 'Rádio: música'); Object.assign(props.radio, objetos.radio(g4, m));
   const g5 = make('mesa', null, ''); Object.assign(props.mesa, objetos.mesa(g5, m, (T.sons ? T.sons.lista : []).slice(0, 10), T.sons ? T.sons.traco : {}));
+  const g6 = make('caixa', 'caixa', 'Arquivos'); Object.assign(props.caixa, objetos.caixa(g6, m)); props.caixa.nivel(state.arquivos || 0, state.novos || 0);
   paintSign();
   props.clock.label.append(clockSlot);
   paintTerm(true);
@@ -419,7 +420,8 @@ function paintTv() {
   }
   t.t.needsUpdate = true;
 }
-function setProps(patch) { const was = state.big + '|' + state.tela; Object.assign(state, patch); paintTerm(true); paintTv(); if (was !== state.big + '|' + state.tela) arrange(); }
+function setProps(patch) { const was = state.big + '|' + state.tela, cx = state.arquivos + '|' + state.novos; Object.assign(state, patch); paintTerm(true); paintTv();
+  if (props.caixa && cx !== state.arquivos + '|' + state.novos) { props.caixa.nivel(state.arquivos || 0, state.novos || 0); props.caixa.label.firstChild.textContent = state.novos ? (state.novos > 1 ? state.novos + ' arquivos novos' : 'Arquivo novo') : 'Arquivos' + (state.arquivos ? ' (' + state.arquivos + ')' : ''); props.caixa.label.classList.toggle('novo', !!state.novos); } if (was !== state.big + '|' + state.tela) arrange(); }
 let blink = 0;
 function animateProps(now, dt) {
   if (!props.clock) return;
@@ -433,6 +435,7 @@ function animateProps(now, dt) {
   r.g.position.y = r.baseY + (on ? Math.abs(Math.sin(t * 6.2)) * 0.008 : 0);          // pula no ritmo
   r.ant.rotation.z = -0.5 + (on ? Math.sin(t * 12.4) * 0.05 : 0);
   if (on) r.knobs[0].rotation.z = Math.sin(t * 0.7) * 1.2;
+  { const k = props.caixa, novo = state.novos > 0 && state.inCall, pulo = novo ? Math.abs(Math.sin(t * 3.4)) : 0; k.sobe = (k.sobe || 0) + ((novo ? 1 : 0) - (k.sobe || 0)) * Math.min(1, dt * 5); k.dossie.position.y = k.dossieY + k.sobe * (0.05 + pulo * 0.022); k.dossie.rotation.z = k.sobe * Math.sin(t * 3.4) * 0.07; k.dossieMat.emissiveIntensity = k.sobe * (0.35 + 0.3 * pulo); }
   props.chat.led.material.color.setHex(state.inCall ? 0x4dff9a : 0x143322);
   // medidores: a voz mais alta da sala; os dois ponteiros não andam colados
   let loud = 0; for (const p of people.values()) if (p.online) loud = Math.max(loud, p.jaw || 0);
@@ -490,7 +493,7 @@ function arrange() {
   const tvBlock = state.big ? tvBig + 0.06 : 0, tvWide = state.big ? TV_W * (tvBig / TV_H) + 0.1 : 0, room = Math.min(0.12, 30 / h);
   // Com a TV em close não sobra altura para a bancada nem para o letreiro: os objetos sobem para as pontas da última prateleira.
   const tall2 = aspect < 0.8 && !state.big;             // tela em pé: os objetos se dividem em duas bancadas e o móvel pode ser mais estreito
-  const deskH = state.big ? 0 : tall2 ? DESK * 2 : DESK, rowWide = (c) => (state.big ? c * DX + (aspect < 0.8 ? 1.5 : 2.2) : Math.max(c * DX + (tall2 ? 0.62 : 0.78), tall2 ? 1.56 : 2.45));
+  const deskH = state.big ? 0 : tall2 ? DESK * 2 : DESK, rowWide = (c) => (state.big ? c * DX + (aspect < 0.8 ? 1.5 : 2.2) : Math.max(c * DX + (tall2 ? 0.62 : 0.78), tall2 ? 1.56 : 2.75));
   const headH = (wd) => (state.big ? 0 : 0.2 + 0.37 * Math.min(1, wd / 2.6));
   // Entre uma prateleira e a de baixo precisa caber a plaquinha com os botões: o vão é medido em pixels,
   // então depende do tamanho final dos potes. Três passadas bastam.
@@ -554,10 +557,10 @@ function arrange() {
   lamps.forEach((l, i) => { l.group.visible = !state.big && slack > 0.16; l.group.position.set((i ? 1 : -1) * (edge + 0.12 + slack * (i ? 0.45 : 0.6)), top - 0.12 - i * 0.34, 0.4); });
   if (xmas) { xmas.group.visible = !state.big; xmas.group.position.set(0, beamY - 0.04, 0.285); xmas.group.scale.set(wideRow / 2, 1, 1); }
   const place = (k, x, y, size) => { const p = props[k]; p.g.userData.bx = x; p.g.userData.bz = state.big && k !== 'tv' ? 0 : 0.05; p.size = size; p.baseY = y; p.g.userData.grow = size; p.g.position.set(x, y, state.big && k !== 'tv' ? 0 : 0.05); };
-  if (tall2) { place('chat', -edge + 0.25, deskY, 1); place('tv', edge - 0.25, deskY, 1); place('mesa', -edge + 0.27, deskY2, 1); place('clock', 0.13, deskY2, 1); place('radio', edge - 0.2, deskY2, 1); }
+  if (tall2) { place('chat', -edge + 0.25, deskY, 1); place('tv', edge - 0.25, deskY, 1); place('mesa', -edge + 0.27, deskY2, 1); place('clock', 0.13, deskY2, 1); place('radio', edge - 0.2, deskY2, 1); place('caixa', 0, deskY, 1); }
   else {
-    place('chat', -edge + 0.27, deskY, 1); place('radio', edge - 0.4, deskY, 1); place('clock', edge - 0.7, deskY, 1);      // longe da trepadeira
-    place('mesa', state.big ? -edge + 0.78 : 0.055, deskY, 1);
+    place('chat', -edge + 0.27, deskY, 1); place('radio', edge - 0.4, deskY, 1); place('clock', state.big ? edge - 0.7 : edge - 0.775, deskY, 1); place('caixa', state.big ? edge - 1.02 : edge - 1.075, deskY, 1);      // longe da trepadeira
+    place('mesa', state.big ? -edge + 0.78 : -edge + 1.275, deskY, 1);
     if (state.big) place('tv', 0, -total / 2 + 0.05, tvBig / TV_H); else place('tv', -edge + 0.78, deskY, 1);
   }
   props.tv.g.scale.setScalar(props.tv.size); props.tv.stand.visible = !state.big; props.tv.hang.visible = state.big;
@@ -900,7 +903,7 @@ function prosody(p, tg, now) {
   if (p.ons && p.ons.length >= 5) {
     const o = p.ons.slice(-5); let regular = now - o[4] < 400;
     for (let i = 1; i < 5 && regular; i++) { const d = o[i] - o[i - 1]; if (d < 130 || d > 340) regular = false; }
-    if (regular && tone > 0.2) { const ria = p.emo && /riso|gargalhada/.test(p.emo.kind); if (!ria) { p.rindo = now; emote(p, 'riso', 0.95, 0, 1500, true); spread(p, 'riso'); } else if (now - p.rindo > 1600 && p.emo.kind === 'riso' && p.emo.auto) { p.emo = null; emote(p, 'gargalhada', 0.95, 0, 2600, true); } else emote(p, p.emo.kind, 0.95, 0, 1500, true); }      // riso comprido vira gargalhada
+    if (regular && tone > 0.2) { const ria = p.emo && /riso|gargalhada/.test(p.emo.kind); if (!ria) { p.rindo = now; emote(p, 'riso', 0.95, 0, 1500, true); spread(p, 'riso'); if (api.onPlateia) api.onPlateia('riso'); } else if (now - p.rindo > 1600 && p.emo.kind === 'riso' && p.emo.auto) { p.emo = null; emote(p, 'gargalhada', 0.95, 0, 2600, true); } else emote(p, p.emo.kind, 0.95, 0, 1500, true); }      // riso comprido vira gargalhada
   }
   if (!talking) return;
   const k = clamp(j * 1.6), up = Math.max(0, tone) * 0.75 * k, add = (n, v) => { if (tg[U[n]] < v) tg[U[n]] = v; }, dois = (n, v) => { add(n + 'Left', v); add(n + 'Right', v); };
@@ -923,7 +926,7 @@ function reage(de, oque, now) {
   for (const o of people.values()) {
     if (o === de || !o.online || o.live || (o.jaw || 0) > 0.1 || now - (o.spoke || 0) > TIRED_MS) continue; const r = Math.random(), d = 120 + Math.random() * 500;
     if (oque === 'pergunta') { if (r < 0.3) emote(o, 'pensando', 0.7, d, 1900, true); else if (r < 0.6) emote(o, sorteio(['duvida', 'pergunta', 'espia']), 0.7, d, 0, true); }
-    else if (oque === 'forte') { if (r < 0.75) emote(o, sorteio(['surpresa', 'sorriso', 'duvida', 'caraca']), 0.6 + Math.random() * 0.3, d, 0, true); }
+    else if (oque === 'forte') { if (!quem++ && api.onPlateia) api.onPlateia('palmas'); if (r < 0.75) emote(o, sorteio(['surpresa', 'sorriso', 'duvida', 'caraca']), 0.6 + Math.random() * 0.3, d, 0, true); }
     else if (r < 0.45 && quem++ < 2) emote(o, sorteio(['aceno', 'aceno', 'sorrisinho', 'sim', 'aperto', 'deboche']), 0.55 + Math.random() * 0.35, d, 0, true);
   }
 }
@@ -967,6 +970,13 @@ function dublar(p, tg, now, t, dt) {
   else if (tipo === 'festeiro') { dois('eyeWide', 0.7); dois('browOuterUp', 0.8 * f + 0.2); mais('browInnerUp', 0.5); dois('mouthSmile', 0.45); mais('olhao', 0.25 + 0.3 * L); H.yaw += Math.sin(t * 5.5) * 0.2 * k; H.roll += Math.cos(t * 5.5) * 0.1 * k; H.bob += Math.abs(Math.sin(t * 5.5)) * 0.007 * k; }
   else { dois('browOuterUp', 0.5 + L * 0.7); mais('browInnerUp', 0.4 + f * 0.5); mais('queixo', f * 0.9); mais('bocao', f * 0.8); mais('cuca', L * 0.35); dois('eyeWide', L * 0.8); H.yaw += lado * 0.12 * k; H.pitch -= 0.06 * k; }
 }
+// Os "z" de quem dorme: três letrinhas por pote, uma a cada sopro, subindo e crescendo.
+let zTex = null;
+function zzz(p, now) {
+  if (!zTex) { const k = objetos.canvasTex(64, 64); k.g.font = 'italic 800 54px Georgia, serif'; k.g.textAlign = 'center'; k.g.textBaseline = 'middle'; k.g.fillStyle = '#eafcff'; k.g.fillText('z', 32, 30); k.t.needsUpdate = true; zTex = k.t; }
+  if (!p.zs) { p.zs = [0, 1, 2].map(() => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: zTex, transparent: true, depthWrite: false, opacity: 0 })); s.visible = false; s.userData.t0 = -1e9; p.bubbles[0].parent.add(s); return s; }); p.zi = 0; }
+  p.zs[p.zi = (p.zi + 1) % 3].userData.t0 = now;
+}
 function animate(p, now, dt, speaker) {
   const t = now / 1000 + p.seed, tg = p.tg || (p.tg = new Float32Array(USED.length));
   tg.fill(0); if (!p.alvo) p.alvo = new Float32Array(USED.length);
@@ -986,11 +996,16 @@ function animate(p, now, dt, speaker) {
   else if (!live && quiet > TIRED_MS) mood = 'cansado';
 
   if (mood === 'sono') {
-    tg[U.eyeBlinkLeft] = tg[U.eyeBlinkRight] = 1;
-    const breath = Math.sin(t * 0.55);
-    pitch = 0.22 + breath * 0.025; roll = 0.13 * (p.seed % 2 < 1 ? 1 : -1); yaw = 0.08 * Math.sin(p.seed);
-    tg[U.jawOpen] = 0.06 + Math.max(0, breath) * 0.1; bob = breath * 0.004;
-    if (breath > 0.2 && !p.puff) { p.puff = true; puff(p, 1.6); } else if (breath < -0.2) p.puff = false;
+    // Dormindo de verdade: respira fundo, ronca de boca aberta, solta um "z" a cada sopro e de vez em quando se ajeita.
+    const d = p.dorme || (p.dorme = { lado: p.seed % 2 < 1 ? 1 : -1, l: 0, mexe: -1e9, vez: now + 12000 + Math.random() * 30000, z: 0, fora: false });
+    const f = t * (1.35 + (p.seed % 1) * 0.3) + p.seed * 5, cheio = Math.sin(f), entra = Math.max(0, Math.cos(f)), sai = Math.max(0, -Math.cos(f));
+    if (now > d.vez) { d.vez = now + 25000 + Math.random() * 45000; d.mexe = now; if (Math.random() < 0.6) d.lado = -d.lado; }
+    d.l += (d.lado - d.l) * Math.min(1, dt * 1.6); const m = clamp((now - d.mexe) / 1700), ajeita = m < 1 ? Math.sin(m * Math.PI) : 0;
+    tg[U.eyeBlinkLeft] = tg[U.eyeBlinkRight] = 1; tg[U.browInnerUp] = 0.2 + entra * 0.25;
+    tg[U.jawOpen] = 0.1 + entra * 0.2 + sai * 0.16; tg[U.mouthFunnel] = sai * (0.45 + Math.sin(t * 41) * 0.12); tg[U.mouthPucker] = sai * 0.25; tg[U.cheekPuff] = sai * 0.55; tg[U.noseSneerLeft] = tg[U.noseSneerRight] = entra * 0.25;
+    if (ajeita) { tg[U.jawOpen] = Math.abs(Math.sin(m * Math.PI * 3)) * 0.28; tg[U.mouthPressLeft] = tg[U.mouthPressRight] = 0.5 * ajeita; tg[U.browDownLeft] = tg[U.browDownRight] = 0.5 * ajeita; tg[U.mouthFunnel] = tg[U.cheekPuff] = 0; }
+    pitch = 0.2 - cheio * 0.045 - ajeita * 0.12; roll = d.l * (0.2 + cheio * 0.012); yaw = d.l * 0.1 + ajeita * Math.sin(m * 9) * 0.06; bob = cheio * 0.005; p.sonoSq = cheio * 0.02;
+    if (sai > 0.25 && !d.fora) { d.fora = true; puff(p, 1.3); zzz(p, now); } else if (sai === 0) d.fora = false;
   } else if (live) {
     const s = p.me ? -1 : 1, f = face;                  // na minha tela eu me vejo como num espelho
     yaw = f[0] * s; pitch = f[1]; roll = f[2] * s;
@@ -1103,7 +1118,7 @@ function animate(p, now, dt, speaker) {
   if (p.ferve > 0.05 && Math.random() < p.ferve * dt * 26) puff(p, 0.6 + Math.random() * 1.6, (Math.random() - 0.5) * 0.24, -0.27, (Math.random() - 0.5) * 0.2);
   if (p.lagrima && Math.random() < p.lagrima * dt * 30) puff(p, 0.45 + Math.random() * 0.4, (Math.random() < 0.5 ? -1 : 1) * (0.034 + Math.random() * 0.006), -0.118, 0.1);
   p.yaw = p.my.ir(clamp(yaw, -0.9, 0.9), dt); p.pitch = p.mp.ir(clamp(pitch, -0.45, 0.5), dt); p.roll = p.mr.ir(clamp(roll, -0.4, 0.4), dt);
-  const hb = p.mb.ir(H.bob, dt), sq = p.ms.ir(H.sq, dt); for (const n of ['yaw', 'pitch', 'roll']) p['h' + n] = (p['h' + n] || 0) + (H[n] - (p['h' + n] || 0)) * Math.min(1, dt * 22);
+  const hb = p.mb.ir(H.bob, dt), sq = p.ms.ir(H.sq + (p.sonoSq || 0), dt); for (const n of ['yaw', 'pitch', 'roll']) p['h' + n] = (p['h' + n] || 0) + (H[n] - (p['h' + n] || 0)) * Math.min(1, dt * 22);
   p.pivot.rotation.set(p.pitch + p.hpitch, p.yaw + p.hyaw, p.roll + p.hroll, 'YXZ'); p.pivot.position.y = -0.24 + bob + hb; p.pivot.scale.set(1 - sq * 0.55, 1 + sq, 1 - sq * 0.55);
   p.pivot.updateMatrixWorld(true);
   p.clip.set(euler0, -(NECK + 0.24)).applyMatrix4(mat4.copy(p.pivot.matrixWorld));
@@ -1111,6 +1126,8 @@ function animate(p, now, dt, speaker) {
 
   // Bolhas ao falar.
   if (p.jaw > 0.3 && Math.random() < dt * 5) puff(p, 0.5 + Math.random() * 1.1);
+  if (p.zs) for (const s of p.zs) { const e = (now - s.userData.t0) / 3000, l = p.dorme ? p.dorme.l : 1; s.visible = e < 1 && mood === 'sono'; if (!s.visible) continue; s.position.set(l * (0.045 + e * 0.07) + Math.sin(e * 7) * 0.008, -0.07 + e * 0.2, 0.14); s.scale.setScalar(0.03 + e * 0.045); s.material.opacity = Math.sin(Math.min(1, e * 1.15) * Math.PI) * 0.95; s.material.rotation = -l * 0.25; }
+  if (mood !== 'sono') p.sonoSq = 0;
   for (const b of p.bubbles) if (b.userData.life > 0) { b.userData.life -= dt * 0.55; b.position.y += dt * 0.19; b.position.x += Math.sin(now / 130 + b.position.y * 40) * dt * 0.02; if (b.userData.life <= 0 || b.position.y > 0.1) { b.userData.life = 0; b.visible = false; } }
 
   // Poeira e água velha, pelo tempo fora.
@@ -1119,8 +1136,8 @@ function animate(p, now, dt, speaker) {
   const old = clamp((days - YELLOW_FROM) / (YELLOW_FULL - YELLOW_FROM));
   // A luz do pote conta o estado: acesa para quem está na chamada, pulsando com a voz, quase apagada para quem saiu.
   const L = p.liquid.uniforms, speaking = Math.max(p.jaw, p.canta || 0) > 0.12, mutedNow = p.online && !(p.track || p.fake);
-  L.uTint.value.copy(p.water).lerp(STALE, old); L.uGlow.value.copy(p.glow).lerp(STALE_GLOW, old); if (p.tinge > 0.01) { L.uGlow.value.lerp(p.aguaCor, p.tinge); L.uTint.value.lerp(p.aguaCor, p.tinge); }
-  const want = p.online ? 1 + (speaking ? 0.1 + p.jaw * 0.22 : 0) : p.lobby ? 0.32 : 0.08 + old * 0.12;
+  L.uTint.value.copy(p.water).lerp(STALE, old); L.uGlow.value.copy(p.glow).lerp(STALE_GLOW, old); if (!p.online && !p.lobby) L.uGlow.value.lerp(SONO, 0.55 * (1 - old)); if (p.tinge > 0.01) { L.uGlow.value.lerp(p.aguaCor, p.tinge); L.uTint.value.lerp(p.aguaCor, p.tinge); }
+  const want = p.online ? 1 + (speaking ? 0.1 + p.jaw * 0.22 : 0) : p.lobby ? 0.32 : 0.24 + Math.sin(t * 1.4 + p.seed * 5) * 0.07 + old * 0.1;      // quem saiu dorme com a luz de cabeceira
   const stage = directing() && p.online && speaker ? (speaker === p ? 1.1 : 0.78) : 1;       // luz de palco no programa
   p.lit = p.lit === undefined ? want : p.lit + (want * stage - p.lit) * Math.min(1, dt * 7);
   L.uLight.value = p.lit;
@@ -1358,6 +1375,6 @@ const api = { abre, get abrindo() { return !!intro; }, canto, silaba, daSilaba, 
     const now = performance.now();
     if (directing() && !palco.on && shot && shot.subj !== p && shot.kind !== 'abertura' && now - shot.at > 2500) { const sp = shot.speaker; cut('close', p, null, now, Math.min(3200, EMO[kind].dur + 800), { move: 'push' }); shot.speaker = sp; }
   },
-  LOOKS, lookOf, cleanLook, makeLook, focus: (on) => { focusOn = !!on; }, debug, get quality() { return quality; }, setQuality: (q) => setQuality(q, true), slot, clockSlot, setProps, setShow, onShot: null, onAct: null, onLayout: null, onPalco: null, balao, tecla: () => { tecla = performance.now(); }, get palco() { return palco.on ? palco.mode : ''; }, get tvRect() { return tvRect; }, get termRect() { return termRect; }, get rola() { return state.rola; }, pause: () => { cancelAnimationFrame(raf); raf = 0; }, step: (now) => draw(now), get pose() { return mine; }, shot: (now) => { draw(now === undefined ? performance.now() : now); return canvas.toDataURL('image/jpeg', 0.88); }, CAST, mount, unmount, sync, merge, forget, onForget: null, shelf: shelfList, watch, unwatch, onPose: null, get mounted() { return !!renderer; }, get people() { return people; } };
+  LOOKS, lookOf, cleanLook, makeLook, focus: (on) => { focusOn = !!on; }, debug, get quality() { return quality; }, setQuality: (q) => setQuality(q, true), slot, clockSlot, setProps, setShow, onShot: null, onAct: null, onLayout: null, onPalco: null, onPlateia: null, balao, tecla: () => { tecla = performance.now(); }, get palco() { return palco.on ? palco.mode : ''; }, get tvRect() { return tvRect; }, get termRect() { return termRect; }, get rola() { return state.rola; }, pause: () => { cancelAnimationFrame(raf); raf = 0; }, step: (now) => draw(now), get pose() { return mine; }, shot: (now) => { draw(now === undefined ? performance.now() : now); return canvas.toDataURL('image/jpeg', 0.88); }, CAST, mount, unmount, sync, merge, forget, onForget: null, shelf: shelfList, watch, unwatch, onPose: null, get mounted() { return !!renderer; }, get people() { return people; } };
 T.cena = api;
 window.dispatchEvent(new Event('brains-cena'));

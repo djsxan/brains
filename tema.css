@@ -266,8 +266,8 @@ body.abrindo #gc { padding: 0; overflow: visible; } body.abrindo #gc b, body.abr
 @media (max-aspect-ratio: 1/1) { body.abrindo #gc { bottom: 10vh; } }
 
 /* ---------- letreiro do Brainshow: uma palavra, dois tubos de neon ---------- */
-@font-face { font-family: 'Brainshow Script'; src: url('fontes/yellowtail.woff2?v=0.24.0') format('woff2'); font-display: block; }
-@font-face { font-family: 'Brainshow Caps'; src: url('fontes/bebas-neue.woff2?v=0.24.0') format('woff2'); font-display: block; }
+@font-face { font-family: 'Brainshow Script'; src: url('fontes/yellowtail.woff2?v=0.25.0') format('woff2'); font-display: block; }
+@font-face { font-family: 'Brainshow Caps'; src: url('fontes/bebas-neue.woff2?v=0.25.0') format('woff2'); font-display: block; }
 #cartela .letreiro { display: inline-flex; flex-direction: column; align-items: stretch; font-size: clamp(50px, 13.2vw, 205px); line-height: 1; transform-origin: 50% 70%; }
 #cartela .logo { display: flex; align-items: baseline; justify-content: center; padding: 0 .08em; white-space: nowrap; }
 #cartela .logo svg { width: .86em; height: .78em; align-self: center; margin: 0 .1em .04em 0; overflow: visible; fill: none; stroke: #ffe3f1; stroke-width: .075; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 0 .03em #ff4fa8) drop-shadow(0 0 .12em #ff2f97); }
@@ -289,3 +289,13 @@ body.abrindo #gc { padding: 0; overflow: visible; } body.abrindo #gc b, body.abr
 #cartela p { font: 400 clamp(26px, 3.4vw, 52px)/1.15 'Brainshow Script', 'Brush Script MT', cursive; font-style: normal; color: #ffe9f4; text-shadow: 0 0 .05em #ff4fa8, 0 0 .22em #ff2f97, 0 2px 18px #000; }
 body.abrindo #gc b { font: 400 clamp(46px, 7.6vw, 120px)/.95 'Brainshow Caps', Impact, 'Arial Narrow', sans-serif; font-style: normal; letter-spacing: .05em; text-transform: uppercase; color: #fff6d8; text-shadow: 0 0 .04em #ffb300, 0 0 .2em rgba(255, 150, 0, .6), 0 3px 24px #000; }
 body.abrindo #gc span { font: 400 clamp(22px, 2.7vw, 40px)/1 'Brainshow Script', 'Brush Script MT', cursive; letter-spacing: 0; text-transform: none; color: #ffe9f4; text-shadow: 0 0 .05em #ff4fa8, 0 0 .22em #ff2f97, 0 2px 14px #000; padding: 0 0 .1em; }
+
+/* ---------- caixa de arquivos ---------- */
+#arquivos { position: fixed; z-index: 5; left: 20px; bottom: 116px; width: min(400px, calc(100vw - 32px)); max-height: min(62vh, 560px); display: flex; flex-direction: column; gap: 12px; padding: 16px; border-radius: var(--raio); background: var(--vidro-forte); border: 1px solid var(--fio); box-shadow: var(--sombra); -webkit-backdrop-filter: var(--fosco); backdrop-filter: var(--fosco); color: var(--tinta); } #arquivos[hidden] { display: none; } #arquivos:not([hidden]) { animation: surge .26s var(--curva); }
+#arquivos header { display: flex; align-items: center; justify-content: space-between; } #arquivos header strong { font: 600 16px/1.2 var(--fonte); } #arquivos header button { width: 32px; height: 32px; display: grid; place-items: center; border: 0; border-radius: 50%; background: transparent; color: inherit; cursor: pointer; } #arquivos header button:hover { background: rgba(255, 255, 255, .14); } #arquivos header .ico { width: 16px; height: 16px; }
+#arquivos p, #arquivos > small { margin: 0; font-size: 13px; line-height: 1.45; } #arquivos-lista { list-style: none; margin: 0; padding: 0; overflow: auto; display: grid; gap: 6px; } #arquivos-lista:empty { display: none; }
+#arquivos-lista li { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 12px; background: rgba(255, 255, 255, .07); } .arq-ico { font-size: 20px; } .arq-txt { min-width: 0; display: grid; } .arq-txt strong { font: 600 13.5px/1.3 var(--fonte); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .arq-txt small { font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#solte { position: fixed; inset: 12px; z-index: 30; display: none; place-items: center; border: 3px dashed rgba(255, 255, 255, .7); border-radius: 26px; background: rgba(4, 22, 22, .55); pointer-events: none; } body.soltando #solte { display: grid; } #solte span { font: 600 clamp(20px, 3vw, 34px)/1.2 var(--fonte); color: #fff; text-shadow: 0 2px 16px #000; }
+.cena-label.objeto.novo .cena-dica { opacity: 1; background: #ff5c9c; color: #2a0716; font-weight: 700; }
+#mesa-ui .mesa-btn.on { background: var(--agua); color: #06201d; }
+body.abrindo #arquivos { opacity: 0; pointer-events: none; }

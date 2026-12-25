@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0b2a26">
-<meta name="numero" content="0.24.0">
-<meta name="versao" content="brains-0.24.0">
+<meta name="numero" content="0.25.0">
+<meta name="versao" content="brains-0.25.0">
 <meta name="referrer" content="no-referrer">
 <!-- Scripts só do próprio site e dos players de música (YouTube, SoundCloud, Spotify):
      um script injetado por outro caminho não roda. 'unsafe-eval': o player do Spotify usa eval.
@@ -19,8 +19,8 @@
 <link rel="apple-touch-icon" href="img/apple-touch-icon.png">
 <link rel="icon" href="img/icon-192.png">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="stylesheet" href="style.css?v=brains-0.24.0">
-<link rel="stylesheet" href="tema.css?v=brains-0.24.0">
+<link rel="stylesheet" href="style.css?v=brains-0.25.0">
+<link rel="stylesheet" href="tema.css?v=brains-0.25.0">
 </head>
 <body>
 <svg xmlns="http://www.w3.org/2000/svg" style="display:none">
@@ -74,6 +74,15 @@
 <!-- Conversa na cena: o campo é invisível, o texto aparece no terminal 3D -->
 <textarea id="linha" rows="1" maxlength="4000" aria-label="Escrever no chat" autocomplete="off" enterkeyhint="send"></textarea>
 <div id="linha-acoes" hidden><input type="file" id="linha-arquivo" multiple hidden><button type="button" id="linha-anexo" title="Enviar foto, vídeo ou arquivo"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11l-8 8a5 5 0 0 1-7-7l9-9a3.5 3.5 0 0 1 5 5l-9 9a2 2 0 0 1-3-3l8-8"/></svg></button><button type="button" id="linha-tudo" title="Abrir o histórico completo"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5"/></svg></button><button type="button" id="linha-fecha" title="Guardar o terminal (Esc)"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+<section id="arquivos" hidden aria-label="Caixa de arquivos">
+  <header><strong>Caixa de arquivos</strong><button type="button" id="arquivos-fecha" title="Fechar (Esc)"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>
+  <p id="arquivos-vazia" class="muted-text">A caixa está vazia. Mande algo pelo botão ou arraste um arquivo para a janela.</p>
+  <ul id="arquivos-lista"></ul>
+  <input type="file" id="arquivos-arquivo" multiple hidden>
+  <button type="button" class="btn" id="arquivos-manda">Colocar arquivos na caixa</button>
+  <small class="muted-text">Até 100 MB cada. Vai direto de um computador para o outro, sem servidor.</small>
+</section>
+<div id="solte" aria-hidden="true"><span>Solte para colocar na caixa</span></div>
 <div id="recado" role="status" hidden><b></b><span></span></div>
 <button type="button" id="ensaio" hidden title="Põe três bonecos conversando na chamada, só neste aparelho, para você testar o programa sozinho">Ensaiar com bonecos</button>
 <div id="tv-bar" hidden>
@@ -422,23 +431,23 @@
 
 <div id="toast" role="status"></div>
 
-<script src="vendor/mqtt.min.js?v=brains-0.24.0"></script>
-<script src="js/logs.js?v=brains-0.24.0"></script>
-<script src="js/config.js?v=brains-0.24.0"></script>
-<script src="js/login.js?v=brains-0.24.0"></script>
-<script src="js/media.js?v=brains-0.24.0"></script>
-<script src="js/quality.js?v=brains-0.24.0"></script>
-<script src="js/net.js?v=brains-0.24.0"></script>
-<script src="js/chat.js?v=brains-0.24.0"></script>
-<script src="js/chat-ui.js?v=brains-0.24.0"></script>
-<script src="js/music.js?v=brains-0.24.0"></script>
-<script src="js/appaudio.js?v=brains-0.24.0"></script>
-<script src="js/update.js?v=brains-0.24.0"></script>
-<script src="js/fallback.js?v=brains-0.24.0"></script>
-<script src="js/sons.js?v=brains-0.24.0"></script>
-<script src="js/turma.js?v=brains-0.24.0"></script>
-<script src="js/presence.js?v=brains-0.24.0"></script>
-<script src="js/app.js?v=brains-0.24.0"></script>
-<script type="module" src="js/cena.js?v=brains-0.24.0"></script>
+<script src="vendor/mqtt.min.js?v=brains-0.25.0"></script>
+<script src="js/logs.js?v=brains-0.25.0"></script>
+<script src="js/config.js?v=brains-0.25.0"></script>
+<script src="js/login.js?v=brains-0.25.0"></script>
+<script src="js/media.js?v=brains-0.25.0"></script>
+<script src="js/quality.js?v=brains-0.25.0"></script>
+<script src="js/net.js?v=brains-0.25.0"></script>
+<script src="js/chat.js?v=brains-0.25.0"></script>
+<script src="js/chat-ui.js?v=brains-0.25.0"></script>
+<script src="js/music.js?v=brains-0.25.0"></script>
+<script src="js/appaudio.js?v=brains-0.25.0"></script>
+<script src="js/update.js?v=brains-0.25.0"></script>
+<script src="js/fallback.js?v=brains-0.25.0"></script>
+<script src="js/sons.js?v=brains-0.25.0"></script>
+<script src="js/turma.js?v=brains-0.25.0"></script>
+<script src="js/presence.js?v=brains-0.25.0"></script>
+<script src="js/app.js?v=brains-0.25.0"></script>
+<script type="module" src="js/cena.js?v=brains-0.25.0"></script>
 </body>
 </html>
