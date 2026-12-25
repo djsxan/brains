@@ -132,9 +132,10 @@ export function ouvir(p, w, sr, now) {
   } else { passo('ab', 0.05, 0.5); passo('fech', 0, 0.8); }
   p.jaw = forte;
   // A melodia da fala: a altura da voz comparada com a altura habitual da própria pessoa.
+  // A altura habitual é uma mediana que anda devagar: uma risada aguda não muda o normal de ninguém.
   if (forte > 0.2 && sib < 0.4 && (p.tick = (p.tick || 0) + 1) % 2 === 0) {
     const f = altura(p, w, sr);
-    if (f) { const lf = Math.log2(f); p.f0m = p.f0m === undefined ? lf : p.f0m + (lf - p.f0m) * 0.015; const alvo = clamp((lf - p.f0m) * 2.2, -1, 1), antes = p.tone || 0; p.tone = antes + (alvo - antes) * 0.55; p.sobe = (p.sobe || 0) * 0.7 + (p.tone - antes) * 0.3; p.voiced = now; }
+    if (f) { const lf = Math.log2(f); p.f0n = (p.f0n || 0) + 1; p.f0m = p.f0m === undefined ? lf : p.f0n < 25 ? p.f0m + (lf - p.f0m) * 0.08 : p.f0m + Math.sign(lf - p.f0m) * Math.min(0.004, Math.abs(lf - p.f0m)); const alvo = clamp((lf - p.f0m) * 2.2, -1, 1), antes = p.tone || 0; p.tone = antes + (alvo - antes) * 0.55; p.sobe = (p.sobe || 0) * 0.7 + (p.tone - antes) * 0.3; p.voiced = now; }
   }
 }
 // Voz de mentira (ensaio e lobby): sílabas do português, com consoante, vogal e duração.
@@ -251,16 +252,22 @@ const LADO = USED.map((n) => (/Left$/.test(n) ? 1 : /Right$/.test(n) ? -1 : 0));
 export const LIMITE = USED.map((n) => (/^(brow|mouth(Smile|Frown|Left|Right|Dimple|Stretch|Shrug)|noseSneer|cheekPuff|jaw(Left|Right|Forward))/.test(n) ? 1.35 : 1));      // pálpebra, olhar e queixo não podem passar de 1
 export function emotar(p, kind, amp = 1, delay = 0, dur = 0, auto = false) {
   if (!p || !EMO[kind]) return;
+  if (auto) amp *= (JEITO[p.dressed] || JEITO.t1).anima || 1;                 // cada um reage do seu tamanho
   const now = performance.now(), e = p.emo, busy = e && now < e.at + e.dur;
   if (auto && busy && !e.auto) return;                                   // careta pedida pela pessoa não é atropelada
   if (busy && e.kind === kind && now > e.at) { e.dur = Math.max(e.dur, now - e.at + (dur || EMO[kind].dur) * 0.7); e.amp = Math.max(e.amp, Math.min(1, amp)); return; }   // a mesma de novo: estica
+  if (emotar.espia) emotar.espia(p, kind, auto, delay);          // para os testes medirem a conversa
   p.emo = { kind, at: now + delay, dur: (dur || EMO[kind].dur) * (0.92 + Math.random() * 0.16), amp: Math.min(1, amp), auto, torto: (0.08 + Math.random() * 0.14) * (Math.random() < 0.7 ? p.lado || 1 : -(p.lado || 1)) };
 }
+const RESTO = { alegre: B({ mouthSmile: 0.3, cheekSquint: 0.22, mouthDimple: 0.15 }), triste: B({ browInnerUp: 0.45, mouthFrown: 0.28 }), bravo: B({ browDown: 0.4, mouthPress: 0.22, noseSneer: 0.12 }), espanto: B({ eyeWide: 0.22, browInnerUp: 0.3, browOuterUp: 0.2 }) };
+const FAMILIA = { riso: 'alegre', gargalhada: 'alegre', sorriso: 'alegre', lingua: 'alegre', piscadela: 'alegre', beijo: 'alegre', vergonha: 'alegre', triste: 'triste', choro: 'triste', raiva: 'bravo', nojo: 'bravo', ai: 'bravo', surpresa: 'espanto', susto: 'espanto', caraca: 'espanto' };
 const cinza = [1, 1, 1];
 export function sentir(p, tg, now, t) {
   H.yaw = H.pitch = H.roll = H.bob = H.sq = 0; p.solta = p.lagrima = 0; p.alvoCor = cinza; p.alvoFerve = 0; p.agua = null;
+  // O que fica depois: ninguém passa da gargalhada à cara neutra de uma vez. Um resto da emoção dura alguns segundos.
+  if (p.resto) { const r = p.resto, a = 1 - (now - r.at) / r.dur; if (a <= 0) p.resto = null; else { const w = RESTO[r.fam], k = suave(a) * r.amp; for (const n in w) { const i = U[n]; if (tg[i] < w[n] * k) tg[i] = w[n] * k; } } }
   const e = p.emo; if (!e) return;
-  const x = now - e.at; if (x < 0) return; if (x > e.dur) { p.emo = null; return; }
+  const x = now - e.at; if (x < 0) return; if (x > e.dur) { const fam = FAMILIA[e.kind]; if (fam) p.resto = { fam, at: now - 300, dur: e.auto ? 3800 : 6500, amp: e.amp * (e.auto ? 0.7 : 1) }; p.emo = null; return; }
   const D = EMO[e.kind], sai = D.out || 480, vida = 1 + (Math.sin(t * 3.1) + Math.sin(t * 5.3 + 1)) * 0.03, env = (atraso) => suave(Math.min((x - atraso) / (D.in || 160), (e.dur - x + atraso * 0.6) / sai)) * e.amp, a = env(0);
   for (const i of SOLTAS) tg[i] *= 1 - a * 0.8;
   const big = e.auto ? 1 : 1.25;                          // careta pedida é caricata; a espontânea é contida
@@ -284,8 +291,16 @@ export class Mola { constructor(w, z) { this.w = w; this.z = z; this.x = 0; this
 
 // ---------- o jeito de cada um ----------
 // neutro: corrige o rosto de repouso (vários nascem com cara de bravo). modo: a cara de quando não está fazendo nada.
+// anima: o tamanho das reações espontâneas. riso: o quanto o riso dos outros pega. bc: como costuma dar sinal de que está ouvindo.
 export const JEITO = {
-  capita: { neutro: { browInnerUp: 0.35 }, modo: { mouthPressLeft: 0.15 } }, forasteiro: { neutro: { browInnerUp: 0.3 }, modo: { eyeSquintLeft: 0.15, eyeSquintRight: 0.2, mouthDimpleLeft: 0.25 } }, cientista: { neutro: { browInnerUp: 0.32 }, modo: { browOuterUpLeft: 0.2, browOuterUpRight: 0.2 } },
-  viajante: { neutro: { browInnerUp: 0.4 }, modo: { mouthSmileLeft: 0.12, mouthSmileRight: 0.12 } }, diplomata: { neutro: { browInnerUp: 0.2 }, modo: { mouthSmileLeft: 0.1, mouthSmileRight: 0.14, eyeBlinkLeft: 0.06, eyeBlinkRight: 0.06 } }, anciao: { neutro: { browInnerUp: 0.4 }, modo: { mouthSmileLeft: 0.12, mouthSmileRight: 0.08, eyeSquintLeft: 0.1, eyeSquintRight: 0.1 } },
-  mecanico: { neutro: { browInnerUp: 0.15 }, modo: { mouthSmileRight: 0.15 } }, piloto: { neutro: { browInnerUp: 0.25 }, modo: { mouthSmileLeft: 0.12, browOuterUpRight: 0.12 } }, t1: { neutro: {}, modo: { mouthSmileLeft: 0.1, mouthSmileRight: 0.1 } }, t2: { neutro: {}, modo: { mouthSmileLeft: 0.12, mouthSmileRight: 0.06 } }, t3: { neutro: {}, modo: { mouthSmileLeft: 0.12, mouthSmileRight: 0.12 } },
+  capita: { anima: 0.8, riso: 0.7, bc: ['aceno', 'aperto', 'duvida', 'aceno'], neutro: { browInnerUp: 0.35 }, modo: { mouthPressLeft: 0.15 } },                                  // sisuda
+  forasteiro: { anima: 0.85, riso: 0.8, bc: ['duvida', 'deboche', 'aceno', 'aperto'], neutro: { browInnerUp: 0.3 }, modo: { eyeSquintLeft: 0.15, eyeSquintRight: 0.2, mouthDimpleLeft: 0.25 } },      // desconfiado
+  cientista: { anima: 1.1, riso: 1, bc: ['pergunta', 'aceno', 'sim', 'duvida'], neutro: { browInnerUp: 0.32 }, modo: { browOuterUpLeft: 0.2, browOuterUpRight: 0.2 } },                         // curiosa
+  viajante: { anima: 1.25, riso: 1.4, bc: ['sorrisinho', 'sim', 'sorriso', 'aceno'], neutro: { browInnerUp: 0.4 }, modo: { mouthSmileLeft: 0.12, mouthSmileRight: 0.12 } },                    // alegre
+  diplomata: { anima: 1, riso: 1, bc: ['sorrisinho', 'aceno', 'sim', 'aceno'], neutro: { browInnerUp: 0.2 }, modo: { mouthSmileLeft: 0.1, mouthSmileRight: 0.14, eyeBlinkLeft: 0.06, eyeBlinkRight: 0.06 } },      // educada
+  anciao: { anima: 0.9, riso: 1.1, bc: ['aceno', 'sorrisinho', 'aceno', 'sim'], neutro: { browInnerUp: 0.4 }, modo: { mouthSmileLeft: 0.12, mouthSmileRight: 0.08, eyeSquintLeft: 0.1, eyeSquintRight: 0.1 } },   // bonachão
+  mecanico: { anima: 1.3, riso: 1.5, bc: ['deboche', 'sorrisinho', 'aceno', 'sim'], neutro: { browInnerUp: 0.15 }, modo: { mouthSmileRight: 0.15 } },                                            // espalhafatoso
+  piloto: { anima: 1.15, riso: 1.1, bc: ['deboche', 'piscadela', 'aceno', 'sorrisinho'], neutro: { browInnerUp: 0.25 }, modo: { mouthSmileLeft: 0.12, browOuterUpRight: 0.12 } },                   // convencido
+  t1: { anima: 1, riso: 1, bc: ['aceno', 'sorrisinho', 'sim', 'aperto'], neutro: {}, modo: { mouthSmileLeft: 0.1, mouthSmileRight: 0.1 } }, t2: { anima: 1, riso: 1, bc: ['aceno', 'sorrisinho', 'deboche', 'sim'], neutro: {}, modo: { mouthSmileLeft: 0.12, mouthSmileRight: 0.06 } },
+  t3: { anima: 1, riso: 1, bc: ['aceno', 'sorrisinho', 'sim', 'aperto'], neutro: {}, modo: { mouthSmileLeft: 0.12, mouthSmileRight: 0.12 } },
 };
