@@ -1249,7 +1249,7 @@
   function card() {
     const c = $('cartela'), nomes = [cfg.name || '']; if (room) room.peers.forEach((peer) => nomes.push(peer.name)); if (ensaio) for (const b of bots) nomes.push(b.name);
     const lista = [...new Set(nomes.map((n) => String(n || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt-BR')), vai = lista.length > 6 ? [...lista.slice(0, 5), 'mais ' + (lista.length - 5)] : lista;      // em ordem alfabética: a mesma cartela para todos
-    $('cartela-com').textContent = vai.length ? 'Brainshow com ' + new Intl.ListFormat('pt-BR', { style: 'long', type: 'conjunction' }).format(vai) : 'Brainshow';
+    const com = document.createElement('span'), quem = document.createElement('span'); com.className = 'com'; com.textContent = 'com'; quem.textContent = new Intl.ListFormat('pt-BR', { style: 'long', type: 'conjunction' }).format(vai); $('cartela-com').replaceChildren(...(vai.length ? [com, quem] : []));
     c.hidden = false; c.classList.remove('entra'); void c.offsetWidth; c.classList.add('entra'); document.body.classList.add('abrindo'); clearTimeout(cartaz);
     cartaz = setTimeout(() => { c.hidden = true; document.body.classList.remove('abrindo'); }, 11200);
   }
