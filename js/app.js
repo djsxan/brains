@@ -1301,7 +1301,7 @@
   function propSync() {
     if (!T.cena || !T.cena.mounted) return;
     const badge = $('chat-badge');
-    T.cena.setProps({ inCall: !!room, music: $('open-music').classList.contains('on'), unread: badge.hidden ? 0 : parseInt(badge.textContent, 10) || 0 });
+    T.cena.setProps({ inCall: !!room, music: $('open-music').classList.contains('on') && !!T.music.state.playing, unread: badge.hidden ? 0 : parseInt(badge.textContent, 10) || 0 });
   }
   function sceneSync() {
     if (!T.cena) return;

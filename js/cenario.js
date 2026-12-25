@@ -438,7 +438,8 @@ void main() {
   vec3 col = uEnv * fr * 0.5;
   vec3 H = normalize(uKeyDir + V); float s = max(dot(N, H), 0.0);
   col += uKeyCol * (pow(s, 300.0) * 1.1 + pow(s, 28.0) * 0.06);
-  float st = pow(max(dot(normalize(N.xz + 1e-5), normalize(uKeyDir.xz + V.xz)), 0.0), 110.0) * smoothstep(0.95, 0.3, abs(N.y));
+  // a faixa de reflexo fica perto da borda do vidro, fora do rosto
+  float st = pow(max(dot(normalize(N.xz + 1e-5), normalize(vec2(-0.96, -0.28) + normalize(V.xz))), 0.0), 150.0) * smoothstep(0.95, 0.3, abs(N.y));
   col += uKeyCol * st * 0.2;
   vec3 H2 = normalize(uRimDir + V); float s2 = max(dot(N, H2), 0.0);
   col += uRimCol * (pow(s2, 140.0) * 1.1 + pow(s2, 12.0) * 0.1);
@@ -602,7 +603,7 @@ export function buildExtras(look, A, hairColor) {
   const V = (x, y, z) => new THREE.Vector3(x, y, z), ez = A.eyeZ + 0.012, R = A.eyeR * 1.55;
   const temples = (mat, w) => { for (const s of [-1, 1]) rod(mat, V(s * (A.eyeX + w), A.eyeY, ez), V(s * (A.earX + 0.004), A.eyeY + 0.004, A.cz - 0.005), 0.0016); };
   if (look.e === 1) {                                                       // óculos redondos
-    for (const s of [-1, 1]) { add(new THREE.TorusGeometry(R, 0.0022, 8, 28), gold, s * A.eyeX, A.eyeY, ez); const l = add(new THREE.CircleGeometry(R, 24), new THREE.MeshStandardMaterial({ color: 0xbfe9ff, transparent: true, opacity: 0.16, roughness: 0.05, metalness: 0.6 }), s * A.eyeX, A.eyeY, ez); l.castShadow = false; }
+    for (const s of [-1, 1]) { add(new THREE.TorusGeometry(R, 0.0022, 8, 28), gold, s * A.eyeX, A.eyeY, ez); const l = add(new THREE.CircleGeometry(R, 24), new THREE.MeshStandardMaterial({ color: 0xbfe9ff, transparent: true, opacity: 0.05, depthWrite: false, roughness: 0.2, metalness: 0 }), s * A.eyeX, A.eyeY, ez); l.castShadow = false; }
     rod(gold, V(-A.eyeX + R, A.eyeY + 0.003, ez), V(A.eyeX - R, A.eyeY + 0.003, ez), 0.0018); temples(gold, R);
   } else if (look.e === 2) {                                                // óculos escuros
     const lens = std({ color: 0x050506, metalness: 0.9, roughness: 0.08 });
@@ -613,12 +614,14 @@ export function buildExtras(look, A, hairColor) {
     const pts = []; for (let i = 0; i <= 10; i++) { const t = i / 10; pts.push(V(A.cx + A.eyeX + R + t * 0.03, A.eyeY - R * 0.6 - Math.sin(t * Math.PI * 0.5) * 0.1, ez - t * 0.03)); }
     g.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 16, 0.0009, 4), gold));
   }
+  // chapéus: a aba assenta no contorno medido da cabeça, e o chapéu estica para caber
+  const Q = A.ring, fit = (grp, r, up, rx, rz) => { grp.position.set(Q.x, Q.y + up, Q.z); grp.scale.set(Q.rx / r * 1.03, (Q.rx + Q.rz) / 2 / r, Q.rz / r * 1.03); grp.rotation.set(rx, 0, rz); };
   if (look.t === 1) {                                                       // cartola
-    const hat = new THREE.Group(); hat.position.set(A.cx, A.top - 0.026, A.cz - 0.008); hat.rotation.set(-0.1, 0, 0.12); g.add(hat);
+    const hat = new THREE.Group(); fit(hat, 0.072, 0.004, -0.07, 0.06); g.add(hat);
     const m = (geo, mat, y) => { const k = new THREE.Mesh(geo, mat); k.position.y = y; k.castShadow = true; hat.add(k); };
     m(new THREE.CylinderGeometry(0.118, 0.118, 0.007, 36), black, 0); m(new THREE.CylinderGeometry(0.078, 0.072, 0.13, 36), black, 0.068); m(new THREE.CylinderGeometry(0.0745, 0.0738, 0.022, 36), red, 0.017);
   } else if (look.t === 2) {                                                // coroa
-    const cr = new THREE.Group(); cr.position.set(A.cx, A.top - 0.018, A.cz - 0.005); cr.rotation.set(-0.08, 0, -0.08); g.add(cr);
+    const cr = new THREE.Group(); fit(cr, 0.072, 0.002, -0.05, -0.05); g.add(cr);
     const band = new THREE.Mesh(new THREE.CylinderGeometry(0.076, 0.072, 0.03, 32, 1, true), gold); band.material.side = THREE.DoubleSide; band.position.y = 0.015; cr.add(band);
     for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2, sp = new THREE.Mesh(new THREE.ConeGeometry(0.014, 0.04, 4), gold); sp.position.set(Math.sin(a) * 0.075, 0.05, Math.cos(a) * 0.075); cr.add(sp);
       const gem = new THREE.Mesh(new THREE.SphereGeometry(0.006, 10, 8), std({ color: i % 2 ? 0x24c9ff : 0xff3a6a, roughness: 0.1, metalness: 0.4, emissive: i % 2 ? 0x0a4a66 : 0x66101f })); gem.position.set(Math.sin(a) * 0.077, 0.016, Math.cos(a) * 0.077); cr.add(gem); }
@@ -635,7 +638,7 @@ export function buildExtras(look, A, hairColor) {
     const halo = add(new THREE.TorusGeometry(0.07, 0.006, 10, 40), new THREE.MeshBasicMaterial({ color: new THREE.Color(2.2, 1.7, 0.6), toneMapped: false }), 0, A.top + 0.045, A.cz - 0.005); halo.rotation.x = Math.PI / 2 - 0.18; halo.castShadow = false;
   }
   else if (look.t === 6) {                                                  // gorro vermelho com pompom
-    const hat = new THREE.Group(); hat.position.set(A.cx, A.top - 0.03, A.cz - 0.004); hat.rotation.set(-0.1, 0, 0.06); g.add(hat);
+    const hat = new THREE.Group(); fit(hat, 0.074, 0.002, -0.08, 0.04); g.add(hat);
     const white = std({ color: 0xf4f1ea, roughness: 1 }), felt = std({ color: 0xc41f1f, roughness: 0.85 });
     const brim = new THREE.Mesh(new THREE.TorusGeometry(0.079, 0.017, 10, 36), white); brim.rotation.x = Math.PI / 2; brim.castShadow = true; hat.add(brim);
     const pts = [V(0, 0, 0), V(0.004, 0.06, -0.004), V(0.03, 0.115, -0.01), V(0.075, 0.125, -0.012), V(0.108, 0.085, -0.012)], curve = new THREE.CatmullRomCurve3(pts);

@@ -6,7 +6,7 @@ import * as THREE from '../vendor/three.module.js';
 import { GLTFLoader } from '../vendor/jsm/loaders/GLTFLoader.js';
 import { RoundedBoxGeometry } from '../vendor/jsm/geometries/RoundedBoxGeometry.js';
 import { RoomEnvironment } from '../vendor/jsm/environments/RoomEnvironment.js';
-import { createBackdrop, createPost, jarKit, createNeon, createVines, createMotes, LOOKS, parseLook, makeLook, buildExtras, weatherAt, createLamp, createXmas } from './cenario.js?v=0.15.1';
+import { createBackdrop, createPost, jarKit, createNeon, createVines, createMotes, LOOKS, parseLook, makeLook, buildExtras, weatherAt, createLamp, createXmas } from './cenario.js?v=0.16.0';
 
 const T = (window.Telepatia = window.Telepatia || {});
 const log = (text) => { if (T.log) T.log('cena', text); };
@@ -197,6 +197,14 @@ function measureHead(root) {
     const pos = o.geometry.attributes.position;
     for (let i = 0; i < pos.count; i++) { v.fromBufferAttribute(pos, i).applyMatrix4(o.matrixWorld); if (Math.abs(v.x - A.cx) < 0.012 && v.y < A.eyeY - 0.012 && v.y > A.eyeY - 0.065 && v.z > nz) { nz = v.z; A.noseZ = v.z; A.noseY = v.y; } }
   });
+  // Onde a aba de um chapéu assenta: uma fatia da cabeça, com o cabelo, um pouco abaixo do topo.
+  const y0 = top - 0.062, ring = new THREE.Box3();
+  root.traverse((o) => {
+    if (!o.isMesh || /eye|teeth|tongue|suit|shirt|dress|cloth|jacket|coat|sweater|blouse/i.test(((o.material && o.material.name) || '') + o.name)) return;
+    const pos = o.geometry.attributes.position;
+    for (let i = 0; i < pos.count; i++) { v.fromBufferAttribute(pos, i).applyMatrix4(o.matrixWorld); if (Math.abs(v.y - y0) < 0.007) ring.expandByPoint(v); }
+  });
+  A.ring = ring.isEmpty() ? { y: y0, x: A.cx, z: A.cz, rx: 0.07, rz: 0.08 } : { y: y0, x: (ring.min.x + ring.max.x) / 2, z: (ring.min.z + ring.max.z) / 2, rx: (ring.max.x - ring.min.x) / 2, rz: (ring.max.z - ring.min.z) / 2 };
   root.userData.anchors = A;
   return root;
 }
@@ -204,7 +212,7 @@ function loadModel(id) {
   if (!CAST[id]) id = 'capita';
   if (!models.has(id)) {
     models.set(id, new Promise((resolve, reject) => {
-      loader.load('avatars/' + id + '.glb', (gltf) => resolve(measureHead(gltf.scene)), undefined, () => { models.delete(id); reject(new Error('não carregou ' + id)); });
+      loader.load('avatars/' + id + '.glb?v=0.16.0', (gltf) => resolve(measureHead(gltf.scene)), undefined, () => { models.delete(id); reject(new Error('não carregou ' + id)); });
     }));
   }
   return models.get(id);
@@ -230,8 +238,8 @@ async function dress(p) {
     else if (/hair|ponytail|bob|afro|braid|long|short/i.test(n)) { m.transparent = false; m.alphaTest = 0.55; m.depthWrite = true; m.side = THREE.DoubleSide; o.userData.hair = true; }
     else { m.transparent = false; m.depthWrite = true; m.alphaTest = 0; m.side = THREE.FrontSide; }
     const mouth = /teeth|tongue/i.test(n), teeth = /teeth/i.test(n);
-    if (mouth) m.color.multiplyScalar(teeth ? 0.8 : 0.42);
-    if (/tongue/i.test(n)) { o.position.y -= 0.003; o.position.z -= 0.005; }      // a língua fica mais para dentro: boca aberta não é língua de fora
+    if (mouth) m.color.multiplyScalar(teeth ? 0.8 : 0.32);
+    if (/tongue/i.test(n)) { p.tongue = o; o.userData.home = o.position.clone(); }      // a língua fica mais para dentro: boca aberta não é língua de fora
     m.clippingPlanes = teeth && src.userData.teethY !== null ? [p.clip, p.teethClip] : [p.clip];      // o pote corta no pescoço
     const tint = /body|base|skin/i.test(n) && !/eye|brow|lash/i.test(n) ? p.skinU : /hair|ponytail|bob|afro|braid|long|short|brow/i.test(n) ? p.hairU : undefined;
     if (!mouth) parts().kit.underlight(m, p.jarU, p.shadeU, upU, tint);  // e a luz do pote bate na cabeça
@@ -323,6 +331,7 @@ function pitchOf(p) {
 
 // ---------- quem está na prateleira ----------
 function sync(list) {
+  if (plain) { plain.names.replaceChildren(...list.filter((x) => x.name && !x.lobby).map((x) => { const n = el('span'); n.textContent = x.name; return n; })); return; }
   if (!scene) return;
   const shelf = remember(list), seen = new Set();
   const all = list.map((x) => Object.assign({ online: true }, x));
@@ -804,14 +813,14 @@ function puff(p, size) {
 const H = { yaw: 0, pitch: 0, roll: 0, bob: 0 };
 const B = (o) => { const r = {}; for (const k in o) { if (U[k] !== undefined) r[k] = o[k]; else { r[k + 'Left'] = r[k + 'Right'] = o[k]; } } return r; };
 const EMO = {
-  riso: { dur: 2400, w: B({ mouthSmile: 1, cheekSquint: 0.9, eyeSquint: 0.8, eyeBlink: 0.4, browInnerUp: 0.35, mouthUpperUp: 0.45, mouthDimple: 0.4 }),
+  riso: { dur: 2400, w: B({ mouthSmile: 1, cheekSquint: 0.9, eyeSquint: 0.8, eyeBlink: 0.4, browInnerUp: 0.6, mouthUpperUp: 0.45, mouthDimple: 0.4 }),
     move(a, e, t, tg, p) { const h = Math.sin(t * 31); tg[U.jawOpen] = Math.max(tg[U.jawOpen], a * (0.34 + 0.2 * h)); H.pitch = -0.11 * a + h * 0.02 * a; H.bob = h * 0.004 * a; H.roll = Math.sin(t * 2.3) * 0.05 * a; if (Math.random() < 0.06 * a) puff(p, 0.8 + Math.random()); } },
-  sorriso: { dur: 2200, w: B({ mouthSmile: 0.8, cheekSquint: 0.55, eyeSquint: 0.35, mouthDimple: 0.4, browOuterUp: 0.15 }), move(a) { H.roll = 0.04 * a; H.pitch = -0.02 * a; } },
+  sorriso: { dur: 2200, w: B({ browInnerUp: 0.35, mouthSmile: 0.8, cheekSquint: 0.55, eyeSquint: 0.35, mouthDimple: 0.4, browOuterUp: 0.15 }), move(a) { H.roll = 0.04 * a; H.pitch = -0.02 * a; } },
   sorrisinho: { dur: 1500, w: B({ mouthSmile: 0.4, cheekSquint: 0.25, mouthDimple: 0.3 }) },
   aperto: { dur: 1200, w: B({ mouthPress: 0.8, mouthDimple: 0.5, browInnerUp: 0.2 }) },
-  surpresa: { dur: 2000, in: 90, w: B({ eyeWide: 1, browInnerUp: 1, browOuterUp: 1, jawOpen: 0.42, mouthFunnel: 0.3 }), move(a, e) { H.pitch = -0.09 * a; H.bob = 0.006 * a * (1 - e); } },
-  susto: { dur: 1100, in: 50, w: B({ eyeWide: 1, browInnerUp: 1, browOuterUp: 0.9, jawOpen: 0.3, mouthStretch: 0.7 }), move(a, e, t) { H.pitch = -0.14 * a; H.bob = 0.012 * a * (1 - e); H.yaw = Math.sin(t * 60) * 0.012 * a; } },
-  raiva: { dur: 2600, w: B({ browDown: 1, noseSneer: 0.6, eyeSquint: 0.55, mouthPress: 0.6, mouthFrown: 0.5, jawForward: 0.5, mouthUpperUp: 0.2 }), move(a, e, t) { H.pitch = 0.08 * a; H.yaw = Math.sin(t * 43) * 0.009 * a; } },
+  surpresa: { dur: 2000, in: 90, w: B({ eyeWide: 1, browInnerUp: 1, browOuterUp: 0.55, jawOpen: 0.42, mouthFunnel: 0.3 }), move(a, e) { H.pitch = -0.09 * a; H.bob = 0.006 * a * (1 - e); } },
+  susto: { dur: 1100, in: 50, w: B({ eyeWide: 1, browInnerUp: 1, browOuterUp: 0.5, jawOpen: 0.3, mouthStretch: 0.7 }), move(a, e, t) { H.pitch = -0.14 * a; H.bob = 0.012 * a * (1 - e); H.yaw = Math.sin(t * 60) * 0.012 * a; } },
+  raiva: { dur: 2600, w: B({ browDown: 1, browOuterUp: 0.45, noseSneer: 0.6, eyeSquint: 0.55, mouthPress: 0.6, mouthFrown: 0.5, jawForward: 0.5, mouthUpperUp: 0.2 }), move(a, e, t) { H.pitch = 0.08 * a; H.yaw = Math.sin(t * 43) * 0.009 * a; } },
   triste: { dur: 3000, w: B({ browInnerUp: 1, mouthFrown: 1, eyeBlink: 0.28, mouthShrugLower: 0.5, eyeLookDown: 0.5, mouthPress: 0.2 }), move(a, e, t) { H.pitch = 0.15 * a; H.roll = 0.06 * a; H.bob = -0.004 * a; } },
   nojo: { dur: 2200, w: B({ noseSneer: 1, mouthUpperUp: 0.75, browDown: 0.7, eyeSquint: 0.65, mouthFrown: 0.5, mouthShrugLower: 0.3 }), move(a) { H.yaw = -0.16 * a; H.pitch = -0.04 * a; H.roll = 0.05 * a; } },
   duvida: { dur: 2400, w: { browOuterUpLeft: 1, browInnerUp: 0.3, browDownRight: 0.9, eyeSquintRight: 0.6, mouthLeft: 0.6, mouthPressLeft: 0.5, mouthDimpleLeft: 0.4 }, move(a) { H.roll = 0.13 * a; H.yaw = 0.07 * a; H.pitch = -0.02 * a; } },
@@ -827,6 +836,11 @@ const EMO = {
   espia: { dur: 2600, w: B({ eyeWide: 0.6, browInnerUp: 0.5, mouthPress: 0.3 }), move(a, e, t, tg) { look(tg, Math.sin(e * Math.PI * 4) * 0.8 * a, 0); H.yaw = Math.sin(e * Math.PI * 4 - 0.6) * 0.1 * a; } },
 };
 const KEEP = ['eyeBlinkLeft', 'eyeBlinkRight', 'jawOpen', 'eyeLookInLeft', 'eyeLookOutLeft', 'eyeLookInRight', 'eyeLookOutRight', 'eyeLookUpLeft', 'eyeLookUpRight', 'eyeLookDownLeft', 'eyeLookDownRight'];
+const LIMIT = USED.map((n) => (/^(brow|mouth(Smile|Frown|Left|Right|Dimple|Stretch|Shrug)|noseSneer|cheekPuff|jaw(Left|Right|Forward))/.test(n) ? 1.35 : 1));      // pálpebra, olhar e queixo não podem passar de 1
+// Nos modelos a sobrancelha anda só uns 2 mm, e a ponta de fora mais que a de dentro. O ganho abaixo dá curso de verdade
+// e faz a ponta de dentro mandar, que é o que o olho lê como triste, surpreso ou bravo.
+const GAIN = USED.map((n) => (n === 'browInnerUp' ? 2 : /^browOuterUp/.test(n) ? 1.3 : /^browDown/.test(n) ? 1.25 : 1));
+const REST = { capita: 0.35 };                              // a sobrancelha da capitã nasce franzida; aqui ela relaxa
 const SOFT = USED.map((n, i) => (KEEP.includes(n) ? -1 : i)).filter((i) => i >= 0);
 function emote(p, kind, amp = 1, delay = 0, dur = 0, auto = false) {
   if (!p || !EMO[kind]) return;
@@ -848,8 +862,25 @@ function feel(p, tg, now, t) {
   const x = now - e.at; if (x < 0) return; if (x > e.dur) { p.emo = null; return; }
   const D = EMO[e.kind]; let a = Math.min(1, x / (D.in || 160)) * Math.min(1, (e.dur - x) / (D.out || 450)); a = a * a * (3 - 2 * a) * e.amp;
   for (const i of SOFT) tg[i] *= 1 - a * 0.8;
-  for (const k in D.w) { const i = U[k]; if (tg[i] < D.w[k] * a) tg[i] = D.w[k] * a; }
+  const big = e.auto ? 1.05 : 1.35;                       // careta pedida é caricata; a espontânea é contida
+  for (const k in D.w) { const i = U[k], w = D.w[k] * a * (LIMIT[i] > 1 ? big : 1); if (tg[i] < w) tg[i] = w; }
   if (D.move) D.move(a, x / e.dur, t, tg, p);
+}
+// Música tocando: cada um curte do seu jeito, no mesmo compasso. O som vem de fora (YouTube, rádio), então o app
+// não escuta a batida: o compasso é fixo, só para dar clima.
+function groove(p, tg, now, dt, able) {
+  const want = able && state.music && state.inCall && !calm ? 1 : 0;
+  p.vibe = (p.vibe || 0) + (want - (p.vibe || 0)) * Math.min(1, dt * 0.8);
+  if (p.vibe < 0.02) return;
+  const a = p.vibe * ((p.jaw || 0) > 0.12 ? 0.35 : 1), b = now / 1000 * (104 / 60) * Math.PI * 2, style = Math.floor(p.seed) % 4, turn = Math.sin(b / 16 + p.seed) > 0 ? 1 : 0.45;
+  if (style === 0) { H.pitch += (0.5 + 0.5 * Math.cos(b)) * 0.09 * a * turn; H.bob -= (0.5 + 0.5 * Math.cos(b)) * 0.004 * a; }                    // balança a cabeça para a frente
+  else if (style === 1) { H.roll += Math.sin(b / 2) * 0.12 * a * turn; H.bob += Math.abs(Math.sin(b / 2)) * 0.005 * a; }                            // de um lado para o outro
+  else if (style === 2) { H.yaw += Math.sin(b / 2) * 0.09 * a * turn; H.pitch += Math.cos(b) * 0.035 * a; }                                        // desliza o pescoço
+  else { H.pitch += Math.cos(b / 2) * 0.03 * a; H.roll += Math.sin(b / 4) * 0.05 * a; }                                                            // o contido
+  if (!p.emo && turn === 1) {
+    if (style === 1 || style === 3) { tg[U.eyeBlinkLeft] = tg[U.eyeBlinkRight] = Math.max(tg[U.eyeBlinkLeft], 0.8 * a); tg[U.browInnerUp] = Math.max(tg[U.browInnerUp], 0.35 * a); }      // de olhos fechados, sentindo
+    else { const s = style === 0 ? 0.5 : 0.25; tg[U.mouthPucker] = Math.max(tg[U.mouthPucker], (style === 0 ? 0.45 : 0) * a); tg[U.browDownLeft] = Math.max(tg[U.browDownLeft], s * a); tg[U.browDownRight] = Math.max(tg[U.browDownRight], s * a); }   // cara de "que som"
+  }
 }
 // O rosto de quem fala, tirado só da voz: melodia nas sobrancelhas, força nos olhos, um jeito diferente a cada
 // frase, um fecho ao terminar. E o riso: rajadas curtas e regulares, com a voz acima do normal.
@@ -1004,7 +1035,9 @@ function animate(p, now, dt, speaker) {
     if (!live && mood === 'on') { p.gyaw = w < 1500 ? 0 : w < 2050 ? -0.4 : 0.4; p.gpitch = 0; p.gazeUntil = Math.max(p.gazeUntil || 0, p.wake + 2600); }
   }
   p.live = live;
-  if (mood !== 'sono') { feel(p, tg, now, t); yaw += H.yaw; pitch += H.pitch; roll += H.roll; bob += H.bob; }
+  H.yaw = H.pitch = H.roll = H.bob = 0;
+  if (mood !== 'sono') { feel(p, tg, now, t); groove(p, tg, now, dt, mood === 'on' && !live); }
+  bob += H.bob;
   // A boca é da voz. Nas sílabas fortes a cabeça acena de leve e as sobrancelhas sobem.
   if (p.jaw > 0) {
     tg[U.jawOpen] = Math.max(tg[U.jawOpen], p.jaw * 0.55);
@@ -1013,12 +1046,14 @@ function animate(p, now, dt, speaker) {
     tg[U.mouthUpperUpLeft] = tg[U.mouthUpperUpRight] = p.jaw * 0.22 + p.wide * 0.2;      // o lábio de cima sobe um pouco e mostra os dentes
     if (!live) { const hit = clamp((p.jaw - 0.55) * 2.2); pitch += hit * 0.045; roll += hit * (p.skew || 0) * 0.08; tg[U.browInnerUp] = Math.max(tg[U.browInnerUp], hit * 0.3); }
   }
+  const rest = REST[(p.head || '').split('~')[0]] || 0; if (rest) tg[U.browInnerUp] += rest * (1 - Math.min(1, tg[U.browDownLeft]));
   const k = 1 - Math.pow(0.0000004, dt), kh = 1 - Math.pow(0.002, dt);
-  for (let i = 0; i < USED.length; i++) p.cur[i] += (clamp(tg[i]) - p.cur[i]) * (i === U.jawOpen ? Math.min(1, k * 1.4) : k);
+  for (let i = 0; i < USED.length; i++) p.cur[i] += (Math.min(LIMIT[i], tg[i]) * GAIN[i] - p.cur[i]) * (i === U.jawOpen ? Math.min(1, k * 1.4) : k);
   for (const mesh of p.meshes) { const map = mesh.userData.map, inf = mesh.morphTargetInfluences; for (let i = 0; i < map.length; i++) if (map[i] >= 0) inf[map[i]] = p.cur[i]; }
+  if (p.tongue) { const inn = 1 - clamp(p.cur[U.tongueOut] * 1.5), h = p.tongue.userData.home; p.tongue.position.set(h.x, h.y - 0.003 - inn * 0.011, h.z - 0.005 - inn * 0.016); }
   if (p.force) for (const mesh of p.meshes) for (const k in p.force) { const i = mesh.morphTargetDictionary[k]; if (i !== undefined) mesh.morphTargetInfluences[i] = p.force[k]; }
   p.yaw += (clamp(yaw, -0.9, 0.9) - p.yaw) * kh; p.pitch += (clamp(pitch, -0.45, 0.5) - p.pitch) * kh; p.roll += (clamp(roll, -0.4, 0.4) - p.roll) * kh;
-  p.pivot.rotation.set(p.pitch, p.yaw, p.roll, 'YXZ'); p.pivot.position.y = -0.24 + bob;
+  p.pivot.rotation.set(p.pitch + H.pitch, p.yaw + H.yaw, p.roll + H.roll, 'YXZ'); p.pivot.position.y = -0.24 + bob;
   p.pivot.updateMatrixWorld(true);
   p.clip.set(euler0, -(NECK + 0.24)).applyMatrix4(mat4.copy(p.pivot.matrixWorld));
   if (p.model && p.teethY !== null && p.teethY !== undefined) p.teethClip.set(euler0, -(p.teethY - 0.0006)).applyMatrix4(mat4.copy(p.model.matrixWorld));
@@ -1141,9 +1176,17 @@ function loop(now) {
 }
 
 // ---------- montar e desmontar ----------
+// Navegador sem 3D (aceleração desligada, placa bloqueada): em vez de tela preta, uma versão simples que ainda entra na chamada.
+let plain = null;
+function showPlain(box) {
+  plain = el('div', 'sem-3d'); const t = el('div', 'sem-3d-aviso'), b = el('b'), s = el('span');
+  b.textContent = 'Este navegador está sem 3D'; s.textContent = 'A chamada funciona, mas sem as cabeças. No Chrome ou no Edge: Configurações, Sistema, ligue "Usar aceleração gráfica quando disponível" e reinicie o navegador.';
+  t.append(b, s); plain.names = el('div', 'sem-3d-nomes'); plain.append(t, plain.names, slot); box.replaceChildren(plain); box.hidden = false; box.classList.add('plano');
+}
 function mount(box, uiBox) {
-  if (host === box && renderer) return;
+  if (plain || (host === box && renderer)) return;
   unmount();
+  try { const probe = document.createElement('canvas').getContext('webgl2'); if (!probe) throw new Error('sem webgl2'); const x = probe.getExtension('WEBGL_lose_context'); if (x) x.loseContext(); } catch (_) { return showPlain(box); }
   host = box; host.hidden = false;
   canvas = document.createElement('canvas');
   labels = el('div', 'cena-labels');
