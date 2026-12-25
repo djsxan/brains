@@ -237,3 +237,30 @@ body.palco-conteudo #recado, body.palco-comenta #recado { left: 24px; right: aut
 body.palco #grid .tile, body.palco #grid .tile::after { border-radius: 14px; } body.palco #grid .tile { box-shadow: 0 0 0 1px rgba(255, 255, 255, .16), 0 26px 70px -18px rgba(0, 0, 0, .8); transition: border-radius .4s; }
 body.palco-conteudo #grid .tile, body.palco-conteudo #grid .tile::after { border-radius: 0; } body.palco-conteudo #grid .tile { box-shadow: none; }
 @media (max-aspect-ratio: 1/1) { body.palco-comenta #grid .tile, body.palco-mesa #grid .tile { border-radius: 0; } }
+
+/* ---------- abertura de late night (11 s, no compasso de sons/vinheta.mp3) ---------- */
+#cartela { background: none; -webkit-backdrop-filter: none; backdrop-filter: none; overflow: hidden; display: block; } #cartela[hidden] { display: none; }
+#cartela.entra { animation: none; } #cartela.entra strong { animation: none; }
+#cartela .faixa { position: absolute; left: 0; right: 0; top: 0; height: 9vh; background: #000; } #cartela .faixa.b { top: auto; bottom: 0; }
+#cartela.entra .faixa { animation: faixa 11.2s both; } #cartela.entra .faixa.b { animation-name: faixa-b; }
+#cartela .facho { position: absolute; bottom: -12vh; left: 16vw; width: 46vh; height: 150vh; transform-origin: 50% 100%; background: linear-gradient(to top, rgba(255, 226, 170, .2), rgba(255, 226, 170, 0) 82%); clip-path: polygon(47% 100%, 53% 100%, 100% 0, 0 0); filter: blur(9px); mix-blend-mode: screen; opacity: 0; } #cartela .facho.b { left: auto; right: 16vw; }
+#cartela.entra .facho { animation: facho 11.2s both; } #cartela.entra .facho.b { animation-name: facho-b; }
+#cartela p { position: absolute; left: 0; right: 0; bottom: 14vh; margin: 0; text-align: center; color: #fff3da; font: italic 600 clamp(20px, 2.6vw, 38px)/1.2 Georgia, 'Times New Roman', serif; text-shadow: 0 2px 18px #000; } #cartela.entra p { animation: legenda 1.35s both; }
+#cartela div { position: absolute; inset: 0; justify-content: center; gap: 0; background: radial-gradient(ellipse at 50% 50%, rgba(3, 8, 9, .82), rgba(3, 8, 9, .3) 60%, rgba(3, 8, 9, 0) 80%); } #cartela.entra div { animation: titulo 3.4s 7.8s both; }
+#cartela strong { font-size: clamp(76px, 17vw, 250px); } #cartela.entra strong { animation: neon 3.4s 7.8s both; }
+#cartela em { color: #ffe3a6; font: italic 600 clamp(24px, 4vw, 58px)/1 Georgia, 'Times New Roman', serif; letter-spacing: 0; margin-top: 6px; } #cartela small { color: #fff3da; font: 500 clamp(14px, 1.5vw, 20px)/1.3 var(--fonte); letter-spacing: 0; margin-top: 16px; }
+body.abrindo #no-ar, body.abrindo #mesa-ui, body.abrindo #tv-bar { opacity: 0 !important; pointer-events: none; } body.abrindo #gc { left: 0; right: 0; bottom: 13vh; margin: auto; width: max-content; background: none; border: 0; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; text-align: center; display: flex; flex-direction: column-reverse; } body.abrindo #gc[hidden] { display: none; }
+body.abrindo #gc::before { display: none; } body.abrindo #gc b { font: italic 700 clamp(40px, 6.4vw, 96px)/1 Georgia, 'Times New Roman', serif; color: #fff3da; text-shadow: 0 3px 26px #000, 0 0 60px rgba(255, 190, 90, .45); } body.abrindo #gc span { font-size: clamp(14px, 1.5vw, 20px); color: #ffe3a6; text-shadow: 0 1px 12px #000; }
+@keyframes faixa { 0%, 96% { transform: none; } 100% { transform: translateY(-100%); } } @keyframes faixa-b { 0%, 96% { transform: none; } 100% { transform: translateY(100%); } }
+@keyframes facho { 0% { opacity: 0; transform: rotate(-34deg); } 4% { opacity: 1; } 24% { transform: rotate(22deg); } 46% { transform: rotate(-26deg); } 69% { transform: rotate(18deg); opacity: 1; } 90% { opacity: 1; } 100% { transform: rotate(-20deg); opacity: 0; } }
+@keyframes facho-b { 0% { opacity: 0; transform: rotate(34deg); } 4% { opacity: 1; } 24% { transform: rotate(-22deg); } 46% { transform: rotate(26deg); } 69% { transform: rotate(-18deg); opacity: 1; } 90% { opacity: 1; } 100% { transform: rotate(20deg); opacity: 0; } }
+@keyframes legenda { 0% { opacity: 0; transform: translateY(12px); } 18%, 82% { opacity: 1; transform: none; } 100% { opacity: 0; } }
+@keyframes titulo { 0% { opacity: 0; } 2%, 88% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes neon { 0% { transform: scale(1.35); } 7% { transform: scale(1); } 57.5% { transform: scale(1.03); } 59% { transform: scale(1.1); } 64%, 100% { transform: scale(1.04); } }
+@media (prefers-reduced-motion: reduce) { #cartela .facho { display: none; } }
+#music-dubla { display: inline-flex; align-items: center; justify-content: center; gap: 8px; width: 100%; } #music-dubla.on, #caretas #emo-dubla.on { background: var(--agua); color: #06201d; }
+#cartela .faixa { z-index: 1; } #cartela p, #cartela div { z-index: 2; }
+body.abrindo #music, body.abrindo #caretas, body.abrindo #status, body.abrindo #ensaio, body.abrindo .cena-label { opacity: 0 !important; pointer-events: none; transition: opacity .25s; }
+body.abrindo #gc { padding: 0; overflow: visible; } body.abrindo #gc b, body.abrindo #gc span { align-self: center; }
+#cartela div { justify-content: flex-end; padding-bottom: 11.5vh; background: linear-gradient(to top, rgba(3, 8, 9, .96) 12%, rgba(3, 8, 9, .72) 40%, rgba(3, 8, 9, 0) 62%); } #cartela strong { font-size: clamp(64px, 11.5vw, 170px); } #cartela em { font-size: clamp(22px, 3vw, 44px); margin-top: 2px; } #cartela small { margin-top: 10px; }
+@media (max-aspect-ratio: 1/1) { body.abrindo #gc { bottom: 10vh; } }

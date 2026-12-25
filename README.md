@@ -23,18 +23,21 @@ Quem sai continua na prateleira, dormindo. O pote junta poeira depois de 3 dias 
 - `js/cenario.js`: o que dá o clima. A floresta é um vale em 3D (rio em degraus, árvores, paredões, vaga-lumes) filmado pela mesma câmera numa imagem pequena e desfocado, e segue a hora do dia de quem assiste. Também ficam aqui o líquido e o vidro dos potes, o letreiro de neon, as plantas e o acabamento da imagem (brilho, cor, grão).
 - O tempo lá fora também muda: em alguns períodos chove, com gotas escorrendo no vidro. Sai da data e da hora, então todos veem o mesmo. No console, `Telepatia.cena.debug.rain = 1` força a chuva e `debug.hour = 21` força a hora.
 - `js/rosto.js`: o rosto. Formas da boca tiradas da voz (ressonâncias F1 e F2, lábios fechados, chiado), leitura da câmera com ajuste ao neutro de cada pessoa, emoções, molas e formas extras esculpidas em qualquer cabeça.
+- `js/canto.js`: a dublagem da música (pelo som da rádio, pela letra com tempo ou de improviso).
 - `js/sons.js`: vinhetas e efeitos do programa, feitos por síntese. Não há arquivo de som.
 - `avatars/*.glb`: as cabeças. `models/`: o modelo de rastreio do rosto. `vendor/`: three.js, MediaPipe Tasks Vision e MQTT.js.
 - Sem etapa de build: JavaScript puro. Para rodar localmente, sirva a pasta por HTTP (`python -m http.server`).
 
 A imagem se ajusta sozinha à máquina: se os quadros por segundo caem, a cena desliga primeiro a suavização e depois o brilho e as sombras, e lembra da escolha. Para voltar ao máximo, rode `Telepatia.cena.setQuality(2)` no console.
 
-Ao publicar uma mudança, troque o valor `brains-0.22.1` no `index.html` e no `version.json` (e o `?v=` do `cenario.js` dentro de `js/cena.js`) para os navegadores buscarem os arquivos novos.
+Ao publicar uma mudança, troque o valor `brains-0.23.0` no `index.html` e no `version.json` (e o `?v=` do `cenario.js` dentro de `js/cena.js`) para os navegadores buscarem os arquivos novos.
 
 ## Créditos e licenças
 
 - Chamada, chat e áudio: [Brainstorm Telepatia](https://github.com/GuigaToledo/brainstorm-telepatia), de Guiga Toledo, usado com autorização dele.
 - [three.js](https://github.com/mrdoob/three.js) 0.188.0 e [MQTT.js](https://github.com/mqttjs/MQTT.js), licença MIT.
+- Abertura e "voltamos" (`sons/`): temas originais, compostos para o Brains e gravados com instrumentos em domínio público (CC0): [VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE) (trompetes, trombones, piano), [Virtuosity Drums](https://github.com/sfzinstruments/virtuosity_drums), e Meatbass, Weresax e Bear Sax, da [Karoryfer](https://github.com/sfzinstruments).
+- Dublagem: o tempo das letras vem do [LRCLIB](https://lrclib.net), aberto e sem chave. A letra não é exibida nem guardada.
 - [MediaPipe Tasks Vision](https://www.npmjs.com/package/@mediapipe/tasks-vision) 1.5.0 e o modelo Face Landmarker, do Google, licença Apache 2.0.
 - Personagens gerados com o [MPFB / MakeHuman](https://github.com/makehumancommunity/mpfb2); malha, pele, cabelo, roupa e expressões faciais vêm de pacotes da comunidade MakeHuman publicados em CC0.
 

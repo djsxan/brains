@@ -6,9 +6,10 @@ import * as THREE from '../vendor/three.module.js';
 import { GLTFLoader } from '../vendor/jsm/loaders/GLTFLoader.js';
 import { RoundedBoxGeometry } from '../vendor/jsm/geometries/RoundedBoxGeometry.js';
 import { RoomEnvironment } from '../vendor/jsm/environments/RoomEnvironment.js';
-import { createBackdrop, createPost, jarKit, createNeon, createVines, createMotes, LOOKS, parseLook, makeLook, buildExtras, weatherAt, createLamp, createXmas } from './cenario.js?v=0.22.1';
-import * as objetos from './objetos.js?v=0.22.1';
-import { USED, U, talhar, ouvir, calada, articular, Camera, daCamera, CAM, EMO, H, LIMITE, emotar as emote, sentir, molas, Mola, JEITO, silaba, daSilaba } from './rosto.js?v=0.22.1';
+import { createBackdrop, createPost, jarKit, createNeon, createVines, createMotes, LOOKS, parseLook, makeLook, buildExtras, weatherAt, createLamp, createXmas } from './cenario.js?v=0.23.0';
+import * as objetos from './objetos.js?v=0.23.0';
+import { USED, U, talhar, ouvir, calada, articular, Camera, daCamera, CAM, EMO, H, LIMITE, emotar as emote, sentir, molas, Mola, JEITO, silaba, daSilaba } from './rosto.js?v=0.23.0';
+import { canto } from './canto.js?v=0.23.0';
 
 const T = (window.Telepatia = window.Telepatia || {});
 const log = (text) => { if (T.log) T.log('cena', text); };
@@ -232,7 +233,7 @@ function loadModel(id) {
   if (!CAST[id]) id = 'capita';
   if (!models.has(id)) {
     models.set(id, new Promise((resolve, reject) => {
-      loader.load('avatars/' + id + '.glb?v=0.22.1', (gltf) => resolve(measureHead(gltf.scene)), undefined, () => { models.delete(id); reject(new Error('não carregou ' + id)); });
+      loader.load('avatars/' + id + '.glb?v=0.23.0', (gltf) => resolve(measureHead(gltf.scene)), undefined, () => { models.delete(id); reject(new Error('não carregou ' + id)); });
     }));
   }
   return models.get(id);
@@ -342,7 +343,7 @@ function sync(list) {
     }
     if (x.fake) p.fake = x.fake; if (x.quiet) p.spoke = now - x.quiet;
     if (x.online && p.online === false) { p.wake = now; p.spoke = now; }      // estava dormindo na prateleira e entrou
-    Object.assign(p, { name: x.name || '?', head: x.head, online: x.online, me: !!x.me, peer: x.peer || null, track: x.track || null, since: x.since || 0 });
+    Object.assign(p, { name: x.name || '?', head: x.head, online: x.online, me: !!x.me, peer: x.peer || null, track: x.track || null, dubla: !!x.dubla, since: x.since || 0 });
     p.lobby = !!x.lobby;
     engrave(p); p.plate.textContent = p.name; p.label.classList.toggle('fora', !p.online); p.label.classList.toggle('eu', p.me); p.label.classList.toggle('entrada', p.lobby);
     if (p.me && slot.parentNode !== p.label) p.label.append(slot);      // os controles ficam na base do meu pote
@@ -615,6 +616,7 @@ const wide = { pos: new THREE.Vector3(), look: new THREE.Vector3() };
 let shot = null, lastFloor = null, floorSince = 0, lastSpeaker = null;
 const directing = () => show.on && !show.brk && !state.big && !!camera;
 function setShow(patch) {
+  if (patch.on === false || patch.brk) intro = null;
   const was = directing(), wasOn = show.on; Object.assign(show, patch); paintSign();
   if (show.on && !wasOn) opening = true;                 // o programa começa com a câmera descendo do letreiro
   if (was !== directing()) { shot = null; if (!directing() && camera) { camera.position.copy(wide.pos); camera.lookAt(wide.look); if (api.onShot) api.onShot('fora', '', false); arrange(); } }
@@ -661,7 +663,27 @@ function quadro(mode) {               // centro e altura da imagem e a área liv
 const area = () => (palco.on ? quadro(palco.mode).r : { cx: 0.5, cy: 0.5, w: 1, h: 1 });
 function vai(mode, now) { if (palco.mode === mode && palco.on) return; palco.mode = mode; palco.since = now; if (api.onPalco) api.onPalco(mode); }
 function sairPalco() { if (!palco.on) return; palco.on = false; if (camera) camera.clearViewOffset(); if (props.tv) { props.tv.g.quaternion.identity(); props.tv.g.visible = true; } shot = null; if (api.onPalco) api.onPalco(''); arrange(); }
-const comTela = () => state.palco && show.on && !show.brk;
+const comTela = () => state.palco && show.on && !show.brk && !intro;
+// ---------- abertura de late night ----------
+// Os cortes seguem a música (sons/vinheta.mp3): virada no letreiro, tema apresentando as pessoas, breque passeando pela
+// prateleira, acorde final com todo mundo. Tempos em ms, medidos na partitura.
+const MARCA = { tema: 1304, breque: 6521, golpes: [6848, 7065, 7391], final: 7826, pa: 9783, fim: 11000 };
+let intro = null;
+function abre() { const l = [...people.values()].filter((p) => p.online); for (let i = l.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [l[i], l[j]] = [l[j], l[i]]; } intro = { at: performance.now(), l: l.slice(0, 4), fase: '', luz: 0 }; shot = null; }
+function dirigeAbertura(now) {
+  const e = now - intro.at; if (e > MARCA.fim || !intro.l.length) { intro = null; cut('aberto', null, null, now, 2600); shot.speaker = null; return false; }
+  const n = intro.l.length, i = Math.min(n - 1, Math.floor((e - MARCA.tema) / ((MARCA.breque - MARCA.tema) / n))), fase = e < MARCA.tema ? 'letreiro' : e < MARCA.breque ? 'p' + i : e < MARCA.final ? 'breque' : 'final';
+  if (fase !== intro.fase) {
+    intro.fase = fase;
+    if (fase === 'letreiro') { cut('abertura', null, null, now, 5200); opening = false; }
+    else if (fase === 'breque') cut('passeio', null, null, now, MARCA.final - MARCA.breque + 200);
+    else if (fase === 'final') { cut('aberto', null, null, now, 9000); flash.set(1, 0.86, 0.6, 0.5); for (const p of people.values()) if (p.online) emote(p, sorteio(['sorriso', 'riso', 'surpresa', 'gargalhada']), 0.8, Math.random() * 250, 2400, true); }
+    else { const p = intro.l[i]; if (!people.has(p.id)) return true; cut(i % 2 ? 'close' : 'medio', p, null, now, 9000, { move: 'push', push: 0.12 }); emote(p, sorteio(['piscadela', 'deboche', 'sorriso', 'sim', 'beijo']), 0.95, 260, 0, true); }
+    shot.speaker = null;
+  }
+  const luz = MARCA.golpes.filter((t) => e >= t).length + (e >= MARCA.pa ? 1 : 0); if (luz > intro.luz) { intro.luz = luz; flash.set(1, 0.82, 0.55, luz > 3 ? 0.5 : 0.3); shakeUntil = now + 260; shakeAmp = 0.005; }
+  return true;
+}
 function cut(kind, p, q, now, dur, opt = {}) {
   const t12 = Math.tan(THREE.MathUtils.degToRad(12)), R = area(), aspect = camera.aspect * R.w / R.h;
   let ys = 0, ns = 0; for (const o of people.values()) if (o.y !== undefined) { ys += o.y; ns++; }
@@ -750,12 +772,12 @@ function direct(now) {
   const talking = on.filter((p) => (p.jaw || 0) > 0.25).length;
   overlap = talking >= 2 ? overlap || now : 0;                                  // duas pessoas ao mesmo tempo, e desde quando
   const any = (list, not) => { const l = list.filter((p) => p !== not); return l.length ? l[Math.floor(Math.random() * l.length)] : null; };
-  if (!shot) { cut(opening ? 'abertura' : 'aberto', null, null, now); opening = false; shot.speaker = null; }
-  const age = now - shot.at, busy = shot.kind === 'abertura' && age < shot.dur;
+  if (!shot && !intro) { cut(opening ? 'abertura' : 'aberto', null, null, now); opening = false; shot.speaker = null; }
+  const age = shot ? now - shot.at : 0, busy = !!shot && shot.kind === 'abertura' && age < shot.dur;
   // quem fala: quase sempre fechado ou médio; de vez em quando de baixo para cima ou de perfil
   const tight = () => { const r = Math.random(); return r < 0.42 ? 'close' : r < 0.8 ? 'medio' : r < 0.91 ? 'heroi' : 'perfil'; };
   const speakerShot = (who) => { cut(tight(), who, null, now, between(PACE.hold)); shot.speaker = who; shot.since = now; lastSpeaker = who; };
-  if (comTela() && !busy) {
+  if (intro && dirigeAbertura(now)) { /* a música manda */ } else if (comTela() && !busy) {
     if (!palco.on) { const w = host.clientWidth || 1, h = host.clientHeight || 1; palco.on = true; palco.mode = ''; palco.cx = tvRect ? (tvRect.left + tvRect.width / 2) / w : 0.5; palco.cy = tvRect ? (tvRect.top + tvRect.height / 2) / h : 0.7; palco.h = tvRect ? tvRect.height / h : 0.2; palco.ox = palco.oy = 0; shot = null; }
     dirigePalco(now, sp, on, any, swaps.length >= 3 || (overlap && now - overlap > 1200)); if (swaps.length >= 3 && palco.mode === 'mesa') swaps = [];
     if (!shot) cut('aberto', null, null, now);
@@ -918,6 +940,26 @@ function fxFaces(id) {
 }
 
 const GAIN = USED.map((n) => (n === 'browInnerUp' ? 2 : /^browOuterUp/.test(n) ? 1.3 : /^browDown/.test(n) ? 1.1 : 1)), LINGUA = { y: 0.004, z: 0.004 }, corT = new THREE.Color();
+// Dublando a música: a boca certa e o resto exagerado. A cada frase a pessoa muda de personagem.
+const ESTRELA = ['diva', 'roqueiro', 'romantico', 'festeiro', 'tenor'];
+function dublar(p, tg, now, t, dt) {
+  const c = canto.agora(now); if (!c) { p.canta = 0; return; }
+  p.canta = (p.canta || 0) + (c.forca - (p.canta || 0)) * Math.min(1, dt * 18); if (c.forca > 0.1) { p.spoke = now; }
+  const f = c.forca, L = c.longa, ab = c.v.ab, mais = (n, x) => { if (tg[U[n]] < x) tg[U[n]] = x; }, dois = (n, x) => { mais(n + 'Left', x); mais(n + 'Right', x); }, k = calm ? 0.35 : 1;
+  const tipo = ESTRELA[Math.floor(Math.abs(Math.sin((c.frase + 1) * 12.9 + p.seed * 7.3)) * 997) % 5], lado = Math.sin(c.frase * 2.4 + p.seed) > 0 ? 1 : -1;
+  if (c.pausa || f < 0.03) { dois('mouthSmile', 0.35); mais('browInnerUp', 0.2); H.roll += Math.sin(t * 3.2) * 0.07 * k; H.pitch += 0.04 * k; return; }      // respira e curte até a próxima frase
+  if (c.inicio < 0.22) { const a = 1 - c.inicio / 0.22; H.pitch -= 0.12 * a * k; dois('noseSneer', 0.3 * a); }                                          // o fôlego antes de atacar
+  tg[U.jawOpen] *= 0.4; articular(tg, c.v, Math.min(1, f * 1.15));
+  tg[U.jawOpen] = Math.min(1, tg[U.jawOpen] * 1.6 + L * 0.3 * (1 - c.v.arr * 0.6)) * (1 + Math.sin(t * 36) * 0.09 * L);                                     // nota longa treme no queixo
+  for (const n of ['mouthFunnel', 'mouthPucker', 'mouthStretchLeft', 'mouthStretchRight', 'mouthLowerDownLeft', 'mouthLowerDownRight', 'mouthUpperUpLeft', 'mouthUpperUpRight']) tg[U[n]] = Math.min(1.2, tg[U[n]] * 1.45);
+  mais('bocao', f * (0.35 + 0.35 * ab) + L * 0.4); mais('queixo', f * ab * 0.7 + L * 0.35);
+  H.pitch += (f * 0.07 - L * 0.3) * k; H.sq += (f * 0.02 + L * 0.03) * k; p.solta = Math.max(p.solta || 0, f * 0.08 + L * 0.2);
+  if (tipo === 'diva') { dois('browOuterUp', 0.7); mais('browInnerUp', 0.6 + L * 0.7); dois('eyeBlink', 0.35 + L * 0.65); H.roll += Math.sin(t * 2.1) * 0.16 * k; H.yaw += lado * (0.1 + L * 0.14) * k; }
+  else if (tipo === 'roqueiro') { dois('browDown', 0.9); dois('noseSneer', 0.5 + f * 0.4); dois('eyeSquint', 0.5); H.pitch += Math.sin(t * 13) * 0.11 * f * k; H.yaw += Math.sin(t * 47) * 0.02 * L * k; H.roll += lado * 0.1 * k; }
+  else if (tipo === 'romantico') { mais('browInnerUp', 1.2); dois('eyeBlink', 0.5 + L * 0.45); dois('mouthFrown', 0.25); H.roll += lado * (0.14 + 0.1 * L) * k; H.yaw += Math.sin(t * 1.4) * 0.14 * k; }
+  else if (tipo === 'festeiro') { dois('eyeWide', 0.7); dois('browOuterUp', 0.8 * f + 0.2); mais('browInnerUp', 0.5); dois('mouthSmile', 0.45); mais('olhao', 0.25 + 0.3 * L); H.yaw += Math.sin(t * 5.5) * 0.2 * k; H.roll += Math.cos(t * 5.5) * 0.1 * k; H.bob += Math.abs(Math.sin(t * 5.5)) * 0.007 * k; }
+  else { dois('browOuterUp', 0.5 + L * 0.7); mais('browInnerUp', 0.4 + f * 0.5); mais('queixo', f * 0.9); mais('bocao', f * 0.8); mais('cuca', L * 0.35); dois('eyeWide', L * 0.8); H.yaw += lado * 0.12 * k; H.pitch -= 0.06 * k; }
+}
 function animate(p, now, dt, speaker) {
   const t = now / 1000 + p.seed, tg = p.tg || (p.tg = new Float32Array(USED.length));
   tg.fill(0); if (!p.alvo) p.alvo = new Float32Array(USED.length);
@@ -1029,11 +1071,12 @@ function animate(p, now, dt, speaker) {
     if (!live && mood === 'on') { p.gyaw = w < 1500 ? 0 : w < 2050 ? -0.4 : 0.4; p.gpitch = 0; p.gazeUntil = Math.max(p.gazeUntil || 0, p.wake + 2600); }
   }
   p.live = live;
-  sentir(p, tg, now, t); if (mood !== 'sono') groove(p, tg, now, dt, mood === 'on' && !live);
+  sentir(p, tg, now, t); if (mood !== 'sono') groove(p, tg, now, dt, mood === 'on' && !live && !(p.canta > 0.08));
   // pálpebra acompanha o olho: para cima abre, para baixo desce junto
   const cima = tg[U.eyeLookUpLeft], baixo = tg[U.eyeLookDownLeft]; for (const s of ['Left', 'Right']) { tg[U['eyeWide' + s]] = Math.max(tg[U['eyeWide' + s]], cima * 0.3); tg[U['eyeBlink' + s]] = Math.max(tg[U['eyeBlink' + s]], baixo * 0.35); }
   // A boca é da voz. Nas sílabas fortes a cabeça acena de leve e as sobrancelhas sobem.
   if (p.online) articular(tg, p.v, p.jaw);
+  if (p.online && p.dubla && p.jaw < 0.3) dublar(p, tg, now, t, dt); else p.canta = 0;
   if (p.jaw > 0 && !live) { const hit = clamp((p.jaw - 0.55) * 2.2), q = p.quente || 0; pitch += hit * (0.05 + q * 0.06); roll += hit * (p.skew || 0) * (0.1 + q * 0.2); yaw += (p.skew || 0) * hit * 0.08; tg[U.browInnerUp] = Math.max(tg[U.browInnerUp], hit * 0.35); }
   // pálpebra fechando e olho apertado somam: juntos não passam de um olho fechado, senão o globo fura a pele
   for (const s of ['Left', 'Right']) { const b = U['eyeBlink' + s], q = U['eyeSquint' + s], w = U['eyeWide' + s]; tg[b] = Math.min(1, tg[b]); tg[q] = Math.min(tg[q], Math.max(0, 0.95 - tg[b])); tg[w] *= 1 - tg[b]; if (tg[b] + tg[q] > 0.8) tg[U['cheekSquint' + s]] = Math.min(tg[U['cheekSquint' + s]], 0.45); }
@@ -1068,7 +1111,7 @@ function animate(p, now, dt, speaker) {
   p.dustMat.opacity = clamp((days - DUST_FROM) / (DUST_FULL - DUST_FROM)) * 0.85;
   const old = clamp((days - YELLOW_FROM) / (YELLOW_FULL - YELLOW_FROM));
   // A luz do pote conta o estado: acesa para quem está na chamada, pulsando com a voz, quase apagada para quem saiu.
-  const L = p.liquid.uniforms, speaking = p.jaw > 0.12, mutedNow = p.online && !(p.track || p.fake);
+  const L = p.liquid.uniforms, speaking = Math.max(p.jaw, p.canta || 0) > 0.12, mutedNow = p.online && !(p.track || p.fake);
   L.uTint.value.copy(p.water).lerp(STALE, old); L.uGlow.value.copy(p.glow).lerp(STALE_GLOW, old); if (p.tinge > 0.01) { L.uGlow.value.lerp(p.aguaCor, p.tinge); L.uTint.value.lerp(p.aguaCor, p.tinge); }
   const want = p.online ? 1 + (speaking ? 0.1 + p.jaw * 0.22 : 0) : p.lobby ? 0.32 : 0.08 + old * 0.12;
   const stage = directing() && p.online && speaker ? (speaker === p ? 1.1 : 0.78) : 1;       // luz de palco no programa
@@ -1106,8 +1149,9 @@ function draw(now) {
   const dt = Math.min(0.1, (now - lastDraw) / 1000 || 0.016); lastDraw = now;
   // Quem está com a palavra: o mais alto, e continua sendo por um instante depois de parar (pausas entre frases).
   let loud = null;
-  for (const p of people.values()) if (p.online && (p.jaw || 0) > 0.12 && (!loud || p.jaw > loud.jaw)) loud = p;
-  if (loud) { if (!floor || floor === loud || loud.jaw > (floor.jaw || 0) + 0.25) floor = loud; floorAt = now; }
+  const voz = (p) => ((p.jaw || 0) > 0.12 ? p.jaw + 1 : (p.canta || 0) * 0.5);      // quem fala de verdade passa na frente de quem dubla
+  for (const p of people.values()) if (p.online && voz(p) > 0.12 && (!loud || voz(p) > voz(loud))) loud = p;
+  if (loud) { if (!floor || floor === loud || voz(loud) > voz(floor) + 0.25) floor = loud; floorAt = now; }
   else if (floor && (now - floorAt > 1400 || !people.has(floor.id))) floor = null;
   const t = now / 1000, kit = parts().kit;
   kit.time.value = t;
@@ -1281,7 +1325,7 @@ function measure() {
 
 const slot = el('div', 'cena-slot');
 const clockSlot = el('span', 'cena-relogio');
-const api = { silaba, daSilaba, fx, redress() { for (const p of people.values()) if (/^t\d$/.test(lookOf(p.head).base)) dress(p); }, EMOTES: Object.keys(EMO),
+const api = { abre, get abrindo() { return !!intro; }, canto, silaba, daSilaba, fx, redress() { for (const p of people.values()) if (/^t\d$/.test(lookOf(p.head).base)) dress(p); }, EMOTES: Object.keys(EMO),
   // Careta pedida por alguém (id vazio: eu). No programa, a câmera vai conferir.
   emote(id, kind) {
     let p = id ? people.get(id) : null; if (!id) for (const o of people.values()) if (o.me) p = o;

@@ -674,7 +674,7 @@
       resumeStart = 0;
       room.audioTrack = mic.track;
       room.buffer = cfg.buffer;
-      room.setState({ muted: muted || deaf, deaf, photo: myPhoto(), camPos: cfg.camPos, head: cfg.avatar || 'capita' });
+      room.setState({ muted: muted || deaf, deaf, photo: myPhoto(), camPos: cfg.camPos, head: cfg.avatar || 'capita', dubla: dublando });
       history.replaceState(null, '', '#sala=' + encodeURIComponent(code));
       showCall(true);
       T.log('sala', 'entrou', { camera: cfg.quality, modo: cfg.mode, eco: cfg.echo, ruido: cfg.noise, ganho: cfg.agc, antimicrofonia: cfg.antiFeedback });
@@ -1236,14 +1236,22 @@
       ad(); tick(); let secs = 0; adTimer = setInterval(() => { tick(); if (++secs % 8 === 0) ad(); }, 1000);
       brkTimer = setTimeout(() => { if (show.brk && show.brk <= Date.now() + 50) showApply({ v: show.v, on: true, brk: 0 }, true); }, Math.max(0, show.brk - Date.now()));   // cada aparelho volta sozinho na hora marcada
     }
+    if (!show.on || inBreak) semCartaz();
     T.sons.intervalo(inBreak);
     if (fresh) {                                           // só quem viu a mudança acontecer ouve a vinheta e vê a cartela
       const wasBreak = was.brk > Date.now() - 1500;
-      if (show.on && !was.on) { T.sons.toca('vinheta'); card(); } else if (show.on && !inBreak && wasBreak) T.sons.toca('volta'); else if (!show.on && was.on) T.sons.toca('volta');
+      if (show.on && !was.on) { T.sons.abre(); T.music.abafar(11500); if (T.cena && T.cena.abre) T.cena.abre(); card(); } else if (show.on && !inBreak && wasBreak) T.sons.toca('volta'); else if (!show.on && was.on) T.sons.toca('volta');
     }
     $('mesa-brk').textContent = inBreak ? 'Voltar do intervalo' : 'Intervalo';
   }
-  function card() { const c = $('cartela'); c.hidden = false; c.classList.remove('entra'); void c.offsetWidth; c.classList.add('entra'); setTimeout(() => { c.hidden = true; }, 3200); }
+  // A cartela acompanha a música da abertura: faixas de cinema, fachos de luz e o nome no acorde final.
+  let cartaz = 0;
+  function card() {
+    const c = $('cartela'); $('cartela-dia').textContent = 'edição de ' + new Date().toLocaleDateString('pt-BR', { weekday: 'long' });
+    c.hidden = false; c.classList.remove('entra'); void c.offsetWidth; c.classList.add('entra'); document.body.classList.add('abrindo'); clearTimeout(cartaz);
+    cartaz = setTimeout(() => { c.hidden = true; document.body.classList.remove('abrindo'); }, 11200);
+  }
+  function semCartaz() { clearTimeout(cartaz); $('cartela').hidden = true; document.body.classList.remove('abrindo'); }
   function showSet(patch) {
     if (!room) return;
     const next = Object.assign({}, show, patch, { v: Math.max(show.v, Date.now()) + 1 });
@@ -1264,6 +1272,19 @@
     const b = g.getBoundingClientRect(), u = tr.width / 0.398, x = tr.left - b.left - u * 0.031, y = tr.top - b.top - u * 0.031, w = u * 0.46, h = u * 0.262, r = u * 0.05, k = u * 0.42;
     const caixa = (X, Y, W, H, R) => `M${X + R} ${Y}h${W - 2 * R}a${R} ${R} 0 0 1 ${R} ${R}v${H - 2 * R}a${R} ${R} 0 0 1 ${-R} ${R}h${2 * R - W}a${R} ${R} 0 0 1 ${-R} ${-R}v${2 * R - H}a${R} ${R} 0 0 1 ${R} ${-R}z`;
     g.style.clipPath = `path(evenodd, "M-9 -9H${b.width + 9}V${b.height + 9}H-9z${caixa(x, y, w, h, r)}${caixa(x + (w - k) / 2, y + h, k, u * 0.12, u * 0.01)}")`;
+  }
+
+  // ---------- Dublagem ----------
+  // Ligada, a minha cabeça canta a música da sala, para todo mundo ver. Se eu falar de verdade, a boca volta a ser minha.
+  let dublando = false;
+  const MODO_CANTO = { som: 'ouvindo a música', letra: 'pela letra', inventada: 'de improviso' };
+  function dublar(on) {
+    if (!room) return; dublando = !!on; room.setState({ dubla: dublando }); sceneSync(); pintaDubla();
+    if (dublando && !T.music.state.playing) toast('Dublagem ligada. Ponha uma música para tocar e a sua cabeça canta junto.');
+  }
+  function pintaDubla() {
+    const m = dublando && T.cena && T.cena.canto ? MODO_CANTO[T.cena.canto.modo] || '' : '', b = $('music-dubla'); if (!b) return;
+    b.classList.toggle('on', dublando); b.setAttribute('aria-pressed', String(dublando)); b.lastChild.textContent = dublando ? 'Dublando' + (m ? ' ' + m : '') : 'Dublar a música'; const e = $('emo-dubla'); if (e) e.classList.toggle('on', dublando);
   }
 
   // ---------- Conversa na própria cena ----------
@@ -1375,7 +1396,7 @@
     T.cena.onShot = (kind, name, off) => {
       const g = $('gc'), showIt = show.on && kind !== 'aberto' && kind !== 'fora' && kind !== 'mesa' && !!name;
       g.hidden = !showIt; if (!showIt) return;
-      g.firstChild.textContent = name; g.lastChild.textContent = off ? 'ausente, direto do pote' : kind === 'reacao' ? 'ouvindo' : kind === 'dupla' ? 'com a palavra' : 'ao vivo';
+      g.firstChild.textContent = name; g.lastChild.textContent = T.cena.abrindo ? 'esta noite no brains' : off ? 'ausente, direto do pote' : kind === 'reacao' ? 'ouvindo' : kind === 'dupla' ? 'com a palavra' : 'ao vivo';
       g.classList.remove('entra'); void g.offsetWidth; g.classList.add('entra');
     };
     if (!T.cena.clockSlot.firstChild) { const t = el('span', 'clock-call'); t.dataset.callTime = ''; T.cena.clockSlot.append(t); }
@@ -1392,6 +1413,7 @@
       if (presence) presence.list().filter((p) => !p.me).forEach((p) => list.push({ id: 'p:' + p.id, name: p.name, head: p.avatar, fake: mime(p.id) }));
       document.body.classList.remove('tela');
       T.cena.sync(list);
+      if (dublando) { dublando = false; pintaDubla(); }
       $('ensaio').hidden = true; if (ensaio) { ensaio = false; clearInterval(botTimer); botTimer = 0; }
       T.cena.setProps({ tela: false, big: false, palco: false }); digitar(false); propSync();
       return;
@@ -1399,11 +1421,11 @@
     T.cena.onPose = (pose) => { if (room) room.sendFace(pose); };
     // Quem chegou com o programa já no ar copia o estado de quem está na chamada, sem vinheta.
     room.peers.forEach((peer) => { const s = peer.state.show; if (s && Number(s.v) > show.v) showApply({ v: Number(s.v), on: !!s.on, brk: Number(s.brk) || 0 }, false); });
-    const list = [{ id: 'me', me: true, name: cfg.name || 'Você', head, track: muted || deaf ? null : mic.track }];
+    const list = [{ id: 'me', me: true, name: cfg.name || 'Você', head, track: muted || deaf ? null : mic.track, dubla: dublando }];
     room.peers.forEach((peer) => T.cena.merge(peer.state.shelf));   // cada aparelho conta quem já viu
-    room.peers.forEach((peer) => list.push({ id: peer.id, name: peer.name, head: peer.state.head, peer, track: peer.state.muted ? null : room.voiceOf(peer).track }));
-    if (ensaio) for (const b of bots) list.push({ id: b.id, name: b.name, head: b.head, fake: b.fake, bot: true });
-    $('ensaio').hidden = false; $('ensaio').textContent = ensaio ? 'Encerrar o ensaio' : 'Ensaiar com bonecos'; $('ensaio').classList.toggle('on', ensaio);
+    room.peers.forEach((peer) => list.push({ id: peer.id, name: peer.name, head: peer.state.head, dubla: !!peer.state.dubla, peer, track: peer.state.muted ? null : room.voiceOf(peer).track }));
+    if (ensaio) for (const b of bots) list.push({ id: b.id, name: b.name, head: b.head, fake: b.fake, bot: true, dubla: dublando });
+    T.sons.carrega(); $('ensaio').hidden = false; $('ensaio').textContent = ensaio ? 'Encerrar o ensaio' : 'Ensaiar com bonecos'; $('ensaio').classList.toggle('on', ensaio);
     T.cena.sync(list);
     const mine = T.cena.shelf();
     const sig = mine.map((s) => s.n + (s.d || '')).join('|');
@@ -1878,11 +1900,13 @@
     });
     $('ensaio').addEventListener('click', () => setEnsaio(!ensaio));
     const box = $('caretas');
+    { const b = document.createElement('button'); b.type = 'button'; b.id = 'emo-dubla'; b.textContent = '🎤'; b.title = 'Dublar a música (tecla M)'; b.addEventListener('click', () => dublar(!dublando)); box.appendChild(b); $('music-dubla').addEventListener('click', () => dublar(!dublando)); setInterval(() => { if (dublando) pintaDubla(); }, 1500); }
     for (const [kind, face, key, name] of CARETAS) { const b = document.createElement('button'); b.type = 'button'; b.textContent = face; b.title = name + ' (tecla ' + key + ')'; b.addEventListener('click', () => careta(kind)); box.appendChild(b); }
     $('jar-emo').addEventListener('click', () => { box.hidden = !box.hidden; $('jar-emo').classList.toggle('on', !box.hidden); });
     addEventListener('keydown', (e) => {
       if (!room || e.ctrlKey || e.metaKey || e.altKey || e.repeat || (e.target && e.target.closest && e.target.closest('input, textarea, select, [contenteditable]'))) return;
       if (cfg.mode === 'ptt' && e.code === cfg.pttKey) return;      // a tecla de falar manda mais que a careta
+      if (e.key.toUpperCase() === 'M') return dublar(!dublando);
       const c = CARETAS.find((x) => x[2] === e.key.toUpperCase()); if (c) careta(c[0]);
     });
     $('tv-min').addEventListener('click', () => tvSize(true));

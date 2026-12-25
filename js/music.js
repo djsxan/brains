@@ -94,6 +94,8 @@
               pause: () => yt.pauseVideo(),
               seek: (s) => yt.seekTo(s, true),
               time: () => yt.getCurrentTime(),
+              dur: () => yt.getDuration() || 0,
+              autor: () => { const d = yt.getVideoData && yt.getVideoData(); return (d && d.author) || ''; },
               buffering: () => yt.getPlayerState() === 3,
               volume: (v) => yt.setVolume(v),
               destroy: () => yt.destroy(),
@@ -114,10 +116,12 @@
       const f = frame(box, 'https://w.soundcloud.com/player/?' + new URLSearchParams({ url: item.ref, visual: true }));
       const widget = window.SC.Widget(f);
       return new Promise((resolve) => {
-        let position = 0;
+        let position = 0, total = 0;
         widget.bind(window.SC.Widget.Events.READY, () => {
           widget.getCurrentSound((s) => s && s.title && on.title(s.title));
+          widget.getDuration((d) => { total = d / 1000; });
           resolve({
+            dur: () => total,
             play: () => widget.play(),
             pause: () => widget.pause(),
             seek: (s) => widget.seekTo(s * 1000),
@@ -135,15 +139,17 @@
     async radio(box, item, on) {
       const audio = document.createElement('audio');
       audio.controls = true;
-      audio.src = item.ref;
-      audio.onerror = () => on.error('esta rádio não respondeu');
+      // Pede o som com permissão de leitura, para as cabeças poderem dublar. Se a emissora não libera, toca do jeito comum.
+      let livre = true; audio.crossOrigin = 'anonymous'; audio.src = item.ref;
+      audio.onerror = () => { if (livre) { livre = false; audio.removeAttribute('crossorigin'); audio.src = item.ref; if (state.playing) { const p = audio.play(); if (p) p.catch(() => {}); } return; } on.error('esta rádio não respondeu'); };
       box.replaceChildren(audio);
       T.setSink(audio, api.outputId());
       return {
-        play: () => { const p = audio.play(); if (p) p.catch((e) => { if (e && e.name === 'NotSupportedError') on.error('esta rádio não respondeu'); }); },
+        play: () => { const p = audio.play(); if (p) p.catch((e) => { if (e && e.name === 'NotSupportedError' && !livre) on.error('esta rádio não respondeu'); }); },
         pause: () => audio.pause(),
         seek: () => {},
         time: () => null,
+        som: () => (livre ? audio : null),
         volume: (v) => { audio.volume = v / 100; },
         destroy: () => { audio.pause(); audio.removeAttribute('src'); box.replaceChildren(); },
       };
@@ -152,9 +158,9 @@
     async file(box, item, on) {
       const audio = document.createElement('audio');
       audio.controls = true;
-      audio.src = item.ref;
+      let livre = true; audio.crossOrigin = 'anonymous'; audio.src = item.ref;
       audio.onended = () => on.ended();
-      audio.onerror = () => on.error('não consegui abrir o arquivo de áudio');
+      audio.onerror = () => { if (livre) { livre = false; const t = audio.currentTime; audio.removeAttribute('crossorigin'); audio.src = item.ref; audio.currentTime = t || 0; if (state.playing) audio.play().catch(() => {}); return; } on.error('não consegui abrir o arquivo de áudio'); };
       box.replaceChildren(audio);
       T.setSink(audio, api.outputId());
       return {
@@ -162,6 +168,8 @@
         pause: () => audio.pause(),
         seek: (s) => { audio.currentTime = s; },
         time: () => audio.currentTime,
+        dur: () => audio.duration || 0,
+        som: () => (livre ? audio : null),
         buffering: () => audio.readyState < 3,
         volume: (v) => { audio.volume = v / 100; },
         destroy: () => { audio.pause(); audio.removeAttribute('src'); box.replaceChildren(); },
@@ -177,16 +185,17 @@
       return new Promise((resolve) => {
         const [type, id] = item.ref.split('/');
         window.__spotify.createController(holder, { uri: `spotify:${type}:${id}`, width: '100%', height: 200 }, (c) => {
-          let position = 0;
+          let position = 0, total = 0;
           let finished = false;
           c.addListener('playback_update', (e) => {
-            position = e.data.position / 1000;
+            position = e.data.position / 1000; total = (e.data.duration || 0) / 1000;
             if (type === 'track' && !finished && e.data.duration && e.data.position >= e.data.duration - 800) {
               finished = true;
               on.ended();
             }
           });
           c.addListener('ready', () => resolve({
+            dur: () => total,
             play: () => c.resume(),
             pause: () => c.pause(),
             seek: (s) => c.seek(Math.round(s)),
@@ -262,8 +271,33 @@
     $('music-player').replaceChildren();
   }
 
+  // ---------- para a dublagem ----------
+  // O ponto exato da música: os players só atualizam o tempo de vez em quando, então entre uma leitura e outra ele corre sozinho.
+  const rel = { key: '', bruto: null, em: 0 };
+  function relogio() {
+    const item = current(); if (!item || !state.playing || !player || playerKey !== item.key) return null;
+    const agora = performance.now(), b = player.time(); let t = null;
+    if (b !== null && b !== undefined) { if (rel.key !== item.key || b !== rel.bruto) { rel.bruto = b; rel.em = agora; rel.key = item.key; } const andou = (agora - rel.em) / 1000; if (andou > 2.5) return null; t = b + andou; }      // parado: propaganda ou carregando
+    const dur = player.dur ? player.dur() : 0; const o = ouvido();
+    return { t, key: item.key, titulo: item.title, autor: player.autor ? player.autor() : '', dur: player.dur ? dur || undefined : 0, kind: item.kind, onda: o ? o.onda : null, taxa: o ? o.taxa : 0 };
+  }
+  // Escuta uma cópia do som (o que sai na caixa não passa por aqui, então o volume e a saída escolhida não mudam).
+  let ou = null;
+  function ouvido() {
+    const a = player && player.som && player.som(); if (!a || !a.captureStream || a.paused) return null;
+    if (ou && ou.de === a) return ou.nulo ? null : ou;
+    try {
+      const st = a.captureStream(); if (!st.getAudioTracks().length) return null;
+      const ctx = (ouvido.ctx = ouvido.ctx || new (window.AudioContext || window.webkitAudioContext)()); if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+      const s = ctx.createMediaStreamSource(st), g = ctx.createBiquadFilter(), h = ctx.createBiquadFilter(), an = ctx.createAnalyser(), w = new Float32Array(2048); g.type = 'highpass'; g.frequency.value = 260; h.type = 'lowpass'; h.frequency.value = 3600; an.fftSize = 2048; s.connect(g).connect(h).connect(an);
+      ou = { de: a, st, taxa: ctx.sampleRate, onda: () => { an.getFloatTimeDomainData(w); return w; } };
+    } catch (_) { ou = { de: a, nulo: true }; return null; }
+    return ou;
+  }
+  let abafo = 1, abafoFim = 0;
+  function abafar(ms) { abafo = 0.12; volume(); clearTimeout(abafoFim); abafoFim = setTimeout(() => { abafo = 1; volume(); }, ms); }      // a vinheta do programa passa na frente
   function volume() {
-    if (player && player.volume) player.volume(api.silenced() ? 0 : api.volume());
+    if (player && player.volume) player.volume(api.silenced() ? 0 : api.volume() * abafo);
   }
 
   async function apply() {
@@ -544,6 +578,7 @@
   }
 
   T.music = {
+    relogio, abafar,
     init, command, receive, parse, render, volume,
     toggleAdd() {
       showAdd = !showAdd;

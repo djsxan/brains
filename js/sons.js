@@ -1,4 +1,5 @@
-// Painel sonoro do programa: vinhetas e efeitos feitos na hora, por síntese. Nenhum arquivo de som, nada de terceiros.
+// Painel sonoro do programa. Os efeitos são feitos na hora, por síntese. A abertura e o "voltamos" são temas de big band
+// compostos para o Brains e gravados com instrumentos de domínio público (créditos no README); sem o arquivo, entra a síntese.
 // Cada aparelho toca o efeito por conta própria; pela rede só passa o nome do efeito.
 (() => {
   const T = (window.Telepatia = window.Telepatia || {});
@@ -28,15 +29,22 @@
     g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.006); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
     s.connect(f).connect(g).connect(dest || out); s.start(t, Math.random()); s.stop(t + dur + 0.05);
   }
+  const faixas = {}; let abertura = null;
+  function carrega() { audio(); for (const id of ['vinheta', 'volta']) if (!faixas[id]) { faixas[id] = 'indo'; fetch('sons/' + id + '.mp3?v=0.23.0').then((r) => (r.ok ? r.arrayBuffer() : Promise.reject())).then((b) => ctx.decodeAudioData(b)).then((b) => { faixas[id] = b; }).catch(() => { faixas[id] = null; }); } }
+  function gravada(id, t) {
+    const b = faixas[id]; if (!b || !b.duration) return false; if (abertura) { try { abertura.g.gain.setTargetAtTime(0.0001, t, 0.08); } catch (_) { /* já parou */ } }
+    const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = b; g.gain.value = 0.62; s.connect(g).connect(ctx.destination); s.start(t); abertura = { s, g }; s.onended = () => { if (abertura && abertura.s === s) abertura = null; }; return true;
+  }
   const N = (semis) => 261.63 * Math.pow(2, semis / 12);          // nota a partir do dó central
 
   const FX = {
     vinheta: { nome: 'Vinheta', icone: '🎬', toca(t) {
+      if (gravada('volta', t)) return;                     // no botão da mesa, a versão curta
       [0, 4, 7, 12, 16].forEach((n, i) => { tone('sawtooth', N(n), t + i * 0.11, 0.22, 0.16); tone('square', N(n + 12), t + i * 0.11, 0.12, 0.05); });
       [0, 4, 7, 12].forEach((n) => { tone('sawtooth', N(n), t + 0.62, 1.3, 0.13); tone('triangle', N(n - 12), t + 0.62, 1.3, 0.16); });
       tone('sine', 110, t + 0.62, 0.5, 0.5, 45); hiss(t + 0.62, 1.4, 0.2, 'highpass', 6000); hiss(t, 0.6, 0.05, 'bandpass', 900, 0.6);
     } },
-    volta: { nome: 'Voltamos', icone: '📺', toca(t) { [7, 12, 16].forEach((n, i) => tone('triangle', N(n), t + i * 0.13, 0.3, 0.22)); [0, 7, 16].forEach((n) => tone('sawtooth', N(n), t + 0.42, 0.7, 0.1)); hiss(t + 0.42, 0.7, 0.12, 'highpass', 7000); } },
+    volta: { nome: 'Voltamos', icone: '📺', toca(t) { if (gravada('volta', t)) return; [7, 12, 16].forEach((n, i) => tone('triangle', N(n), t + i * 0.13, 0.3, 0.22)); [0, 7, 16].forEach((n) => tone('sawtooth', N(n), t + 0.42, 0.7, 0.1)); hiss(t + 0.42, 0.7, 0.12, 'highpass', 7000); } },
     aplausos: { nome: 'Aplausos', icone: '👏', toca(t) {
       for (let i = 0; i < 150; i++) { const at = t + Math.random() * 3.2, env = Math.min(1, (at - t) * 2.5) * Math.min(1, (t + 3.6 - at) / 1.4); hiss(at, 0.035 + Math.random() * 0.03, 0.2 * env, 'bandpass', 1100 + Math.random() * 2400, 1.2); }
       hiss(t, 3.6, 0.045, 'bandpass', 2600, 0.5);
@@ -95,7 +103,9 @@
     lista: Object.keys(FX).map((id) => ({ id, nome: FX[id].nome, icone: FX[id].icone })),
     mudo: () => false,                                   // o app troca por "estou com o fone desligado?"
     toca(id) { const fx = FX[id]; if (!fx || T.sons.mudo()) return; try { fx.toca(audio().currentTime + 0.03); } catch (_) { /* som não é essencial */ } },
-    intervalo,
+    intervalo, carrega,
+    // A abertura inteira (11 s). Devolve false quando só há a versão sintetizada.
+    abre() { if (T.sons.mudo()) return !!(faixas.vinheta && faixas.vinheta.duration); try { if (gravada('vinheta', audio().currentTime + 0.03)) return true; T.sons.toca('vinheta'); } catch (_) { /* som não é essencial */ } return false; },
     // Uma sílaba de mentira (para os bonecos de ensaio): um "blá" curto, na altura de voz pedida.
     fala(pitch) {
       if (T.sons.mudo()) return;

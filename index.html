@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0b2a26">
-<meta name="numero" content="0.22.1">
-<meta name="versao" content="brains-0.22.1">
+<meta name="numero" content="0.23.0">
+<meta name="versao" content="brains-0.23.0">
 <meta name="referrer" content="no-referrer">
 <!-- Scripts só do próprio site e dos players de música (YouTube, SoundCloud, Spotify):
      um script injetado por outro caminho não roda. 'unsafe-eval': o player do Spotify usa eval.
@@ -19,8 +19,8 @@
 <link rel="apple-touch-icon" href="img/apple-touch-icon.png">
 <link rel="icon" href="img/icon-192.png">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="stylesheet" href="style.css?v=brains-0.22.1">
-<link rel="stylesheet" href="tema.css?v=brains-0.22.1">
+<link rel="stylesheet" href="style.css?v=brains-0.23.0">
+<link rel="stylesheet" href="tema.css?v=brains-0.23.0">
 </head>
 <body>
 <svg xmlns="http://www.w3.org/2000/svg" style="display:none">
@@ -65,7 +65,7 @@
 <!-- Programa: selo de ao vivo, legenda de quem aparece, cartela de abertura, intervalo e a mesa do diretor -->
 <div id="no-ar" hidden><i></i>AO VIVO <b>BRAINS</b></div>
 <div id="gc" hidden><b></b><span></span></div>
-<div id="cartela" hidden><div><small>está no ar</small><strong>BRAINS</strong><em>o programa</em></div></div>
+<div id="cartela" hidden><i class="faixa"></i><i class="faixa b"></i><i class="facho"></i><i class="facho b"></i><p>Ao vivo, direto da prateleira</p><div><strong>brains</strong><em>o programa</em><small id="cartela-dia"></small></div></div>
 <div id="comercial" hidden>
   <div class="com-card"><small>Intervalo comercial</small><strong id="com-titulo"></strong><p id="com-texto"></p><em id="com-rodape"></em></div>
   <div class="com-pe"><span>Voltamos já</span><b id="com-tempo"></b><button type="button" id="com-voltar">Voltar do intervalo</button></div>
@@ -174,6 +174,7 @@
           <button type="button" class="btn small" id="music-stop" title="Parar e limpar a fila"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7h10v10H7z"/></svg></button>
           <input type="range" id="music-vol" min="0" max="100" aria-label="Volume da música (só para você)">
         </div>
+        <button type="button" class="btn small" id="music-dubla" aria-pressed="false" title="A sua cabeça canta a música que está tocando (tecla M)"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3zM5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg><span>Dublar a música</span></button>
         <form id="music-form" autocomplete="off"><input id="music-input" maxlength="500" placeholder="link do YouTube, ou: rádio rock"><button class="btn small primary">Adicionar</button></form>
         <div id="music-msg" role="status" hidden></div>
         <div id="music-radios"><small class="muted-text">Rádio ao vivo:</small><button type="button" class="chip" data-q="rock">Rock</button><button type="button" class="chip" data-q="mpb">MPB</button><button type="button" class="chip" data-q="samba">Samba</button><button type="button" class="chip" data-q="sertanejo">Sertanejo</button><button type="button" class="chip" data-q="pop">Pop</button><button type="button" class="chip" data-q="jazz">Jazz</button><button type="button" class="chip" data-q="lofi">Lo-fi</button><button type="button" class="chip" data-q="electronic">Eletrônica</button><button type="button" class="chip" data-q="reggae">Reggae</button><button type="button" class="chip" data-q="classical">Clássica</button></div>
@@ -421,23 +422,23 @@
 
 <div id="toast" role="status"></div>
 
-<script src="vendor/mqtt.min.js?v=brains-0.22.1"></script>
-<script src="js/logs.js?v=brains-0.22.1"></script>
-<script src="js/config.js?v=brains-0.22.1"></script>
-<script src="js/login.js?v=brains-0.22.1"></script>
-<script src="js/media.js?v=brains-0.22.1"></script>
-<script src="js/quality.js?v=brains-0.22.1"></script>
-<script src="js/net.js?v=brains-0.22.1"></script>
-<script src="js/chat.js?v=brains-0.22.1"></script>
-<script src="js/chat-ui.js?v=brains-0.22.1"></script>
-<script src="js/music.js?v=brains-0.22.1"></script>
-<script src="js/appaudio.js?v=brains-0.22.1"></script>
-<script src="js/update.js?v=brains-0.22.1"></script>
-<script src="js/fallback.js?v=brains-0.22.1"></script>
-<script src="js/sons.js?v=brains-0.22.1"></script>
-<script src="js/turma.js?v=brains-0.22.1"></script>
-<script src="js/presence.js?v=brains-0.22.1"></script>
-<script src="js/app.js?v=brains-0.22.1"></script>
-<script type="module" src="js/cena.js?v=brains-0.22.1"></script>
+<script src="vendor/mqtt.min.js?v=brains-0.23.0"></script>
+<script src="js/logs.js?v=brains-0.23.0"></script>
+<script src="js/config.js?v=brains-0.23.0"></script>
+<script src="js/login.js?v=brains-0.23.0"></script>
+<script src="js/media.js?v=brains-0.23.0"></script>
+<script src="js/quality.js?v=brains-0.23.0"></script>
+<script src="js/net.js?v=brains-0.23.0"></script>
+<script src="js/chat.js?v=brains-0.23.0"></script>
+<script src="js/chat-ui.js?v=brains-0.23.0"></script>
+<script src="js/music.js?v=brains-0.23.0"></script>
+<script src="js/appaudio.js?v=brains-0.23.0"></script>
+<script src="js/update.js?v=brains-0.23.0"></script>
+<script src="js/fallback.js?v=brains-0.23.0"></script>
+<script src="js/sons.js?v=brains-0.23.0"></script>
+<script src="js/turma.js?v=brains-0.23.0"></script>
+<script src="js/presence.js?v=brains-0.23.0"></script>
+<script src="js/app.js?v=brains-0.23.0"></script>
+<script type="module" src="js/cena.js?v=brains-0.23.0"></script>
 </body>
 </html>
