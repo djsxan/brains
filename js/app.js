@@ -1254,10 +1254,32 @@
   }
   const showToggle = () => showSet({ on: !show.on, brk: 0 });
   const breakToggle = () => { if (show.on) showSet({ brk: show.brk > Date.now() ? 0 : Date.now() + 60000 }); };
-  function sfx(id) { if (!room) return; T.sons.toca(id); room.sendFx({ s: id }); }
+  function sfx(id) { if (!room) return; T.sons.toca(id); if (T.cena) T.cena.fx(id); room.sendFx({ s: id }); }
   function showFx(peer, x) {
-    if (typeof x.s === 'string') T.sons.toca(x.s);
+    if (typeof x.s === 'string') { T.sons.toca(x.s); if (T.cena) T.cena.fx(x.s); }
     if (x.show && typeof x.show === 'object' && Number(x.show.v) > show.v) showApply({ v: Number(x.show.v), on: !!x.show.on, brk: Number(x.show.brk) || 0 }, true);
+  }
+  // ---------- Ensaio: bonecos para testar sozinho ----------
+  // Três cabeças de mentira que conversam entre si (falas longas, pausas, um "aham" de vez em quando), para ver o
+  // programa, os cortes e os efeitos sem precisar de mais ninguém. Só existem neste aparelho e somem quando alguém entra.
+  let ensaio = false, botTimer = 0;
+  const bots = [{ id: 'bot1', name: 'Zé Ensaio', head: 'mecanico~e1~t3~w3', pitch: 115 }, { id: 'bot2', name: 'Dona Deixa', head: 'diplomata~c5~e3~w1', pitch: 210 }, { id: 'bot3', name: 'Tio Teste', head: 'anciao~f1~t1~w4', pitch: 95 }];
+  for (const b of bots) { b.at = 0; b.amp = 0; b.fake = (now) => { const d = now - b.at, j = d < 170 ? Math.sin(d / 170 * Math.PI) * b.amp : 0; return { jaw: j, round: j * b.round, wide: 0 }; }; }
+  const talk = { who: -1, until: 0, next: 0 };
+  function botTick() {
+    const now = performance.now();
+    if (now > talk.until) {                                // troca a vez: outra pessoa, ou um silêncio
+      const quiet = Math.random() < 0.22; let who = Math.floor(Math.random() * bots.length); if (who === talk.who) who = (who + 1) % bots.length;
+      talk.who = quiet ? -1 : who; talk.until = now + (quiet ? 900 + Math.random() * 3500 : 2200 + Math.random() * Math.random() * 16000); talk.next = now + 250;
+    }
+    const say = (b, loud) => { b.at = now; b.amp = loud; b.round = Math.random() < 0.3 ? 0.5 : 0.1; T.sons.fala(b.pitch); };
+    if (talk.who >= 0 && now > talk.next) { say(bots[talk.who], 0.5 + Math.random() * 0.45); talk.next = now + (Math.random() < 0.16 ? 380 + Math.random() * 500 : 150 + Math.random() * 90); }   // sílabas, com pausas entre palavras
+    if (talk.who >= 0 && Math.random() < 0.006) say(bots[(talk.who + 1 + Math.floor(Math.random() * 2)) % bots.length], 0.45);                  // um "aham" de quem ouve
+  }
+  function setEnsaio(on) {
+    ensaio = !!on; clearInterval(botTimer); botTimer = 0;
+    if (ensaio) { talk.until = 0; botTimer = setInterval(botTick, 40); }
+    sceneSync();
   }
   let jarUi = null, tvList = [], tvNow = null, tvMini = false, shelfSig = '';
   function tvNext() {
@@ -1311,6 +1333,7 @@
       if (presence) presence.list().filter((p) => !p.me).forEach((p) => list.push({ id: 'p:' + p.id, name: p.name, head: p.avatar, fake: mime(p.id) }));
       document.body.classList.remove('tela');
       T.cena.sync(list);
+      $('ensaio').hidden = true; if (ensaio) { ensaio = false; clearInterval(botTimer); botTimer = 0; }
       T.cena.setProps({ tela: false, big: false }); propSync();
       return;
     }
@@ -1320,6 +1343,9 @@
     const list = [{ id: 'me', me: true, name: cfg.name || 'Você', head, track: muted || deaf ? null : mic.track }];
     room.peers.forEach((peer) => T.cena.merge(peer.state.shelf));   // cada aparelho conta quem já viu
     room.peers.forEach((peer) => list.push({ id: peer.id, name: peer.name, head: peer.state.head, peer, track: peer.state.muted ? null : room.voiceOf(peer).track }));
+    if (ensaio && room.peers.size) { ensaio = false; clearInterval(botTimer); botTimer = 0; }      // chegou gente de verdade: os bonecos saem
+    if (ensaio) for (const b of bots) list.push({ id: b.id, name: b.name, head: b.head, fake: b.fake, bot: true });
+    $('ensaio').hidden = room.peers.size > 0; $('ensaio').textContent = ensaio ? 'Encerrar o ensaio' : 'Ensaiar com bonecos'; $('ensaio').classList.toggle('on', ensaio);
     T.cena.sync(list);
     const mine = T.cena.shelf();
     const sig = mine.map((s) => s.n + (s.d || '')).join('|');
@@ -1784,6 +1810,7 @@
       if (!room || !show.on || e.ctrlKey || e.metaKey || e.altKey || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.isContentEditable) return;
       if (/^[0-9]$/.test(e.key)) { const fx = T.sons.lista[(Number(e.key) + 9) % 10]; if (fx) sfx(fx.id); }
     });
+    $('ensaio').addEventListener('click', () => setEnsaio(!ensaio));
     $('tv-min').addEventListener('click', () => tvSize(true));
     $('tv-next').addEventListener('click', tvNext);
     // TV minimizada: a transmissão continua passando nela; um clique na tela traz o close de volta.

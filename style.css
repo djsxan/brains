@@ -722,3 +722,9 @@ body.camarim .cena-labels, body.camarim #mesa-ui, body.camarim #controls, body.c
   body:has(#main.split) #cena, body:has(#main.split) #cena-ui { right: 0; }
   #music { left: 8px; right: 8px; width: auto; bottom: 64px; }
 }
+
+/* ensaio com bonecos */
+#ensaio { position: fixed; right: 14px; top: 10px; z-index: 3; padding: 6px 14px; border-radius: 999px; border: 1px solid var(--fio); background: var(--vidro); -webkit-backdrop-filter: var(--fosco); backdrop-filter: var(--fosco); color: var(--tinta); font: 600 11px/1.3 var(--fonte); letter-spacing: .12em; text-transform: uppercase; cursor: pointer; box-shadow: var(--sombra); }
+#ensaio:hover { border-color: rgba(190, 255, 238, .55); }
+#ensaio.on { border-color: rgba(255, 201, 138, .7); color: var(--ambar); }
+body.camarim #ensaio { display: none; }

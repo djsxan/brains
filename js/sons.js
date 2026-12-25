@@ -87,5 +87,11 @@
     mudo: () => false,                                   // o app troca por "estou com o fone desligado?"
     toca(id) { const fx = FX[id]; if (!fx || T.sons.mudo()) return; try { fx.toca(audio().currentTime + 0.03); } catch (_) { /* som não é essencial */ } },
     intervalo,
+    // Uma sílaba de mentira (para os bonecos de ensaio): um "blá" curto, na altura de voz pedida.
+    fala(pitch) {
+      if (T.sons.mudo()) return;
+      try { const t = audio().currentTime + 0.01, f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 600 + Math.random() * 900; f.Q.value = 3; const g = ctx.createGain(); g.gain.value = 0.55; f.connect(g).connect(out);
+        tone('sawtooth', pitch * (0.92 + Math.random() * 0.2), t, 0.09 + Math.random() * 0.05, 0.16, pitch * 0.86, f); setTimeout(() => g.disconnect(), 400); } catch (_) { /* som não é essencial */ }
+    },
   };
 })();

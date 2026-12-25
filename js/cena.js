@@ -6,7 +6,7 @@ import * as THREE from '../vendor/three.module.js';
 import { GLTFLoader } from '../vendor/jsm/loaders/GLTFLoader.js';
 import { RoundedBoxGeometry } from '../vendor/jsm/geometries/RoundedBoxGeometry.js';
 import { RoomEnvironment } from '../vendor/jsm/environments/RoomEnvironment.js';
-import { createBackdrop, createPost, jarKit, createNeon, createVines, createMotes, LOOKS, parseLook, makeLook, buildExtras, weatherAt } from './cenario.js?v=0.13.0';
+import { createBackdrop, createPost, jarKit, createNeon, createVines, createMotes, LOOKS, parseLook, makeLook, buildExtras, weatherAt, createLamp, createXmas } from './cenario.js?v=0.14.0';
 
 const T = (window.Telepatia = window.Telepatia || {});
 const log = (text) => { if (T.log) T.log('cena', text); };
@@ -29,7 +29,7 @@ const WATER = new THREE.Color(0x1fb39b), STALE = new THREE.Color(0xc9b534), GLOW
 
 let renderer, scene, camera, canvas, host, labels, loader, raf = 0, lastDraw = 0, resizer = null;
 let audioCtx = null, shelves = [], shared = null;
-let backdrop = null, post = null, lights = null, neon = null, vines = [], motes = null, layoutSig = '';
+let backdrop = null, post = null, lights = null, neon = null, vines = [], motes = null, lamps = [], xmas = null, layoutSig = '';
 const upU = { value: new THREE.Vector3(0, 1, 0) }, mouse = { x: 0, y: 0, tx: 0, ty: 0 };
 const calm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const debug = {};                  // para testes: debug.hour força a hora do dia
@@ -46,7 +46,7 @@ const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls)
 function readShelf() { try { const s = JSON.parse(localStorage.getItem(SHELF_KEY) || '{}'); return s && typeof s === 'object' ? s : {}; } catch (_) { return {}; } }
 function remember(list) {
   const shelf = readShelf(), now = Date.now();
-  for (const p of list) if (p.name && p.online !== false) { const k = p.name.toLowerCase(), old = shelf[k]; shelf[k] = { n: p.name, h: p.head, t: now }; if (old && old.d) shelf[k].d = old.d; }
+  for (const p of list) if (p.name && p.online !== false && !p.bot) { const k = p.name.toLowerCase(), old = shelf[k]; shelf[k] = { n: p.name, h: p.head, t: now }; if (old && old.d) shelf[k].d = old.d; }
   try { localStorage.setItem(SHELF_KEY, JSON.stringify(shelf)); } catch (_) { /* sem armazenamento */ }
   return shelf;
 }
@@ -579,7 +579,7 @@ function arrange() {
   const deskY = state.big ? top - (rows - 1) * rowH - 0.5825 : top - rows * rowH - (DESK - 0.14), deskY2 = deskY - DESK;
   const edge = wideRow / 2, beamY = top + 0.085;
   if (changed) {
-    layoutSig = sig;
+    layoutSig = sig; for (const p of people.values()) p.side = undefined;
     for (const s of shelves) { scene.remove(s); if (s.geometry) s.geometry.dispose(); }
     shelves = [];
     const put = (geo, mat, x, y, z, shadow) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); if (shadow) m.castShadow = m.receiveShadow = true; scene.add(m); shelves.push(m); return m; };
@@ -606,6 +606,10 @@ function arrange() {
   if (neon) { const s = Math.min(1, wideRow / 2.6); neon.group.visible = !state.big; neon.group.scale.setScalar(s); neon.group.position.set(0, beamY + 0.05 + 0.2 * s, 0.03); }
   vines.forEach((v, i) => { v.group.visible = !state.big; v.group.position.set((i ? 1 : -1) * (edge - 0.17), beamY + 0.014, 0.02); });
   if (motes) motes.u.uBox.value.set(edge + 0.7, total / 2 + 0.1, 1.3);
+  // lâmpadas pendentes nas laterais, quando sobra espaço ao lado do móvel
+  const visHalf = (dist - 0.4) * tan * aspect, slack = visHalf - (edge + 0.12);
+  lamps.forEach((l, i) => { l.group.visible = !state.big && slack > 0.16; l.group.position.set((i ? 1 : -1) * (edge + 0.12 + slack * (i ? 0.45 : 0.6)), top - 0.12 - i * 0.34, 0.4); });
+  if (xmas) { xmas.group.visible = !state.big; xmas.group.position.set(0, beamY - 0.04, 0.285); xmas.group.scale.set(wideRow / 2, 1, 1); }
   const place = (k, x, y, size) => { const p = props[k]; p.size = size; p.baseY = y; p.g.userData.grow = size; p.g.position.set(x, y, state.big && k !== 'tv' ? 0 : 0.05); };
   if (tall2) { place('chat', -edge + 0.2, deskY, 1); place('tv', edge - 0.27, deskY, 1); place('mesa', -edge + 0.27, deskY2, 1); place('clock', 0.13, deskY2, 1); place('radio', edge - 0.2, deskY2, 1); }
   else {
@@ -647,33 +651,77 @@ const wide = { pos: new THREE.Vector3(), look: new THREE.Vector3() };
 let shot = null, lastFloor = null, floorSince = 0, lastSpeaker = null;
 const directing = () => show.on && !show.brk && !state.big && !!camera;
 function setShow(patch) {
-  const was = directing(); Object.assign(show, patch); paintSign();
+  const was = directing(), wasOn = show.on; Object.assign(show, patch); paintSign();
+  if (show.on && !wasOn) opening = true;                 // o programa começa com a câmera descendo do letreiro
   if (was !== directing()) { shot = null; if (!directing() && camera) { camera.position.copy(wide.pos); camera.lookAt(wide.look); if (api.onShot) api.onShot('fora', '', false); arrange(); } }
 }
 // Regras tiradas de como se dirige programa de entrevista e podcast com várias câmeras:
-//  - poucas posições de câmera e sempre as mesmas (uma fechada e uma média por pessoa, mais o plano aberto);
-//  - cada pessoa é filmada sempre do mesmo lado, o de dentro, para ninguém "trocar de lado" na tela;
+//  - poucas posições de câmera por pessoa, e cada pessoa sempre filmada do mesmo lado, o de dentro;
 //  - a câmera fica em quem fala; não corta para quem só soltou um "aham";
 //  - nenhum plano dura menos que alguns segundos; fala longa segura o plano e só de vez em quando abre uma reação;
 //  - muita gente falando junto ou troca rápida: plano aberto;
 //  - na mesma pessoa, só troca de plano mudando bem o tamanho do quadro.
+// Por cima disso, o que dá cara de programa: a abertura que desce do letreiro, movimentos de câmera diferentes
+// (aproximar, deslizar, contornar), planos especiais de vez em quando e reações aos efeitos da mesa de som.
 const PACE = { take: 1500, min: 4000, hold: [9000, 15000], react: [3000, 4200], wideHold: [6000, 9000], tour: [6000, 9000] };
+// tamanho do quadro (meia altura, em metros), ângulo de lado e altura da câmera de cada tipo de plano
+const TAKES = {
+  close: { half: 0.21, ang: 0.3, lift: 0.03 }, medio: { half: 0.33, ang: 0.2, lift: 0.03 }, reacao: { half: 0.31, ang: 0.24, lift: 0.03 },
+  heroi: { half: 0.27, ang: 0.16, lift: -0.17, up: 0.03 },         // de baixo para cima: quem fala fica imponente
+  perfil: { half: 0.23, ang: 0.8, lift: 0.02 },                    // quase de lado
+  olhos: { half: 0.09, ang: 0.1, lift: 0, up: -0.058 },             // só os olhos
+  alto: { half: 0.34, ang: 0.14, lift: 0.2, up: -0.03 },           // de cima para baixo: quem errou encolhe
+};
 const between = ([a, b]) => a + Math.random() * (b - a);
-let swaps = [], overlap = 0;
-function cut(kind, p, q, now, dur) {
+let swaps = [], overlap = 0, opening = false, shakeUntil = 0, shakeAmp = 0;
+const flash = new THREE.Vector4(0, 0, 0, 0), camV = new THREE.Vector3(), lookT = new THREE.Vector3();
+function cut(kind, p, q, now, dur, opt = {}) {
   const t12 = Math.tan(THREE.MathUtils.degToRad(12)), aspect = camera.aspect;
-  if (kind === 'aberto' || !p) shot = { kind: 'aberto', subj: null, at: now, dur: dur || between(PACE.wideHold), a: wide.pos.clone(), b: wide.pos.clone().lerp(wide.look, 0.04), look: wide.look.clone() };
+  let ys = 0, ns = 0; for (const o of people.values()) if (o.y !== undefined) { ys += o.y; ns++; }
+  const mid = ns ? ys / ns - 0.1 : wide.look.y;
+  if (kind === 'abertura') {                             // começa no letreiro e desce, abrindo, até a prateleira inteira
+    const y = neon ? neon.group.position.y : wide.look.y + 0.6;
+    shot = { kind, subj: null, at: now, dur: dur || 4600, a: new THREE.Vector3(0.12, y, 1.45), b: wide.pos.clone(), look: new THREE.Vector3(0, y, 0), lookB: wide.look.clone(), ease: true };
+  } else if (kind === 'passeio') {                       // a câmera desliza de um lado ao outro, mais perto que o plano aberto
+    const span = Math.min(0.55, wide.pos.z * 0.07), z = wide.pos.z * 0.6, dirx = Math.random() < 0.5 ? -1 : 1;
+    shot = { kind, subj: null, at: now, dur: dur || 6000, a: new THREE.Vector3(-span * dirx, mid + 0.05, z), b: new THREE.Vector3(span * dirx, mid + 0.05, z), look: new THREE.Vector3(-span * dirx * 0.5, mid, 0), lookB: new THREE.Vector3(span * dirx * 0.5, mid, 0) };
+  } else if (kind === 'aberto' || !p) shot = { kind: 'aberto', subj: null, at: now, dur: dur || between(PACE.wideHold), a: wide.pos.clone(), b: wide.pos.clone().lerp(wide.look, opt.pull ? -0.03 : 0.04), look: wide.look.clone() };
   else {
-    const c = new THREE.Vector3(p.x, p.y - 0.115, 0);
-    let half = kind === 'close' ? 0.21 : 0.33;                                  // meia altura do quadro, em metros
+    const T0 = TAKES[kind] || TAKES.medio, c = new THREE.Vector3(p.x, p.y - 0.115 + (T0.up || 0), 0);
+    let half = T0.half;
     if (q) { c.set((p.x + q.x) / 2, (p.y + q.y) / 2 - 0.1, 0); half = Math.max(0.33, (Math.abs(p.x - q.x) + 0.52) / 2 / aspect, (Math.abs(p.y - q.y) + 0.64) / 2); }
-    half = Math.max(half, 0.19 / aspect);                                       // janela estreita: não corta o rosto
-    // Lado fixo: a câmera fica do lado de dentro da prateleira. Quem está no meio é filmado de frente.
-    const side = Math.abs(p.x) < 0.1 ? 0 : -Math.sign(p.x), ang = q ? 0 : side * (kind === 'close' ? 0.3 : 0.2);
-    const d = half / t12, a = new THREE.Vector3(c.x + Math.sin(ang) * d, c.y + 0.03, Math.cos(ang) * d);
-    shot = { kind, subj: p, at: now, dur, a, b: a.clone().lerp(c, 0.045), look: c };
+    half = Math.max(half, (kind === 'olhos' ? 0.1 : 0.19) / aspect);            // janela estreita: não corta o rosto
+    // Lado fixo: a câmera fica do lado de dentro da prateleira. Quem está no meio é filmado de frente (ou de um lado sorteado uma vez).
+    if (p.side === undefined) p.side = Math.abs(p.x) < 0.1 ? (Math.random() < 0.5 ? -1 : 1) : -Math.sign(p.x);
+    const ang = q ? 0 : p.side * (Math.abs(p.x) < 0.1 && T0.ang < 0.5 ? T0.ang * 0.5 : T0.ang), d = half / t12, lift = T0.lift;
+    const at = (a, dist) => new THREE.Vector3(c.x + Math.sin(a) * dist, c.y + lift, Math.cos(a) * dist);
+    // o movimento dentro do plano: aproximar devagar, afastar, deslizar de lado ou contornar um pouco
+    const move = opt.move || (q || kind === 'olhos' ? 'push' : ['push', 'push', 'trilho', 'arco'][Math.floor(Math.random() * 4)]);
+    let a = at(ang, d), b = at(ang, d * (1 - (opt.push || 0.05)));
+    if (move === 'pull') { a = at(ang, d * 0.8); b = at(ang, d * 1.05); }
+    else if (move === 'trilho') { const s = d * 0.045 * (Math.random() < 0.5 ? -1 : 1); a = at(ang, d); a.x -= s; b = at(ang, d); b.x += s; }
+    else if (move === 'arco') { const s = 0.07 * (Math.random() < 0.5 ? -1 : 1); a = at(ang - s, d); b = at(ang + s, d * 0.97); }
+    shot = { kind, subj: p, at: now, dur, a, b, look: c, roll: opt.roll || 0 };
   }
   if (api.onShot) api.onShot(shot.kind, shot.subj ? shot.subj.name : '', !!(shot.subj && !shot.subj.online));
+}
+// Um efeito da mesa de som mexe com a câmera: susto, tremor, plano aberto para os aplausos, e assim por diante.
+function fx(id) {
+  const now = performance.now();
+  if (id === 'tambor' || id === 'buzina') { shakeUntil = now + (id === 'buzina' ? 800 : 480); shakeAmp = id === 'buzina' ? 0.014 : 0.009; }
+  if (id === 'errou') flash.set(1, 0.1, 0.06, 0.55); else if (id === 'acertou') flash.set(0.2, 1, 0.5, 0.4);
+  if (!directing() || !shot) return;
+  const on = [...people.values()].filter((p) => p.online), pick = (not) => { const l = on.filter((p) => p !== not); return l.length ? l[Math.floor(Math.random() * l.length)] : null; };
+  const who = (floor && floor.online ? floor : null) || (lastSpeaker && people.has(lastSpeaker.id) && lastSpeaker.online ? lastSpeaker : null) || pick(null);
+  if (id === 'suspense' && who) cut('olhos', who, null, now, 3600, { push: 0.2 });
+  else if (id === 'tambor' && who && shot.subj !== who) cut('close', who, null, now, 3600, { move: 'push' });
+  else if (id === 'aplausos') { if (shot.kind === 'passeio' && now - shot.at < 2500) return; cut('passeio', null, null, now, 4800); }
+  else if (id === 'risada') { const o = pick(who) || who; if (o) cut('reacao', o, null, now, 3400, { move: 'arco' }); }
+  else if (id === 'errou' && who) cut('close', who, null, now, 3400, { roll: 0.17 * (who.side || 1), move: 'push' });
+  else if (id === 'trombone' && who) cut('alto', who, null, now, 4200, { move: 'pull' });
+  else if (id === 'grilos') cut('aberto', null, null, now, 5200, { pull: true });
+  else return;
+  shot.speaker = floor && floor.online ? floor : null;
 }
 function direct(now) {
   const sp = floor && floor.online ? floor : null;
@@ -683,11 +731,14 @@ function direct(now) {
   const talking = on.filter((p) => (p.jaw || 0) > 0.25).length;
   overlap = talking >= 2 ? overlap || now : 0;                                  // duas pessoas ao mesmo tempo, e desde quando
   const any = (list, not) => { const l = list.filter((p) => p !== not); return l.length ? l[Math.floor(Math.random() * l.length)] : null; };
-  if (!shot) { cut('aberto', null, null, now); shot.speaker = null; }
-  const age = now - shot.at;
-  const speakerShot = (who) => { cut(Math.random() < 0.5 ? 'close' : 'medio', who, null, now, between(PACE.hold)); shot.speaker = who; shot.since = now; lastSpeaker = who; };
+  if (!shot) { cut(opening ? 'abertura' : 'aberto', null, null, now); opening = false; shot.speaker = null; }
+  const age = now - shot.at, busy = shot.kind === 'abertura' && age < shot.dur;
+  // quem fala: quase sempre fechado ou médio; de vez em quando de baixo para cima ou de perfil
+  const tight = () => { const r = Math.random(); return r < 0.42 ? 'close' : r < 0.8 ? 'medio' : r < 0.91 ? 'heroi' : 'perfil'; };
+  const speakerShot = (who) => { cut(tight(), who, null, now, between(PACE.hold)); shot.speaker = who; shot.since = now; lastSpeaker = who; };
+  if (busy) { /* a abertura vai até o fim */ }
   // Bate-boca (várias trocas seguidas ou gente falando junto): abre o plano e segura.
-  if ((swaps.length >= 3 || (overlap && now - overlap > 1200)) && shot.kind !== 'aberto' && age > 2500) { cut('aberto', null, null, now); shot.speaker = sp; swaps = []; }
+  else if ((swaps.length >= 3 || (overlap && now - overlap > 1200)) && shot.kind !== 'aberto' && age > 2500) { cut('aberto', null, null, now); shot.speaker = sp; swaps = []; }
   // Outra pessoa pegou a palavra de verdade (não foi só um "aham"), e o plano atual já durou o mínimo.
   else if (sp && shot.speaker !== sp && now - floorSince > PACE.take && age > (shot.kind === 'reacao' ? 2000 : PACE.min) && !(shot.kind === 'aberto' && swaps.length >= 2)) {
     const prev = lastSpeaker && lastSpeaker !== sp && people.has(lastSpeaker.id) && lastSpeaker.online ? lastSpeaker : null;
@@ -696,15 +747,21 @@ function direct(now) {
     if (sp) {
       const r = Math.random(), longTalk = now - floorSince > 12000;
       if (shot.subj !== sp) speakerShot(sp);                                                          // volta para quem fala
-      else if (longTalk && r < 0.5 && (on.length > 1 || off.length)) { cut('reacao', (Math.random() < 0.12 && any(off)) || any(on, sp) || any(off), null, now, between(PACE.react)); shot.speaker = sp; }
-      else if (longTalk && r < 0.75) { cut(shot.kind === 'close' ? 'medio' : 'close', sp, null, now, between(PACE.hold)); shot.speaker = sp; }   // muda o tamanho do quadro
-      else if (longTalk && on.length > 2) { cut('aberto', null, null, now, 5000); shot.speaker = sp; }
+      else if (longTalk && r < 0.45 && (on.length > 1 || off.length)) { cut('reacao', (Math.random() < 0.12 && any(off)) || any(on, sp) || any(off), null, now, between(PACE.react)); shot.speaker = sp; }
+      else if (longTalk && r < 0.72) { const was = shot.kind; let k = tight(); if (k === was) k = was === 'close' ? 'medio' : 'close'; cut(k, sp, null, now, between(PACE.hold)); shot.speaker = sp; }   // muda o tamanho do quadro
+      else if (longTalk && r < 0.78) { cut('olhos', sp, null, now, 2800, { push: 0.12 }); shot.speaker = sp; }
+      else if (longTalk && on.length > 2) { cut(Math.random() < 0.5 ? 'passeio' : 'aberto', null, null, now, 5000); shot.speaker = sp; }
       else shot.dur += 4000;                                                                          // fala ainda curta: segura o plano
-    } else if (shot.kind !== 'aberto') { cut('aberto', null, null, now); shot.speaker = null; }       // silêncio: abre
+    } else if (shot.kind !== 'aberto' && shot.kind !== 'passeio') { cut(Math.random() < 0.35 ? 'passeio' : 'aberto', null, null, now); shot.speaker = null; }       // silêncio: abre
     else { cut('reacao', (Math.random() < 0.2 && any(off)) || any(on) || any(off), null, now, between(PACE.tour)); shot.speaker = null; }   // e passeia devagar pelos rostos
   }
-  const k = clamp((now - shot.at) / shot.dur);
-  camera.position.lerpVectors(shot.a, shot.b, k); camera.lookAt(shot.look);
+  let k = clamp((now - shot.at) / shot.dur); if (shot.ease) k = k * k * (3 - 2 * k);
+  camera.position.lerpVectors(shot.a, shot.b, k);
+  if (shot.lookB) lookT.lerpVectors(shot.look, shot.lookB, k); else lookT.copy(shot.look);
+  // câmera na mão: um nadinha de vida nos planos fechados
+  if (!calm) { const t = now / 1000, near = clamp(1.6 / Math.max(0.8, camera.position.z) - 0.15); camera.position.x += Math.sin(t * 1.3) * 0.0022 * near; camera.position.y += Math.sin(t * 1.7 + 2) * 0.0018 * near; }
+  camera.lookAt(lookT);
+  if (shot.roll) camera.rotateZ(shot.roll);
 }
 
 // ---------- animação ----------
@@ -841,7 +898,8 @@ function animate(p, now, dt, speaker) {
   const L = p.liquid.uniforms, speaking = p.jaw > 0.12, mutedNow = p.online && !(p.track || p.fake);
   L.uTint.value.copy(p.water).lerp(STALE, old); L.uGlow.value.copy(p.glow).lerp(STALE_GLOW, old);
   const want = p.online ? 1 + (speaking ? 0.1 + p.jaw * 0.22 : 0) : p.lobby ? 0.32 : 0.08 + old * 0.12;
-  p.lit = p.lit === undefined ? want : p.lit + (want - p.lit) * Math.min(1, dt * 7);
+  const stage = directing() && p.online && speaker ? (speaker === p ? 1.1 : 0.78) : 1;       // luz de palco no programa
+  p.lit = p.lit === undefined ? want : p.lit + (want * stage - p.lit) * Math.min(1, dt * 7);
   L.uLight.value = p.lit;
   p.jarU.value.copy(L.uGlow.value).multiplyScalar(0.22 * Math.min(p.lit, 1.1));      // a voz pulsa no líquido, não estoura o rosto
   p.shadeU.value.set(p.online ? 1 : p.lobby ? 0.8 : 0.45, p.online ? 1 : p.lobby ? 0.8 : 0.5);
@@ -892,6 +950,9 @@ function draw(now) {
     camera.lookAt(lookV);
     if (k) project();
   }
+  if (now < shakeUntil && !calm) { const s = shakeAmp * (shakeUntil - now) / 500; camera.position.x += (Math.random() - 0.5) * s; camera.position.y += (Math.random() - 0.5) * s; }
+  if (flash.w > 0.003) flash.w *= Math.pow(0.02, dt); else flash.w = 0;
+  if (post.finish) post.finish.uniforms.uFlash.value.copy(flash);
   if (debug.cam) { camera.position.set(debug.cam[0], debug.cam[1], debug.cam[2]); camera.lookAt(debug.cam[3], debug.cam[4], debug.cam[5]); }
   camera.updateMatrixWorld();
   upU.value.set(0, 1, 0).transformDirection(camera.matrixWorldInverse);
@@ -916,6 +977,8 @@ function draw(now) {
   if (post.bloom) post.bloom.strength += ((0.5 - 0.3 * closeUp) - post.bloom.strength) * 0.2;   // de perto o halo ocuparia a tela toda
   if (neon) neon.update(now, state.big ? 0 : show.brk ? 0.5 : 1);
   for (const v of vines) v.update(t);
+  for (const l of lamps) l.update(t, show.brk ? 0.35 : 1);
+  if (xmas) xmas.update(t);
   if (motes) { motes.u.uTime.value = t; motes.u.uColor.value.copy(sky.light).lerp(WHITE, 0.5); }
   post.render(now);
 }
@@ -968,6 +1031,8 @@ function mount(box, uiBox) {
   neon = createNeon(); scene.add(neon.group);
   vines = [createVines(7), createVines(23)]; for (const v of vines) scene.add(v.group);
   motes = createMotes(); scene.add(motes.points);
+  lamps = [createLamp(1), createLamp(2)]; for (const l of lamps) scene.add(l.group);
+  const today = new Date(); if (debug.natal || (today.getMonth() === 11 && today.getDate() >= 18 && today.getDate() <= 26)) { xmas = createXmas(); scene.add(xmas.group); }   // pisca-pisca na semana do Natal
   loader = loader || new GLTFLoader();
   resizer = new ResizeObserver(() => arrange()); resizer.observe(host);
   lastDraw = startedAt = performance.now();
@@ -986,7 +1051,7 @@ function unmount() {
   if (renderer) { renderer.dispose(); renderer = null; }
   if (labels) labels.remove();
   if (host) { host.replaceChildren(); host.hidden = true; }
-  scene = camera = canvas = labels = host = null; sun = null; shared = null; plankMats.clear(); lights = neon = motes = null; vines = []; layoutSig = '';
+  scene = camera = canvas = labels = host = null; sun = null; shared = null; plankMats.clear(); lights = neon = motes = xmas = null; vines = []; lamps = []; layoutSig = '';
 }
 
 // ---------- câmera: só mede o rosto, nada sai daqui além dos números ----------
@@ -1035,6 +1100,6 @@ function measure() {
 
 const slot = el('div', 'cena-slot');
 const clockSlot = el('span', 'cena-relogio');
-const api = { LOOKS, lookOf, cleanLook, makeLook, focus: (on) => { focusOn = !!on; }, debug, get quality() { return quality; }, setQuality: (q) => setQuality(q, true), slot, clockSlot, setProps, setShow, onShot: null, onAct: null, onLayout: null, get tvRect() { return tvRect; }, pause: () => { cancelAnimationFrame(raf); raf = 0; }, step: (now) => draw(now), get pose() { return mine; }, shot: (now) => { draw(now === undefined ? performance.now() : now); return canvas.toDataURL('image/jpeg', 0.88); }, CAST, mount, unmount, sync, merge, forget, onForget: null, shelf: shelfList, watch, unwatch, onPose: null, get mounted() { return !!renderer; }, get people() { return people; } };
+const api = { fx, LOOKS, lookOf, cleanLook, makeLook, focus: (on) => { focusOn = !!on; }, debug, get quality() { return quality; }, setQuality: (q) => setQuality(q, true), slot, clockSlot, setProps, setShow, onShot: null, onAct: null, onLayout: null, get tvRect() { return tvRect; }, pause: () => { cancelAnimationFrame(raf); raf = 0; }, step: (now) => draw(now), get pose() { return mine; }, shot: (now) => { draw(now === undefined ? performance.now() : now); return canvas.toDataURL('image/jpeg', 0.88); }, CAST, mount, unmount, sync, merge, forget, onForget: null, shelf: shelfList, watch, unwatch, onPose: null, get mounted() { return !!renderer; }, get people() { return people; } };
 T.cena = api;
 window.dispatchEvent(new Event('brains-cena'));

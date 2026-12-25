@@ -271,9 +271,14 @@ function buildForest() {
   const flyU = { uTime: { value: 0 }, uSize: { value: 105 }, uColor: { value: C(0xc8ff66) }, uAmount: { value: 1 } };
   const flies = new THREE.Points(flyG, new THREE.ShaderMaterial({ vertexShader: FLY_VS, fragmentShader: FLY_FS, uniforms: flyU, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); flies.frustumCulled = false; scene.add(flies);
 
+  // um bando de pássaros que cruza o vale de vez em quando, de dia
+  const birdG = new THREE.BufferGeometry(); birdG.setAttribute('position', new THREE.Float32BufferAttribute([-1, 0.25, 0, 0, 0, 0.25, 0, 0, -0.25, 1, 0.25, 0, 0, 0, -0.25, 0, 0, 0.25], 3));
+  const birdMat = new THREE.MeshBasicMaterial({ color: 0x141c1a, side: THREE.DoubleSide }), flock = new THREE.Group(); flock.visible = false; scene.add(flock);
+  for (let i = 0; i < 7; i++) { const b = new THREE.Mesh(birdG, birdMat); b.position.set(-i * 1.5 - (i % 2) * 0.6, (i % 3) * 0.9 - i * 0.2, (i % 2 ? 1 : -1) * i * 0.9); b.scale.setScalar(0.55 + rnd() * 0.2); b.userData.ph = rnd() * 6; flock.add(b); }
+
   const hemi = new THREE.HemisphereLight(0xffffff, 0x223322, 1), sun = new THREE.DirectionalLight(0xffffff, 2); scene.add(hemi, sun, sun.target);
   scene.fog = new THREE.FogExp2(0x88aaaa, 0.03);
-  return { scene, wu, flyU, beamU, beams, hemi, sun, groundMat, rock, stoneMat: stones.material, leafMats: [cones.material, blobs.material] };
+  return { scene, wu, flyU, beamU, beams, hemi, sun, groundMat, rock, flock, stoneMat: stones.material, leafMats: [cones.material, blobs.material] };
 }
 
 const GRAY = new THREE.Color(), RAIN_TINT = new THREE.Color(0x6f8a96);
@@ -300,7 +305,7 @@ export function createBackdrop(renderer) {
     uBlur: { value: 0 }, uTime: { value: 0 }, uWinZ: { value: -1.9 }, uDim: { value: 1 }, uRays: { value: 1 }, uGlowK: { value: 1 }, uRain: { value: 0 }, uSunUv: { value: new THREE.Vector2(0.5, 0.8) }, uSunDir: { value: new THREE.Vector3(0, 0.3, -1) } };
   const mesh = new THREE.Mesh(quad, new THREE.ShaderMaterial({ vertexShader: QUAD_VS, fragmentShader: COMPOSE, uniforms: cu, depthTest: false, depthWrite: false }));
   mesh.frustumCulled = false; mesh.renderOrder = -1000;
-  let sky = skyAt(12), frame = 0; const v3 = new THREE.Vector3(), sunDir = new THREE.Vector3();
+  let sky = skyAt(12), frame = 0; const v3 = new THREE.Vector3(), sunDir = new THREE.Vector3(), birds = {};
   return {
     mesh, get sky() { return sky; },
     // hour: 0 a 24. A floresta é filmada pela câmera da cena a cada quadro, pequena, e desfocada.
@@ -321,6 +326,10 @@ export function createBackdrop(renderer) {
       f.wu.uTime.value = t; f.wu.uFogD.value = sky.fogD; f.wu.uWater.value.copy(sky.water); f.wu.uSkyLow.value.copy(sky.low); f.wu.uLight.value.copy(sky.light); f.wu.uFog.value.copy(sky.fog);
       f.beamU.uTime.value = t; f.beamU.uColor.value.copy(sky.light); f.beamU.uAmount.value = sky.rays * 0.11; for (const b of f.beams.children) b.rotation.z = Math.atan2(sunDir.x, sunDir.y) * 0.9;
       f.stoneMat.color.copy(sky.fog).lerp(sky.leaf, 0.35).multiplyScalar(1.6);
+      // pássaros: saem de um lado, levam uns 25 s para cruzar, e depois o céu fica vazio por um tempo
+      if (!birds.until || t > birds.until) { birds.from = t + 20 + Math.random() * 50; birds.until = birds.from + 26; birds.dir = Math.random() < 0.5 ? 1 : -1; birds.y = 9 + Math.random() * 8; birds.z = -24 - Math.random() * 22; }
+      const bk = (t - birds.from) / 26; f.flock.visible = bk > 0 && bk < 1 && sky.fire < 0.6 && rain < 0.3;
+      if (f.flock.visible) { f.flock.position.set((bk - 0.5) * 80 * birds.dir, birds.y + Math.sin(bk * 9) * 0.8, birds.z); f.flock.scale.x = birds.dir; for (const b of f.flock.children) b.scale.y = Math.sin(t * 9 + b.userData.ph) * b.scale.x * 1.2; }
       f.flyU.uTime.value = t; f.flyU.uAmount.value = sky.fire; f.flyU.uColor.value.setHex(0xc8ff66).lerp(sky.light, 1 - sky.fire);
       cam.fov = camera.fov; cam.aspect = camera.aspect; cam.position.copy(camera.position); cam.quaternion.copy(camera.quaternion); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
       su.uInvProj.value.copy(cam.projectionMatrixInverse); su.uCamWorld.value.copy(cam.matrixWorld); su.uSkyTop.value.copy(sky.top); su.uSkyLow.value.copy(sky.low); su.uLight.value.copy(sky.light); su.uSunDir.value.copy(sunDir);
@@ -349,10 +358,10 @@ export function createBackdrop(renderer) {
 // Brilho em volta do que emite luz, um leve escurecido nas bordas, sombras puxadas para o verde-azulado,
 // altas luzes mornas e um grão fino. Tudo antes da conversão final de cor.
 const FINISH = {
-  uniforms: { tDiffuse: { value: null }, uTime: { value: 0 }, uVignette: { value: 0.5 }, uGrain: { value: 0.02 }, uAberr: { value: 0.0006 }, uFade: { value: 1 } },
+  uniforms: { tDiffuse: { value: null }, uTime: { value: 0 }, uVignette: { value: 0.5 }, uGrain: { value: 0.02 }, uAberr: { value: 0.0006 }, uFade: { value: 1 }, uFlash: { value: new THREE.Vector4(0, 0, 0, 0) } },
   vertexShader: /* glsl */`varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
   fragmentShader: /* glsl */`
-    precision highp float; varying vec2 vUv; uniform sampler2D tDiffuse; uniform float uTime, uVignette, uGrain, uAberr, uFade;
+    precision highp float; varying vec2 vUv; uniform sampler2D tDiffuse; uniform float uTime, uVignette, uGrain, uAberr, uFade; uniform vec4 uFlash;
     float h(vec2 p) { p = fract(p * vec2(443.897, 441.423)); p += dot(p, p.yx + 19.19); return fract((p.x + p.y) * p.x); }
     void main() {
       vec2 c = vUv - 0.5; float r2 = dot(c, c);
@@ -364,6 +373,7 @@ const FINISH = {
       col = mix(vec3(l), col, 1.08);                                                      // um pouco mais de cor
       col *= mix(1.0, 1.0 - uVignette, smoothstep(0.12, 0.62, r2 * 1.35));
       col += (h(vUv * vec2(1921.0, 1081.0) + fract(uTime) * 7.0) - 0.5) * uGrain * (0.35 + l);
+      col += uFlash.rgb * uFlash.a * (0.25 + 0.75 * smoothstep(0.05, 0.6, r2 * 1.6));      // clarão colorido, mais forte nas bordas
       gl_FragColor = vec4(max(col, 0.0) * uFade, 1.0);
     }`,
 };
@@ -571,7 +581,7 @@ export const LOOKS = {
   s: { nome: 'Pele', itens: [['Natural', null], ['Bronze', '#c98a5e'], ['Verde', '#6fd36a'], ['Azul', '#5aa9ff'], ['Roxo', '#a878ff'], ['Cinza', '#9aa3a0'], ['Vermelho', '#ff5a4a'], ['Dourado', '#f2c94c']] },
   c: { nome: 'Cabelo', itens: [['Natural', null], ['Preto', '#26262c'], ['Loiro', '#e8c56a'], ['Ruivo', '#d2572c'], ['Branco', '#f2f2ee'], ['Rosa', '#ff6ab8'], ['Azul', '#4a8dff'], ['Verde', '#4fd18b'], ['Roxo', '#9a5cff']] },
   e: { nome: 'Nos olhos', itens: [['Nada'], ['Óculos'], ['Escuros'], ['Monóculo']] },
-  t: { nome: 'No topo', itens: [['Nada'], ['Cartola'], ['Coroa'], ['Fone'], ['Chifres'], ['Auréola']] },
+  t: { nome: 'No topo', itens: [['Nada'], ['Cartola'], ['Coroa'], ['Fone'], ['Chifres'], ['Auréola'], ['Gorro']] },
   f: { nome: 'No rosto', itens: [['Nada'], ['Bigode'], ['Nariz de palhaço']] },
   w: { nome: 'Líquido', itens: [['Verde-água', '#1fe8c4'], ['Rosa', '#ff5fb0'], ['Roxo', '#a070ff'], ['Âmbar', '#ffb23e'], ['Azul', '#3ea8ff'], ['Limão', '#b6f23a']] },
 };
@@ -624,6 +634,16 @@ export function buildExtras(look, A, hairColor) {
   } else if (look.t === 5) {                                                // auréola
     const halo = add(new THREE.TorusGeometry(0.07, 0.006, 10, 40), new THREE.MeshBasicMaterial({ color: new THREE.Color(2.2, 1.7, 0.6), toneMapped: false }), 0, A.top + 0.045, A.cz - 0.005); halo.rotation.x = Math.PI / 2 - 0.18; halo.castShadow = false;
   }
+  else if (look.t === 6) {                                                  // gorro vermelho com pompom
+    const hat = new THREE.Group(); hat.position.set(A.cx, A.top - 0.03, A.cz - 0.004); hat.rotation.set(-0.1, 0, 0.06); g.add(hat);
+    const white = std({ color: 0xf4f1ea, roughness: 1 }), felt = std({ color: 0xc41f1f, roughness: 0.85 });
+    const brim = new THREE.Mesh(new THREE.TorusGeometry(0.079, 0.017, 10, 36), white); brim.rotation.x = Math.PI / 2; brim.castShadow = true; hat.add(brim);
+    const pts = [V(0, 0, 0), V(0.004, 0.06, -0.004), V(0.03, 0.115, -0.01), V(0.075, 0.125, -0.012), V(0.108, 0.085, -0.012)], curve = new THREE.CatmullRomCurve3(pts);
+    const cone = new THREE.Mesh(new THREE.TubeGeometry(curve, 20, 0.078, 14), felt), pr = cone.geometry.attributes.position;
+    for (let i = 0; i < pr.count; i++) { const t = Math.floor(i / 15) / 20, k = 1 - t * 0.86, cpt = curve.getPoint(t); pr.setXYZ(i, cpt.x + (pr.getX(i) - cpt.x) * k, cpt.y + (pr.getY(i) - cpt.y) * k, cpt.z + (pr.getZ(i) - cpt.z) * k); }
+    cone.geometry.computeVertexNormals(); cone.castShadow = true; hat.add(cone);
+    const pom = new THREE.Mesh(new THREE.SphereGeometry(0.022, 14, 10), white); pom.position.copy(pts[4]); hat.add(pom);
+  }
   if (look.f === 1) {                                                       // bigode de guidão, da cor do cabelo
     const mat = std({ color: hairColor || 0x2a1a10, roughness: 0.8 });
     for (const s of [-1, 1]) { const pts = [V(0, 0, 0), V(s * 0.014, -0.004, -0.002), V(s * 0.028, -0.002, -0.008), V(s * 0.037, 0.008, -0.014)]; const m = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 12, 0.0052, 7), mat);
@@ -631,4 +651,35 @@ export function buildExtras(look, A, hairColor) {
       m.geometry.computeVertexNormals(); m.position.set(A.cx, A.noseY - 0.019, A.noseZ - 0.013); g.add(m); }
   } else if (look.f === 2) add(new THREE.SphereGeometry(0.017, 20, 14), std({ color: 0xe0201a, roughness: 0.18, metalness: 0.1 }), 0, A.noseY, A.noseZ + 0.004);   // nariz de palhaço
   return g;
+}
+
+// ---------- lâmpada pendente ----------
+export function createLamp(seed) {
+  const group = new THREE.Group(), swing = new THREE.Group(); swing.position.y = 2.2; group.add(swing);
+  const dark = new THREE.MeshStandardMaterial({ color: 0x0d0f0e, roughness: 0.6, metalness: 0.4 }), brassM = new THREE.MeshStandardMaterial({ color: 0xb8924e, metalness: 1, roughness: 0.3 });
+  const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.0025, 0.0025, 2.2, 5), dark); cord.position.y = -1.1; swing.add(cord);
+  const socket = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.02, 0.05, 14), brassM); socket.position.y = -2.2 + 0.068; swing.add(socket);
+  const glowMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.6, 1.6, 0.7), toneMapped: false });
+  const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.044, 20, 14), new THREE.MeshStandardMaterial({ color: 0xffe2b0, emissive: 0xff9a3c, emissiveIntensity: 0.5, transparent: true, opacity: 0.34, roughness: 0.05, metalness: 0.2, depthWrite: false })); bulb.position.y = -2.2; bulb.scale.y = 1.25; swing.add(bulb);
+  const fil = new THREE.Mesh(new THREE.SphereGeometry(0.017, 14, 10), glowMat); fil.position.y = -2.2; fil.scale.y = 1.5; swing.add(fil);          // o miolo aceso
+  const light = new THREE.PointLight(0xffb468, 0.9, 2.4, 1.7); light.position.y = -2.2; swing.add(light);
+  return { group, update(t, power) { swing.rotation.z = Math.sin(t * 0.5 + seed * 2.1) * 0.018; swing.rotation.x = Math.sin(t * 0.37 + seed) * 0.012; const p = power * (0.96 + 0.04 * Math.sin(t * 13 + seed)); glowMat.color.setRGB(2.6 * p, 1.6 * p, 0.7 * p); light.intensity = 0.9 * p; } };
+}
+
+// ---------- pisca-pisca de Natal ----------
+export function createXmas() {
+  const N = 34, group = new THREE.Group(), COL = [[2.4, 0.25, 0.2], [0.25, 2.2, 0.5], [2.4, 1.6, 0.3], [0.3, 0.8, 2.6], [2.2, 0.4, 1.6]];
+  const mesh = new THREE.InstancedMesh(new THREE.SphereGeometry(0.011, 10, 8), new THREE.MeshBasicMaterial({ toneMapped: false }), N), m4 = new THREE.Matrix4(), col = new THREE.Color(), pts = [];
+  for (let i = 0; i < N; i++) { const u = (i + 0.5) / N * 2 - 1, y = -0.035 * Math.abs(Math.sin((i + 0.5) / N * Math.PI * 5)); pts.push(new THREE.Vector3(u * 0.98, y + 0.014, 0)); m4.makeTranslation(u * 0.98, y, 0); mesh.setMatrixAt(i, m4); mesh.setColorAt(i, col.setRGB(1, 1, 1)); }
+  mesh.frustumCulled = false; group.add(mesh);
+  group.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 120, 0.0016, 4), new THREE.MeshStandardMaterial({ color: 0x0c140f, roughness: 0.8 })));
+  // as bolinhas ficam achatadas quando o fio é esticado para a largura do móvel; cada uma desfaz esse esticão
+  return { group, update(t) {
+    const sx = group.scale.x || 1;
+    for (let i = 0; i < N; i++) {
+      const u = (i + 0.5) / N * 2 - 1, y = -0.035 * Math.abs(Math.sin((i + 0.5) / N * Math.PI * 5)); m4.makeScale(1 / sx, 1, 1).setPosition(u * 0.98, y, 0); mesh.setMatrixAt(i, m4);
+      const c = COL[i % COL.length], k = 0.35 + 0.65 * Math.pow(0.5 + 0.5 * Math.sin(t * (1.1 + (i % 4) * 0.35) + i * 1.7), 2); mesh.setColorAt(i, col.setRGB(c[0] * k, c[1] * k, c[2] * k));
+    }
+    mesh.instanceMatrix.needsUpdate = true; mesh.instanceColor.needsUpdate = true;
+  } };
 }
