@@ -30,13 +30,14 @@ Quem sai continua na prateleira, dormindo. O pote junta poeira depois de 3 dias 
 
 A imagem se ajusta sozinha à máquina: se os quadros por segundo caem, a cena desliga primeiro a suavização e depois o brilho e as sombras, e lembra da escolha. Para voltar ao máximo, rode `Telepatia.cena.setQuality(2)` no console.
 
-Ao publicar uma mudança, troque o valor `brains-0.23.0` no `index.html` e no `version.json` (e o `?v=` do `cenario.js` dentro de `js/cena.js`) para os navegadores buscarem os arquivos novos.
+Ao publicar uma mudança, troque o valor `brains-0.23.1` no `index.html` e no `version.json` (e o `?v=` do `cenario.js` dentro de `js/cena.js`) para os navegadores buscarem os arquivos novos.
 
 ## Créditos e licenças
 
 - Chamada, chat e áudio: [Brainstorm Telepatia](https://github.com/GuigaToledo/brainstorm-telepatia), de Guiga Toledo, usado com autorização dele.
 - [three.js](https://github.com/mrdoob/three.js) 0.188.0 e [MQTT.js](https://github.com/mqttjs/MQTT.js), licença MIT.
 - Abertura e "voltamos" (`sons/`): temas originais, compostos para o Brains e gravados com instrumentos em domínio público (CC0): [VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE) (trompetes, trombones, piano), [Virtuosity Drums](https://github.com/sfzinstruments/virtuosity_drums), e Meatbass, Weresax e Bear Sax, da [Karoryfer](https://github.com/sfzinstruments).
+- Letreiro do Brainshow (`fontes/`): [Yellowtail](https://fonts.google.com/specimen/Yellowtail), licença Apache 2.0, e [Bebas Neue](https://fonts.google.com/specimen/Bebas+Neue), licença SIL OFL 1.1.
 - Dublagem: o tempo das letras vem do [LRCLIB](https://lrclib.net), aberto e sem chave. A letra não é exibida nem guardada.
 - [MediaPipe Tasks Vision](https://www.npmjs.com/package/@mediapipe/tasks-vision) 1.5.0 e o modelo Face Landmarker, do Google, licença Apache 2.0.
 - Personagens gerados com o [MPFB / MakeHuman](https://github.com/makehumancommunity/mpfb2); malha, pele, cabelo, roupa e expressões faciais vêm de pacotes da comunidade MakeHuman publicados em CC0.

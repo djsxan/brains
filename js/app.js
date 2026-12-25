@@ -1247,7 +1247,9 @@
   // A cartela acompanha a música da abertura: faixas de cinema, fachos de luz e o nome no acorde final.
   let cartaz = 0;
   function card() {
-    const c = $('cartela'); $('cartela-dia').textContent = 'edição de ' + new Date().toLocaleDateString('pt-BR', { weekday: 'long' });
+    const c = $('cartela'), nomes = [cfg.name || '']; if (room) room.peers.forEach((peer) => nomes.push(peer.name)); if (ensaio) for (const b of bots) nomes.push(b.name);
+    const lista = [...new Set(nomes.map((n) => String(n || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt-BR')), vai = lista.length > 6 ? [...lista.slice(0, 5), 'mais ' + (lista.length - 5)] : lista;      // em ordem alfabética: a mesma cartela para todos
+    $('cartela-com').textContent = vai.length ? 'Brainshow com ' + new Intl.ListFormat('pt-BR', { style: 'long', type: 'conjunction' }).format(vai) : 'Brainshow';
     c.hidden = false; c.classList.remove('entra'); void c.offsetWidth; c.classList.add('entra'); document.body.classList.add('abrindo'); clearTimeout(cartaz);
     cartaz = setTimeout(() => { c.hidden = true; document.body.classList.remove('abrindo'); }, 11200);
   }
@@ -1396,7 +1398,7 @@
     T.cena.onShot = (kind, name, off) => {
       const g = $('gc'), showIt = show.on && kind !== 'aberto' && kind !== 'fora' && kind !== 'mesa' && !!name;
       g.hidden = !showIt; if (!showIt) return;
-      g.firstChild.textContent = name; g.lastChild.textContent = T.cena.abrindo ? 'esta noite no brains' : off ? 'ausente, direto do pote' : kind === 'reacao' ? 'ouvindo' : kind === 'dupla' ? 'com a palavra' : 'ao vivo';
+      g.firstChild.textContent = name; g.lastChild.textContent = T.cena.abrindo ? 'esta noite no Brainshow' : off ? 'ausente, direto do pote' : kind === 'reacao' ? 'ouvindo' : kind === 'dupla' ? 'com a palavra' : 'ao vivo';
       g.classList.remove('entra'); void g.offsetWidth; g.classList.add('entra');
     };
     if (!T.cena.clockSlot.firstChild) { const t = el('span', 'clock-call'); t.dataset.callTime = ''; T.cena.clockSlot.append(t); }
@@ -1425,7 +1427,8 @@
     room.peers.forEach((peer) => T.cena.merge(peer.state.shelf));   // cada aparelho conta quem já viu
     room.peers.forEach((peer) => list.push({ id: peer.id, name: peer.name, head: peer.state.head, dubla: !!peer.state.dubla, peer, track: peer.state.muted ? null : room.voiceOf(peer).track }));
     if (ensaio) for (const b of bots) list.push({ id: b.id, name: b.name, head: b.head, fake: b.fake, bot: true, dubla: dublando });
-    T.sons.carrega(); $('ensaio').hidden = false; $('ensaio').textContent = ensaio ? 'Encerrar o ensaio' : 'Ensaiar com bonecos'; $('ensaio').classList.toggle('on', ensaio);
+    T.sons.carrega(); if (document.fonts && !sceneSync.fontes) { sceneSync.fontes = true; document.fonts.load("20px 'Brainshow Script'").catch(() => {}); document.fonts.load("20px 'Brainshow Caps'").catch(() => {}); }
+    $('ensaio').hidden = false; $('ensaio').textContent = ensaio ? 'Encerrar o ensaio' : 'Ensaiar com bonecos'; $('ensaio').classList.toggle('on', ensaio);
     T.cena.sync(list);
     const mine = T.cena.shelf();
     const sig = mine.map((s) => s.n + (s.d || '')).join('|');
