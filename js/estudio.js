@@ -45,7 +45,7 @@ function parede(wood) {
 }
 
 function cortina(lado) {
-  const geo = new THREE.PlaneGeometry(1.5, 6, 72, 1), p = geo.attributes.position;
+  const geo = new THREE.PlaneGeometry(1.5, 10, 72, 1), p = geo.attributes.position;
   for (let i = 0; i < p.count; i++) { const x = p.getX(i); p.setZ(i, 0.05 * Math.sin(x * 31) + 0.025 * Math.sin(x * 11.3 + 1) + 0.012 * Math.sin(x * 67)); }
   geo.computeVertexNormals();
   const m = new THREE.Mesh(geo, std({ color: 0x64121f, roughness: 0.82, metalness: 0, side: THREE.DoubleSide })); m.receiveShadow = true; m.userData.lado = lado; return m;
@@ -170,7 +170,7 @@ export function createStudio(wood) {
     layout({ edge, top, beamY, bottom, slack, dist, big, wideRow }) {
       muro.position.y = bottom + 0.78;
       const borda = (edge + 0.12 + Math.max(0, slack)) * (1 + 0.83 / Math.max(2, dist));
-      for (const c of cortinas) { c.position.set(c.userData.lado * (borda + 0.42), bottom + 2.2, -0.8); c.visible = slack > 0.05; }
+      for (const c of cortinas) { c.position.set(c.userData.lado * (borda + 0.42), bottom + 1, -0.8); c.visible = slack > 0.05; }
       const folga = !big && wideRow > 2.3;
       noAr.g.visible = folga; noAr.g.position.set(-(edge - 0.3), beamY + 0.3, -0.9);
       discos.forEach((x, i) => { x.visible = folga; x.position.set(edge - 0.2 - i * 0.38, beamY + 0.3 - i * 0.03, -0.92); x.rotation.z = i ? 0.02 : -0.015; });
