@@ -42,7 +42,7 @@ function faixa(semente, cor, alto, larg, borr, janelas, tubos) {
     if (tipo < 0.3) { g.beginPath(); g.arc(x + w / 2, y, w / 2, Math.PI, 0); g.fill(); g.fillRect(x + w / 2 - 1.5, y - w / 2 - 26, 3, 28); }
     else if (tipo < 0.55) { g.beginPath(); g.moveTo(x, y); g.lineTo(x + w / 2, y - w * 1.3); g.lineTo(x + w, y); g.fill(); }
     else if (tipo < 0.75) { g.beginPath(); g.ellipse(x + w / 2, y + h * 0.25, w * 0.8, 7, 0, 0, 7); g.fill(); g.fillRect(x + w / 2 - 1.5, y - 34, 3, 36); }
-    if (janelas) for (let j = 0; j < h / 9; j++) for (let i = 0; i < w / 9 - 1; i++) if (r() < 0.42) { g.fillStyle = r() < 0.75 ? 'rgba(255,214,128,.95)' : 'rgba(120,240,255,.95)'; g.fillRect(x + 4 + i * 9, y + 6 + j * 9, 3.6, 4.6); }
+    if (janelas) for (let j = 0; j < h / 9; j++) for (let i = 0; i < w / 9 - 1; i++) if (r() < janelas) { g.fillStyle = r() < 0.75 ? 'rgba(255,214,128,.95)' : 'rgba(120,240,255,.95)'; g.fillRect(x + 4 + i * 9, y + 6 + j * 9, 3.6, 4.6); }
     x += w + 4 + r() * larg * 0.5;
   }
   g.filter = 'none'; t.wrapS = THREE.RepeatWrapping; return t;
@@ -54,10 +54,10 @@ function parede() {
   // tubulação na parte de baixo
   const flange = std({ color: 0x2a3038, metalness: 0.9, roughness: 0.4 });
   const cano = (y, raio, cor, z) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(raio, raio, 14, 14), std({ color: cor, metalness: 0.85, roughness: 0.35 })); m.rotation.z = Math.PI / 2; m.position.set(0, y, Z + z); m.castShadow = m.receiveShadow = true; g.add(m); for (let i = -6; i <= 6; i++) { const f = new THREE.Mesh(new THREE.CylinderGeometry(raio * 1.35, raio * 1.35, 0.035, 14), flange); f.rotation.z = Math.PI / 2; f.position.set(i * 1.07 + raio * 6, y, Z + z); g.add(f); } };
-  cano(-0.6, 0.045, 0xd0662c, 0.07); cano(-0.72, 0.022, 0x8d99a3, 0.05); cano(-0.86, 0.034, 0x2f9c94, 0.06); cano(-0.96, 0.018, 0x8d99a3, 0.04);
+  cano(-0.66, 0.03, 0x4a535d, 0.06); cano(-0.9, 0.018, 0x4a535d, 0.04);
   // luz colorida lambendo a parede: magenta de um lado, ciano do outro
   const mancha = (cor, x, y, s) => { const t = canvasTex(128, 128), c = t.image.getContext('2d'), gr = c.createRadialGradient(64, 64, 2, 64, 64, 64); gr.addColorStop(0, cor); gr.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = gr; c.fillRect(0, 0, 128, 128); const m = new THREE.Mesh(new THREE.PlaneGeometry(s, s), new THREE.MeshBasicMaterial({ map: t, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false })); m.position.set(x, y, Z + 0.09); m.renderOrder = -1; g.add(m); return m; };
-  const manchas = [mancha('rgba(255,40,170,.42)', -2.3, -0.2, 4.6), mancha('rgba(30,220,255,.34)', 2.4, 1.0, 4.6)];
+  const manchas = [mancha('rgba(255,40,170,.2)', -2.3, -0.2, 4.6), mancha('rgba(30,220,255,.15)', 2.4, 1.0, 4.6)];
   const st = canvasTex(256, 256), sc = st.image.getContext('2d'), gr = sc.createRadialGradient(128, 140, 30, 128, 140, 190); gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(0.55, 'rgba(0,0,0,.2)'); gr.addColorStop(1, 'rgba(0,0,0,.82)'); sc.fillStyle = gr; sc.fillRect(0, 0, 256, 256);
   const sombra = new THREE.Mesh(new THREE.PlaneGeometry(9.5, 6.5), new THREE.MeshBasicMaterial({ map: st, transparent: true, depthWrite: false })); sombra.position.set(0, 0.6, Z + 0.1); sombra.renderOrder = -2; g.add(sombra);
   return { g, manchas };
@@ -74,8 +74,8 @@ function janela() {
   const at = canvasTex(256, 256), ac = at.image.getContext('2d'); ac.clearRect(0, 0, 256, 256); const gp = ac.createRadialGradient(108, 108, 6, 128, 128, 70); gp.addColorStop(0, '#fff1d6'); gp.addColorStop(1, '#ffb98a'); ac.fillStyle = gp; ac.beginPath(); ac.arc(128, 128, 66, 0, 7); ac.fill(); ac.strokeStyle = 'rgba(255,230,200,.7)'; ac.lineWidth = 6; ac.beginPath(); ac.ellipse(128, 128, 116, 22, -0.3, 0, 7); ac.stroke();
   const astro = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.5), basico({ map: at })); astro.position.z = -0.026; g.add(astro);
   const fachos = [0, 1].map((i) => { const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array([0, 0, 0, -0.07, 1, 0, 0.07, 1, 0]), 3)); const m = new THREE.Mesh(geo, basico({ color: i ? 0x8fe8ff : 0xffd9a0, blending: THREE.AdditiveBlending, side: THREE.DoubleSide })); m.position.z = -0.024; g.add(m); return m; });
-  const camadas = [[faixa(31, '#8a4d96', 150, 46, 3, false, false), 0.006, 0.62], [faixa(47, '#43296a', 205, 62, 1.5, true, true), 0.014, 0.8], [faixa(59, '#170f2c', 130, 84, 0.7, true, false), 0.03, 1]].map(([map, v, alt], i) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), basico({ map })); m.position.z = -0.022 + i * 0.004; m.renderOrder = i - 6; g.add(m); return { m, v, alt }; });
-  const N = 34, carros = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.024, 0.007), basico({}), N), m4 = new THREE.Matrix4(), cor = new THREE.Color(), pista = [];
+  const camadas = [[faixa(31, '#6f4488', 150, 46, 5, 0, false), 0.005, 0.62], [faixa(47, '#472e6e', 205, 62, 3.5, 0.035, false), 0.011, 0.8], [faixa(59, '#231640', 130, 84, 2.2, 0.05, false), 0.022, 1]].map(([map, v, alt], i) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), basico({ map })); m.position.z = -0.022 + i * 0.004; m.renderOrder = i - 6; g.add(m); return { m, v, alt }; });
+  const N = 8, carros = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.024, 0.007), basico({}), N), m4 = new THREE.Matrix4(), cor = new THREE.Color(), pista = [];
   for (let i = 0; i < N; i++) { const faixaY = Math.floor(r() * 5); pista.push({ y: 0.2 + faixaY * 0.13 + r() * 0.02, v: (0.03 + r() * 0.07) * (faixaY % 2 ? 1 : -1), f: r(), s: 0.7 + r() * 0.8 }); carros.setColorAt(i, cor.setRGB(...(r() < 0.6 ? [1.7, 1.35, 0.8] : r() < 0.5 ? [0.7, 1.6, 1.8] : [1.8, 0.5, 0.7]))); }
   carros.position.z = -0.008; carros.frustumCulled = false; g.add(carros);
   const barras = [0, 1].map(() => { const m = new THREE.Mesh(new THREE.BoxGeometry(1, 0.07, 0.08), aco); m.castShadow = true; g.add(m); return m; });
@@ -90,15 +90,15 @@ function janela() {
       astro.position.set(w * 0.19, h * 0.16, -0.026); const s = Math.min(0.6, h * 0.42); astro.scale.set(s / 0.5, s / 0.5, 1);
       fachos.forEach((f, i) => { f.position.x = (i ? 0.31 : -0.24) * w; f.position.y = -h / 2; f.scale.set(1, h * 1.1, 1); });
       barras[0].scale.x = w + 0.1; barras[0].position.set(0, h / 2, 0); barras[1].scale.x = w + 0.1; barras[1].position.set(0, -h / 2, 0);
-      const n = Math.min(12, Math.max(2, Math.round(w / 1.05) + 1)); for (let i = 0; i < 12; i++) { m4.makeScale(1, i < n ? h : 0.0001, 1); m4.setPosition(-w / 2 + i * w / (n - 1), 0, 0); montantes.setMatrixAt(i, m4); } montantes.instanceMatrix.needsUpdate = true;
+      const n = Math.min(12, Math.max(2, Math.round(w / 1.9) + 1)); for (let i = 0; i < 12; i++) { m4.makeScale(1, i < n ? h : 0.0001, 1); m4.setPosition(-w / 2 + i * w / (n - 1), 0, 0); montantes.setMatrixAt(i, m4); } montantes.instanceMatrix.needsUpdate = true;
     },
     anda(t, dt, dia) {
       // céu: noite, fim de tarde e dia claro
       const k1 = Math.min(1, dia * 2), k2 = Math.max(0, dia * 2 - 1), col = ceu.geometry.attributes.color;
-      for (let i = 0; i < 4; i++) { const q = i < 2 ? 0 : 1; for (let j = 0; j < 3; j++) col.array[i * 3 + j] = mist(mist(NOITE[q][j], TARDE[q][j], k1), DIA[q][j], k2); } col.needsUpdate = true;
+      for (let i = 0; i < 4; i++) { const q = i < 2 ? 0 : 1; for (let j = 0; j < 3; j++) col.array[i * 3 + j] = 0.78 * mist(mist(NOITE[q][j], TARDE[q][j], k1), DIA[q][j], k2); } col.needsUpdate = true;
       estrelas.material.opacity = Math.max(0, 1 - dia * 2.2); astro.material.opacity = 0.55 + 0.45 * (1 - k2);
-      camadas.forEach((c, i) => { c.m.material.map.offset.x += c.v * dt; const b = 0.75 + 0.55 * dia; c.m.material.color.setRGB(b, b, b); });
-      fachos.forEach((f, i) => { f.rotation.z = Math.sin(t * (0.13 + i * 0.05) + i * 2) * 0.55; f.material.opacity = Math.max(0, 0.13 * (1 - dia * 1.6)); });
+      camadas.forEach((c, i) => { c.m.material.map.offset.x += c.v * dt; const b = 0.62 + 0.45 * dia; c.m.material.color.setRGB(b, b, b); });
+      fachos.forEach((f, i) => { f.rotation.z = Math.sin(t * (0.13 + i * 0.05) + i * 2) * 0.55; f.material.opacity = 0; });
       for (let i = 0; i < N; i++) { const p = pista[i], u = ((t * p.v + p.f) % 1 + 1) % 1; m4.makeScale(p.s, p.s, 1); m4.setPosition((u - 0.5) * w, -h / 2 + p.y * h + Math.sin(t * 0.5 + i) * 0.006, 0); carros.setMatrixAt(i, m4); } carros.instanceMatrix.needsUpdate = true;
     },
   };
@@ -205,7 +205,8 @@ export function createStudio() {
       vidro.g.visible = !big; vidro.g.position.set(0, base + alto / 2, -0.9); vidro.medida(larg, alto);
       const folga = !big && wideRow > 2.3;
       noAr.g.visible = folga; noAr.g.position.set(-(edge - 0.3), beamY + 0.3, -0.9);
-      freq.g.visible = folga; freq.g.position.set(edge - 0.33, beamY + 0.3, -0.9);
+      freq.g.visible = false;      // saiu: informação demais no fundo
+       freq.g.position.set(edge - 0.33, beamY + 0.3, -0.9);
       mic.g.visible = !big && slack > 0.24; mic.g.position.set(-(edge + 0.12 + slack * 0.42), top - 0.82, 0.14);
       rack.g.visible = !big && slack > 0.2; rack.g.scale.setScalar(0.8); rack.g.position.set(edge + 0.1 + 0.18 + Math.max(0, slack - 0.3) * 0.5, top - 0.62, -0.12);
       eq.g.visible = !big; eq.medida(Math.max(0.6, wideRow - 0.4)); eq.g.position.set(0, beamY, 0.3145);
