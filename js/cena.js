@@ -6,12 +6,12 @@ import * as THREE from '../vendor/three.module.js';
 import { GLTFLoader } from '../vendor/jsm/loaders/GLTFLoader.js';
 import { RoundedBoxGeometry } from '../vendor/jsm/geometries/RoundedBoxGeometry.js';
 import { RoomEnvironment } from '../vendor/jsm/environments/RoomEnvironment.js';
-import { createBackdrop, createPost, jarKit, createNeon, createVines, createMotes, LOOKS, parseLook, makeLook, buildExtras, weatherAt, createLamp, createXmas } from './cenario.js?v=0.36.0';
-import { createStudio } from './estudio.js?v=0.36.0';
-import { createCaos } from './caos.js?v=0.36.0';
-import * as objetos from './objetos.js?v=0.36.0';
-import { USED, U, talhar, ouvir, calada, articular, Camera, daCamera, CAM, EMO, H, LIMITE, emotar as emote, sentir, molas, Mola, JEITO, silaba, daSilaba } from './rosto.js?v=0.36.0';
-import { canto } from './canto.js?v=0.36.0';
+import { createBackdrop, createPost, jarKit, createNeon, createVines, createMotes, LOOKS, parseLook, makeLook, buildExtras, weatherAt, createLamp, createXmas } from './cenario.js?v=0.37.0';
+import { createStudio } from './estudio.js?v=0.37.0';
+import { createCaos } from './caos.js?v=0.37.0';
+import * as objetos from './objetos.js?v=0.37.0';
+import { USED, U, talhar, ouvir, calada, articular, Camera, daCamera, CAM, EMO, H, LIMITE, emotar as emote, sentir, molas, Mola, JEITO, silaba, daSilaba } from './rosto.js?v=0.37.0';
+import { canto } from './canto.js?v=0.37.0';
 
 const T = (window.Telepatia = window.Telepatia || {});
 const log = (text) => { if (T.log) T.log('cena', text); };
@@ -235,7 +235,7 @@ function loadModel(id) {
   if (!CAST[id]) id = 'capita';
   if (!models.has(id)) {
     models.set(id, new Promise((resolve, reject) => {
-      loader.load('avatars/' + id + '.glb?v=0.36.0', (gltf) => resolve(measureHead(gltf.scene)), undefined, () => { models.delete(id); reject(new Error('não carregou ' + id)); });
+      loader.load('avatars/' + id + '.glb?v=0.37.0', (gltf) => resolve(measureHead(gltf.scene)), undefined, () => { models.delete(id); reject(new Error('não carregou ' + id)); });
     }));
   }
   return models.get(id);
@@ -483,7 +483,7 @@ const camAntes = { pos: new THREE.Vector3(), look: new THREE.Vector3() }, desliz
 // ---------- arrumação ----------
 // De cima para baixo: o letreiro e a viga de cima (ou a TV em close, quando há transmissão), as prateleiras
 // de potes e a bancada dos objetos. O móvel só é refeito quando a arrumação muda de verdade.
-const DESK = 0.42, MIUDO = 0.8, TV_BIG = 2.8, TV_W = objetos.TV.w, TV_H = objetos.TV.h;
+const DESK = 0.47, MIUDO = 0.8, CONSOLE = [['chat', 0.32, 'CHAT'], ['tv', 0.35, 'TELA'], ['mesa', 0.38, 'PROGRAMA'], ['caixa', 0.21, 'ARQUIVOS'], ['clock', 0.23, 'HORA'], ['radio', 0.27, 'MÚSICA']], CONSOLE_W = CONSOLE.reduce((s, m) => s + m[1], 0) + 5 * 0.05, TV_BIG = 2.8, TV_W = objetos.TV.w, TV_H = objetos.TV.h;
 const strip = () => parts().strip || (parts().strip = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.5, 0.98, 0.5), toneMapped: false }));
 const brass = () => parts().brass || (parts().brass = new THREE.MeshStandardMaterial({ color: 0xb8924e, metalness: 1, roughness: 0.32 }));
 function arrange() {
@@ -569,7 +569,17 @@ function arrange() {
       if (r < rows - 1 || !state.big) lit(y - 0.026, wideRow);
     }
     // bancada dos objetos
-    if (!state.big) for (const y of tall2 ? [deskY, deskY2] : [deskY]) { put(new RoundedBoxGeometry(wideRow + 0.1, 0.035, 0.74, 2, 0.012), parts().tampo || (parts().tampo = new THREE.MeshStandardMaterial({ color: 0x0f1318, metalness: 0.6, roughness: 0.3, envMap: scene.environment, envMapIntensity: 0.25 })), 0, y - 0.0175, 0.06, true); put(new RoundedBoxGeometry(wideRow + 0.12, 0.012, 0.76, 2, 0.006), parts().steel, 0, y - 0.041, 0.06); for (const sx of [-1, 1]) for (const z of [-0.22, 0.36]) put(new THREE.CylinderGeometry(0.02, 0.02, 0.3, 14), parts().steel, sx * (wideRow / 2 - 0.06), y - 0.19, z, true); }
+    if (!state.big) for (const y of tall2 ? [deskY, deskY2] : [deskY]) { put(new RoundedBoxGeometry(wideRow + 0.1, 0.035, 0.74, 2, 0.012), parts().tampo || (parts().tampo = new THREE.MeshStandardMaterial({ color: 0x0f1318, metalness: 0.6, roughness: 0.3, envMap: scene.environment, envMapIntensity: 0.25 })), 0, y - 0.0175, 0.06, true); put(new RoundedBoxGeometry(wideRow + 0.12, 0.012, 0.76, 2, 0.006), parts().steel, 0, y - 0.041, 0.06); for (const sx of [-1, 1]) for (const z of [-0.22, 0.36]) put(new THREE.CylinderGeometry(0.02, 0.02, 0.3, 14), parts().steel, sx * (wideRow / 2 - 0.06), y - 0.19, z, true);
+      if (!tall2) {                                     // um painel de controle só: corpo baixo, espaldar atrás, frente inclinada com os nomes e um fio de luz
+        const W = CONSOLE_W + 0.2, corpo = parts().post, fio = parts().fio || (parts().fio = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.25, 1.5, 1.35), toneMapped: false })), rosa = parts().rosa || (parts().rosa = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.7, 0.3, 0.95), toneMapped: false }));
+        put(new RoundedBoxGeometry(W, 0.05, 0.46, 3, 0.022), corpo, 0, y + 0.025, 0.07, true);
+        put(new RoundedBoxGeometry(W, 0.15, 0.07, 3, 0.03), corpo, 0, y + 0.075, -0.13, true); put(new THREE.BoxGeometry(W - 0.12, 0.005, 0.005), rosa, 0, y + 0.152, -0.118);
+        const lip = put(new RoundedBoxGeometry(W, 0.075, 0.02, 2, 0.008), corpo, 0, y + 0.022, 0.318, true); lip.rotation.x = -0.75; put(new THREE.BoxGeometry(W - 0.1, 0.004, 0.004), fio, 0, y + 0.051, 0.297);
+        for (const s of [-1, 1]) put(new RoundedBoxGeometry(0.05, 0.11, 0.5, 3, 0.022), parts().steel, s * (W / 2 + 0.012), y + 0.05, 0.07, true);
+        const cv = document.createElement('canvas'); cv.width = 2048; cv.height = 56; const g2 = cv.getContext('2d'); g2.fillStyle = '#9fe9df'; g2.textAlign = 'center'; g2.textBaseline = 'middle'; g2.font = '700 34px "Bebas Neue", Impact, "Arial Narrow", sans-serif'; if ('letterSpacing' in g2) g2.letterSpacing = '7px';
+        let x0 = -CONSOLE_W / 2; for (const [, larg, nome] of CONSOLE) { g2.fillText(nome, (x0 + larg / 2 + W / 2) / W * 2048, 30); x0 += larg + 0.05; }
+        const tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 8; const letras = put(new THREE.PlaneGeometry(W, W * 56 / 2048), new THREE.MeshBasicMaterial({ map: tx, transparent: true, toneMapped: false, depthWrite: false }), 0, y + 0.024, 0.331); letras.rotation.x = -0.75;
+      } }
     else if (lados) for (const y of [deskY]) { put(new RoundedBoxGeometry(wideRow + 0.1, 0.06, 0.74, 2, 0.01), plankMat(wideRow), 0, y - 0.03, 0.06, true); put(new RoundedBoxGeometry(wideRow + 0.1, 0.012, 0.008, 1, 0.003), brass(), 0, y - 0.012, 0.432); { const f = put(new RoundedBoxGeometry(wideRow + 0.1, 0.1, 0.02, 2, 0.006), parts().post, 0, y - 0.06, 0.462, true); f.rotation.x = -0.6; put(new RoundedBoxGeometry(wideRow + 0.02, 0.07, 0.16, 2, 0.012), parts().post, 0, y + 0.035, -0.19, true); put(new THREE.BoxGeometry(wideRow - 0.14, 0.004, 0.004), strip(), 0, y + 0.062, -0.108); put(new THREE.BoxGeometry(wideRow - 0.1, 0.004, 0.004), strip(), 0, y - 0.016, 0.443); const nT = Math.max(6, Math.round(wideRow / 0.075)), tec = new THREE.InstancedMesh(new RoundedBoxGeometry(0.03, 0.012, 0.008, 1, 0.003), parts().rubber, nT), m4 = new THREE.Matrix4().makeRotationX(-0.6); for (let i = 0; i < nT; i++) { m4.setPosition((i - (nT - 1) / 2) * (wideRow - 0.2) / (nT - 1), y - 0.058, 0.478); tec.setMatrixAt(i, m4); } scene.add(tec); shelves.push(tec); } if (y !== deskY) lit(deskY - 0.066, wideRow); }
     // estrutura de aço escuro: quatro montantes, travessas na altura de cada prateleira e, em cima, a testeira onde fica o analisador de espectro
     const bottom = (lados ? deskY : state.big ? top - (rows - 1) * rowH - 0.6 : tall2 ? deskY2 : deskY) - 0.12, topY = state.big ? top + 0.06 : beamY + 0.045, high = topY - bottom;
@@ -603,6 +613,7 @@ function arrange() {
   const place = (k, x, y, size) => { const p = props[k]; p.g.userData.bx = x; p.g.userData.bz = state.big && !lados && k !== 'tv' ? 0 : 0.05; p.size = size; p.baseY = y; p.g.userData.grow = size; p.g.position.set(x, y, state.big && !lados && k !== 'tv' ? 0 : 0.05); };
   if (tall2) { place('chat', -edge + 0.25, deskY, MIUDO); place('tv', edge - 0.25, deskY, MIUDO); place('mesa', -edge + 0.27, deskY2, MIUDO); place('clock', 0.13, deskY2, MIUDO); place('radio', edge - 0.2, deskY2, MIUDO); place('caixa', 0, deskY, MIUDO); }
   else if (lados) { place('chat', -edge * 0.8, deskY, MIUDO); place('mesa', -edge * 0.4, deskY, MIUDO); place('caixa', 0.02, deskY, MIUDO); place('clock', edge * 0.38, deskY, MIUDO); place('radio', edge * 0.76, deskY, MIUDO); place('tv', 0, tvPe, tvBig / TV_H); }
+  else if (!state.big) { let x0 = -CONSOLE_W / 2; for (const [k, larg] of CONSOLE) { place(k, x0 + larg / 2, deskY + 0.05, MIUDO); x0 += larg + 0.05; } }      // todos encaixados no painel, lado a lado
   else {
     place('chat', -edge + 0.27, deskY, MIUDO); place('radio', edge - 0.4, deskY, MIUDO); place('clock', state.big ? edge - 0.7 : edge - 0.775, deskY, MIUDO); place('caixa', state.big ? edge - 1.02 : edge - 1.075, deskY, MIUDO);      // longe da trepadeira
     place('mesa', state.big ? -edge + 0.78 : -edge + 1.275, deskY, MIUDO);
