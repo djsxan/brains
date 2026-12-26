@@ -334,7 +334,7 @@ export function createBackdrop(renderer) {
       cam.fov = camera.fov; cam.aspect = camera.aspect; cam.position.copy(camera.position); cam.quaternion.copy(camera.quaternion); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
       su.uInvProj.value.copy(cam.projectionMatrixInverse); su.uCamWorld.value.copy(cam.matrixWorld); su.uSkyTop.value.copy(sky.top); su.uSkyLow.value.copy(sky.low); su.uLight.value.copy(sky.light); su.uSunDir.value.copy(sunDir);
       const blur = Math.min(1, Math.max(0, 1.5 / Math.max(0.6, camera.position.z) - 0.1)), rounds = blur > 0.45 ? 3 : 2;
-      if (!(skip && ++frame % skip)) {
+      if (mesh.visible && !(skip && ++frame % skip)) {
       const prev = renderer.getRenderTarget(), auto = renderer.autoClear; renderer.autoClear = true;
       const clip = renderer.localClippingEnabled; renderer.localClippingEnabled = false;
       renderer.setRenderTarget(rtA); renderer.render(f.scene, cam);

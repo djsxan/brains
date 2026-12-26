@@ -30,7 +30,7 @@
     s.connect(f).connect(g).connect(dest || out); s.start(t, Math.random()); s.stop(t + dur + 0.05);
   }
   const faixas = {}; let abertura = null;
-  function carrega() { audio(); for (const id of ['vinheta', 'volta']) if (!faixas[id]) { faixas[id] = 'indo'; fetch('sons/' + id + '.mp3?v=0.29.0').then((r) => (r.ok ? r.arrayBuffer() : Promise.reject())).then((b) => ctx.decodeAudioData(b)).then((b) => { faixas[id] = b; }).catch(() => { faixas[id] = null; }); } }
+  function carrega() { audio(); for (const id of ['vinheta', 'volta']) if (!faixas[id]) { faixas[id] = 'indo'; fetch('sons/' + id + '.mp3?v=0.30.0').then((r) => (r.ok ? r.arrayBuffer() : Promise.reject())).then((b) => ctx.decodeAudioData(b)).then((b) => { faixas[id] = b; }).catch(() => { faixas[id] = null; }); } }
   function gravada(id, t) {
     const b = faixas[id]; if (!b || !b.duration) return false; if (abertura) { try { abertura.g.gain.setTargetAtTime(0.0001, t, 0.08); } catch (_) { /* já parou */ } }
     const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = b; g.gain.value = 0.62; s.connect(g).connect(ctx.destination); s.start(t); abertura = { s, g }; s.onended = () => { if (abertura && abertura.s === s) abertura = null; }; return true;
