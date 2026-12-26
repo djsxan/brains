@@ -6,12 +6,12 @@ import * as THREE from '../vendor/three.module.js';
 import { GLTFLoader } from '../vendor/jsm/loaders/GLTFLoader.js';
 import { RoundedBoxGeometry } from '../vendor/jsm/geometries/RoundedBoxGeometry.js';
 import { RoomEnvironment } from '../vendor/jsm/environments/RoomEnvironment.js';
-import { createBackdrop, createPost, jarKit, createNeon, createVines, createMotes, LOOKS, parseLook, makeLook, buildExtras, weatherAt, createLamp, createXmas } from './cenario.js?v=0.38.0';
-import { createStudio } from './estudio.js?v=0.38.0';
-import { createCaos } from './caos.js?v=0.38.0';
-import * as objetos from './objetos.js?v=0.38.0';
-import { USED, U, talhar, ouvir, calada, articular, Camera, daCamera, CAM, EMO, H, LIMITE, emotar as emote, sentir, molas, Mola, JEITO, silaba, daSilaba } from './rosto.js?v=0.38.0';
-import { canto } from './canto.js?v=0.38.0';
+import { createBackdrop, createPost, jarKit, createNeon, createVines, createMotes, LOOKS, parseLook, makeLook, buildExtras, weatherAt, createLamp, createXmas } from './cenario.js?v=0.39.0';
+import { createStudio } from './estudio.js?v=0.39.0';
+import { createCaos } from './caos.js?v=0.39.0';
+import * as objetos from './objetos.js?v=0.39.0';
+import { USED, U, talhar, ouvir, calada, articular, Camera, daCamera, CAM, EMO, H, LIMITE, emotar as emote, sentir, molas, Mola, JEITO, silaba, daSilaba } from './rosto.js?v=0.39.0';
+import { canto } from './canto.js?v=0.39.0';
 
 const T = (window.Telepatia = window.Telepatia || {});
 const log = (text) => { if (T.log) T.log('cena', text); };
@@ -235,7 +235,7 @@ function loadModel(id) {
   if (!CAST[id]) id = 'capita';
   if (!models.has(id)) {
     models.set(id, new Promise((resolve, reject) => {
-      loader.load('avatars/' + id + '.glb?v=0.38.0', (gltf) => resolve(measureHead(gltf.scene)), undefined, () => { models.delete(id); reject(new Error('não carregou ' + id)); });
+      loader.load('avatars/' + id + '.glb?v=0.39.0', (gltf) => resolve(measureHead(gltf.scene)), undefined, () => { models.delete(id); reject(new Error('não carregou ' + id)); });
     }));
   }
   return models.get(id);
@@ -1028,7 +1028,9 @@ function reage(de, oque, now) {
   const l = [...people.values()].filter((o) => o !== de && o.online && !o.live && (o.jaw || 0) < 0.1 && now - (o.spoke || 0) < TIRED_MS && !(o.emo && !o.emo.auto));
   if (!l.length) return; l.sort((a, b) => (b.id === de.fita ? 9 : 0) - (a.id === de.fita ? 9 : 0) + (a.ultBC || 0) - (b.ultBC || 0));      // primeiro com quem se fala; depois quem está há mais tempo sem reagir
   const d = () => 140 + Math.random() * 420, gosto = (o) => (JEITO[o.dressed] || JEITO.t1).bc || ['aceno', 'sorrisinho'], faz = (o, kind, amp, dur) => { o.ultBC = now; emote(o, kind, amp, d(), dur || 0, true); };
-  if (oque === 'pausa') { const o = l[0]; if (now - (o.ultBC || 0) > 4800 && Math.random() < 0.55) faz(o, Math.random() < 0.6 ? 'aceno' : sorteio(gosto(o)), 0.4 + Math.random() * 0.35); return; }
+  if (oque === 'pausa') { for (const o of l) if (Math.random() < 0.3 && now - (o.blink || 0) > 1200) o.blink = now + 120 + Math.random() * 320;
+    { const o = l[0], longa = now - (de.phrase || now) > 9000; if (longa && now - (o.ultLonga || 0) > 20000 && Math.random() < 0.35) { o.ultLonga = o.ultBC = now; o.blinkLonga = true; o.blink = now + 260; emote(o, 'aceno', 0.55, 200, 0, true); return; } }
+    const o = l[0]; if (now - (o.ultBC || 0) > 4800 && Math.random() < 0.55) faz(o, Math.random() < 0.6 ? 'aceno' : sorteio(gosto(o)), 0.4 + Math.random() * 0.35); return; }
   if (oque === 'pergunta') { faz(l[0], sorteio(['pensando', 'duvida', 'pensando', 'espia']), 0.75, 1900); if (l[1] && Math.random() < 0.5) faz(l[1], sorteio(['duvida', 'pergunta', 'aperto']), 0.6); return; }
   if (oque === 'forte') { if (api.onPlateia) api.onPlateia('palmas'); l.forEach((o, i) => { if (Math.random() < (i ? 0.45 : 0.9)) faz(o, sorteio(['surpresa', 'sorriso', 'duvida', 'sorriso', Math.random() < 0.2 ? 'caraca' : 'sim']), 0.6 + Math.random() * 0.3); }); return; }
   let n = 0; for (const o of l) { if (now - (o.ultBC || 0) > 3000 && Math.random() < (n ? 0.22 : 0.6)) { faz(o, sorteio(gosto(o)), 0.5 + Math.random() * 0.35); if (++n > 1) break; } }
@@ -1177,6 +1179,7 @@ function animate(p, now, dt, speaker) {
         if (comeco && r < 0.55) { p.gyaw = (Math.random() < 0.5 ? -1 : 1) * (0.2 + Math.random() * 0.2); p.gpitch = -0.08 - Math.random() * 0.1; p.fita = null; hold = 450 + Math.random() * 450; }
         else if (tv && r < (state.big ? 0.62 : 0.4)) { mira(p, tv.x, tv.y + (state.big ? TV_H / 2 : 0.15) * (props.tv.size || 1)); p.fita = null; hold = 1500 + Math.random() * 2500; }
         else if (outros.length && r < 0.8) { const a = papo.antes && papo.antes !== p && papo.antes.online && papo.antes.x !== undefined && Math.random() < 0.55 ? papo.antes : sorteio(outros); mira(p, a.x, a.y); p.fita = a.id; hold = 1500 + Math.random() * 2300; if (!a.live && (a.jaw || 0) < 0.12 && Math.random() < 0.8) a.puxa = { x: p.x, y: p.y, at: now + 200 + Math.random() * 400, ate: now + hold + 600 }; }
+        else if (r < 0.9) { p.gyaw = (Math.random() < 0.5 ? -1 : 1) * (0.14 + Math.random() * 0.2); p.gpitch = -0.05 - Math.random() * 0.1; p.fita = null; hold = 500 + Math.random() * 800; }      // quem fala desvia o olhar para pensar, bem mais do que quem ouve
         else { camera(); p.fita = null; hold = 1200 + Math.random() * 1600; }
       } else if (other) {
         const comigo = other.fita === p.id, mais = other.fita && other.fita !== p.id ? people.get(other.fita) : null;
@@ -1192,15 +1195,21 @@ function animate(p, now, dt, speaker) {
         else vago(0.5);
       }
       p.gazeUntil = now + hold * (1 + tired * 1.5);
-      if (Math.random() < 0.45 && dt < 0.09) p.blink = now;          // piscar ao mudar o olhar
+      if (dt < 0.09 && Math.random() < clamp(0.05 + (Math.abs((p.gyaw || 0) - p.yaw) + Math.abs((p.gpitch || 0) - p.pitch)) * 1.1, 0, 0.8)) p.blink = now;          // quanto maior a virada do olhar, mais certo que vem junto uma piscada
     }
     // Quem fala está olhando para mim: fico atento, de sobrancelha um pouco erguida e a cabeça de lado.
     p.atento = (p.atento || 0) + ((other && other.fita === p.id && !talking ? 1 : 0) - (p.atento || 0)) * Math.min(1, dt * 3);
     // Fala comprida sem pausa: de longe em longe quem ouve dá sinal de que está acompanhando.
     if (other && !talking && !tired && now - (p.ultBC || 0) > 11000 && now - (other.phrase || now) > 7000 && Math.random() < dt * 0.25) { p.ultBC = now; emote(p, 'aceno', 0.4 + Math.random() * 0.3, 0, 0, true); }
     prosody(p, tg, now);
-    if (now > p.blinkAt) { if (now - p.blinkAt < 250) p.blink = now; p.blinkAt = now + (Math.random() < 0.12 ? 320 : 2800 + Math.random() * 5200); }   // piscada perdida (aba parada) não vira olho fechado
-    const pb = now - p.blink; let lid = pb < 0 || pb > 260 ? 0 : pb < 60 ? pb / 60 : pb < 100 ? 1 : 1 - (pb - 100) / 160;        // fecha num estalo, abre devagar
+    // Piscar: em conversa se pisca mais do que parado, e quem fala mais do que quem ouve. Cada piscada tem o seu tamanho
+    // (a maioria perto de 200 ms, uma ou outra lenta, algumas pela metade), um olho chega um fio antes do outro, e a
+    // pálpebra fecha num estalo e abre devagar. Piscada perdida (aba parada) não vira olho fechado.
+    if (now > p.blinkAt) { if (now - p.blinkAt < 250) p.blink = now; const r = Math.random(); p.blinkAt = now + (r < 0.12 ? 320 : talking ? 2100 + Math.random() * 3300 : other ? 2700 + Math.random() * 4200 : 3400 + Math.random() * 5600) * (1 + tired); }
+    if (p.blink !== p.blinkVisto) { p.blinkVisto = p.blink; p.blinkAt = Math.max(p.blinkAt, now + 1700); const r = Math.random(); p.blinkK = p.blinkLonga ? 2.6 : r < 0.1 ? 1.7 : 0.85 + Math.random() * 0.4; p.blinkAlt = !p.blinkLonga && r > 0.88 ? 0.55 : 1; p.blinkLonga = false; p.blinkOlho = Math.random() < 0.5 ? 14 : -14; }
+    const tampa = (pb) => { const k = p.blinkK || 1; pb /= k; return (pb < 0 || pb > 260 ? 0 : pb < 60 ? pb / 60 : pb < 100 ? 1 : 1 - (pb - 100) / 160) * (p.blinkAlt || 1); };
+    let lid = tampa(now - p.blink), lidD = tampa(now - p.blink - (p.blinkOlho || 0));
+    if (now < (p.semPiscar || 0)) lid = lidD = 0;      // de olho arregalado não se pisca
     // o olho nunca fica parado: pequenos saltos em volta do que está olhando
     if (now > (p.saltoAt || 0)) { p.saltoAt = now + 350 + Math.random() * 1300; p.sx = (Math.random() - 0.5) * 0.09; p.sy = (Math.random() - 0.5) * 0.06; }
     yaw = (p.gyaw || 0) * 0.62 + Math.sin(t * 0.11) * 0.02;
@@ -1237,7 +1246,8 @@ function animate(p, now, dt, speaker) {
       if (y > 1) p.yawnAt = 0;
       else if (y > 0) { const a = Math.sin(y * Math.PI); tg[U.jawOpen] = a * 0.8; tg[U.mouthFunnel] = a * 0.35; lid = Math.max(lid, a); pitch -= a * 0.1; tg[U.browInnerUp] = a * 0.4; }
     } else p.yawnAt = 0;
-    tg[U.eyeBlinkLeft] = tg[U.eyeBlinkRight] = lid;
+    { const base = tampa(now - p.blink); tg[U.eyeBlinkLeft] = lid; tg[U.eyeBlinkRight] = lid > base + 1e-3 ? Math.max(lid, lidD) : lidD; }
+    { const b = Math.max(tampa(now - p.blink), 0); if (b > 0.05) { tg[U.cheekSquintLeft] = Math.max(tg[U.cheekSquintLeft], b * 0.16); tg[U.cheekSquintRight] = Math.max(tg[U.cheekSquintRight], b * 0.16); tg[U.browDownLeft] = Math.max(tg[U.browDownLeft], b * 0.07); tg[U.browDownRight] = Math.max(tg[U.browDownRight], b * 0.07); } }      // a piscada puxa um nada a bochecha e a sobrancelha
   }
   // Acabou de entrar: olhos arregalados, duas piscadas, e olha para os lados.
   if (p.wake && now - p.wake < 2600) {
@@ -1248,6 +1258,10 @@ function animate(p, now, dt, speaker) {
   }
   p.live = live;
   sentir(p, tg, now, t); if (mood !== 'sono') groove(p, tg, now, dt, mood === 'on' && !live && !(p.canta > 0.08));
+  // A máscara do olho é uma peça só. Sobrancelha que sobe abre a pálpebra; sobrancelha que desce aperta o olho; sorriso largo
+  // levanta a bochecha e a pálpebra de baixo. (Com a câmera ligada o rosto já chega assim; aqui é só para o que o app inventa.)
+  if (!live) for (const s of ['Left', 'Right']) { const sobe = Math.max(tg[U.browInnerUp], tg[U['browOuterUp' + s]]), desce = tg[U['browDown' + s]], ri = tg[U['mouthSmile' + s]];
+    tg[U['eyeWide' + s]] = Math.max(tg[U['eyeWide' + s]], Math.max(0, sobe - 0.25) * 0.3 * (1 - desce)); tg[U['eyeSquint' + s]] = Math.max(tg[U['eyeSquint' + s]], desce * 0.3, Math.max(0, ri - 0.45) * 0.45); tg[U['cheekSquint' + s]] = Math.max(tg[U['cheekSquint' + s]], Math.max(0, ri - 0.3) * 0.5); }
   // pálpebra acompanha o olho: para cima abre, para baixo desce junto
   const cima = tg[U.eyeLookUpLeft], baixo = tg[U.eyeLookDownLeft]; for (const s of ['Left', 'Right']) { tg[U['eyeWide' + s]] = Math.max(tg[U['eyeWide' + s]], cima * 0.3); tg[U['eyeBlink' + s]] = Math.max(tg[U['eyeBlink' + s]], baixo * 0.35); }
   // A boca é da voz. Nas sílabas fortes a cabeça acena de leve e as sobrancelhas sobem.

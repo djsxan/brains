@@ -20,6 +20,7 @@ Quem sai continua na prateleira, dormindo. O pote junta poeira depois de 3 dias 
 - A chamada (voz, tela, chat, música) vem do Brainstorm Telepatia: ligação direta entre os aparelhos por WebRTC, com o encontro inicial por servidores MQTT públicos e mensagens cifradas. Não há servidor próprio.
 - `js/presence.js`: quem está na chamada e quem está falando, para a prateleira aparecer também na tela de entrada.
 - `js/cena.js`: a cena. Potes, cabeças (a boca vem do som de cada pessoa, medido no próprio aparelho), objetos da bancada, arrumação das prateleiras, o diretor de cortes do programa e a leitura do rosto pela câmera (MediaPipe Face Landmarker).
+- Expressões (`js/rosto.js`): as formas seguem as combinações do FACS (raiva com o olho arregalado sob a sobrancelha baixa, medo com a sobrancelha erguida e franzida, tristeza com as sobrancelhas juntas); o sorriso espontâneo abre em cerca de meio segundo e desmancha devagar; reação involuntária sai simétrica e a de propósito, torta; antes de arregalar o olho pisca. Piscadas: mais frequentes em conversa, nas deixas de quem fala, junto das grandes mudanças de olhar, e lentas com aceno em fala comprida.
 - `js/caos.js`: o modo caos do programa (opcional, ligado na mesa de som). O cenário quebra e se conserta, a direção erra de propósito, há interrupções sem explicação, imagem de fita e sabotagens que o anfitrião dispara. As interrupções saem do relógio, para todos verem a mesma coisa.
 - `js/estudio.js`: a sala, uma rádio pirata do futuro. Parede de chapa de metal com tubulação, janela para uma cidade futurista (desenho próprio), espuma acústica, letreiro NO AR, microfone de locutor e um bastidor de som dos anos 80/90; os LEDs seguem a voz e as fitas giram com a música. A floresta de `cenario.js` continua no código, mas não é mais desenhada.
 - `js/cenario.js`: o que dá o clima. A floresta é um vale em 3D (rio em degraus, árvores, paredões, vaga-lumes) filmado pela mesma câmera numa imagem pequena e desfocado, e segue a hora do dia de quem assiste. Também ficam aqui o líquido e o vidro dos potes, o letreiro de neon, as plantas e o acabamento da imagem (brilho, cor, grão).
@@ -35,7 +36,7 @@ Quem sai continua na prateleira, dormindo. O pote junta poeira depois de 3 dias 
 
 A imagem se ajusta sozinha à máquina: se os quadros por segundo caem, a cena desliga primeiro a suavização e depois o brilho e as sombras, e lembra da escolha. Para voltar ao máximo, rode `Telepatia.cena.setQuality(2)` no console.
 
-Ao publicar uma mudança, troque o valor `brains-0.38.0` no `index.html` e no `version.json` (e o `?v=` do `cenario.js` dentro de `js/cena.js`) para os navegadores buscarem os arquivos novos.
+Ao publicar uma mudança, troque o valor `brains-0.39.0` no `index.html` e no `version.json` (e o `?v=` do `cenario.js` dentro de `js/cena.js`) para os navegadores buscarem os arquivos novos.
 
 ## Créditos e licenças
 
