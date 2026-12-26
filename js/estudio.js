@@ -188,6 +188,28 @@ function espectro() {
     medida(larg) { const passo = larg / COL; for (let c = 0; c < COL; c++) for (let l = 0; l < LIN; l++) { m4.makeScale(passo * 0.72, 0.0078, 1); m4.setPosition((c - (COL - 1) / 2) * passo, (l - (LIN - 1) / 2) * 0.0108, 0); leds.setMatrixAt(c * LIN + l, m4); } leds.instanceMatrix.needsUpdate = true; } };
 }
 
+// Braço mecânico num trilho do teto: leva o pote de quem entra na chamada da estante para o sofá, e de volta quando sai.
+function bracoMecanico() {
+  const g = new THREE.Group(), aco = std({ color: 0x2a3138, metalness: 0.9, roughness: 0.35 }), amarelo = std({ color: 0xe8b21e, metalness: 0.4, roughness: 0.45 }), cromo = std({ color: 0xc3c9ca, metalness: 1, roughness: 0.22 });
+  const trilho = new THREE.Mesh(new THREE.BoxGeometry(14, 0.045, 0.07), aco); trilho.castShadow = true; g.add(trilho);
+  const carro = new THREE.Group(); g.add(carro);
+  const caixa = new THREE.Mesh(new RoundedBoxGeometry(0.2, 0.1, 0.16, 2, 0.02), amarelo); caixa.position.y = -0.04; caixa.castShadow = true; carro.add(caixa);
+  const piloto = new THREE.Mesh(new THREE.SphereGeometry(0.012, 10, 8), luz(0.3, 1.6, 0.5)); piloto.position.set(0.07, -0.04, 0.085); carro.add(piloto);
+  const haste = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 1, 14), cromo); haste.castShadow = true; carro.add(haste);
+  const luva = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.09, 14), aco); carro.add(luva);
+  const mao = new THREE.Group(); carro.add(mao);
+  const punho = new THREE.Mesh(new RoundedBoxGeometry(0.13, 0.05, 0.08, 2, 0.012), amarelo); mao.add(punho);
+  const dedos = [-1, 1].map((s) => { const d = new THREE.Group(); d.position.set(s * 0.05, -0.02, 0); const a = new THREE.Mesh(new RoundedBoxGeometry(0.022, 0.13, 0.05, 1, 0.006), aco); a.position.y = -0.06; d.add(a); const ponta = new THREE.Mesh(new RoundedBoxGeometry(0.05, 0.02, 0.05, 1, 0.006), aco); ponta.position.set(-s * 0.016, -0.125, 0); d.add(ponta); mao.add(d); return { d, s }; });
+  let x = -9, y = -0.2, abre = 1, z = 0;
+  return { g, casa: -9, alto: 0,
+    anda(dt, alvo) {
+      const tx = alvo ? alvo.x : this.casa, ty = alvo ? alvo.y + 0.11 - this.alto : -0.22, k = Math.min(1, dt * (alvo ? 9 : 2.4));
+      x += (tx - x) * k; y += (ty - y) * Math.min(1, dt * 9); z += ((alvo ? alvo.z : 0) - z) * k; abre += ((alvo && alvo.pega ? 0 : 1) - abre) * Math.min(1, dt * 10);
+      carro.position.set(x, 0, z); const comp = Math.max(0.05, -y - 0.05); haste.scale.y = comp; haste.position.y = -0.05 - comp / 2; luva.position.y = y + 0.06; mao.position.y = y + 0.02;
+      for (const f of dedos) f.d.rotation.z = f.s * (0.12 + abre * 0.5); piloto.material.color.setRGB(alvo ? 1.8 : 0.3, alvo ? 0.5 : 1.6, 0.4);
+    } };
+}
+
 export function createStudio() {
   const group = new THREE.Group(), muro = parede(); group.add(muro.g);
   const vidro = janela(); group.add(vidro.g);
@@ -195,11 +217,13 @@ export function createStudio() {
   const freq = frequencia(); group.add(freq.g);
   const mic = microfone(); group.add(mic.g);
   const rack = bastidor(); group.add(rack.g);
-  const eq = espectro(); group.add(eq.g);
+  const eq = espectro(); group.add(eq.g); eq.g.visible = false;      // o analisador saiu de cena: piscava demais em cima das cabeças
+  const arm = bracoMecanico(); group.add(arm.g);
   return {
-    group, pecas: { noAr: noAr.g, freq: freq.g, mic: mic.g, rack: rack.g, janela: vidro.g, muro: muro.g },
+    group, braco: (dt, alvo) => arm.anda(dt, alvo), pecas: { noAr: noAr.g, freq: freq.g, mic: mic.g, rack: rack.g, janela: vidro.g, muro: muro.g },
     // edge: meia largura do móvel; top: topo da primeira fileira; beamY: testeira; bottom: pé do móvel; chao: a prateleira mais baixa dos potes; slack: sobra de tela ao lado do móvel
-    layout({ edge, top, beamY, bottom, chao, slack, dist, big, wideRow }) {
+    layout({ edge, top, beamY, bottom, chao, slack, dist, big, wideRow, estante }) {
+      arm.g.visible = !big; arm.alto = beamY + 0.62; arm.g.position.set(0, arm.alto, 0.02); arm.casa = -(edge + 0.12 + Math.max(0.3, slack) * 0.5);
       muro.g.position.y = bottom + 0.9;
       const base = chao - 0.34, alto = Math.max(0.5, beamY + 0.02 - base), larg = Math.max(wideRow + 1.2, 2 * (edge + 0.12 + Math.max(0, slack)) * (1 + 1 / Math.max(2, dist)) + 0.6);
       vidro.g.visible = !big; vidro.g.position.set(0, base + alto / 2, -0.9); vidro.medida(larg, alto);
@@ -207,9 +231,9 @@ export function createStudio() {
       noAr.g.visible = folga; noAr.g.position.set(-(edge - 0.3), beamY + 0.3, -0.9);
       freq.g.visible = false;      // saiu: informação demais no fundo
        freq.g.position.set(edge - 0.33, beamY + 0.3, -0.9);
-      mic.g.visible = !big && slack > 0.24; mic.g.position.set(-(edge + 0.12 + slack * 0.42), top - 0.82, 0.14);
+      mic.g.visible = !big && slack > 0.24 && !estante; mic.g.position.set(-(edge + 0.12 + slack * 0.42), top - 0.82, 0.14);
       rack.g.visible = !big && slack > 0.2; rack.g.scale.setScalar(0.8); rack.g.position.set(edge + 0.1 + 0.18 + Math.max(0, slack - 0.3) * 0.5, top - 0.62, -0.12);
-      eq.g.visible = !big; eq.medida(Math.max(0.6, wideRow - 0.4)); eq.g.position.set(0, beamY, 0.3145);
+      eq.medida(Math.max(0.6, wideRow - 0.4)); eq.g.position.set(0, beamY, 0.3145);
     },
     // nivel: a voz mais alta da sala (0..1); musica: rádio tocando; ar: programa no ar; chamada: há gente na sala; dia: 0 noite, 1 dia claro
     update(t, dt, { nivel = 0, musica = false, ar = false, chamada = false, dia = 0.5 }) {

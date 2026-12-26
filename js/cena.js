@@ -6,12 +6,12 @@ import * as THREE from '../vendor/three.module.js';
 import { GLTFLoader } from '../vendor/jsm/loaders/GLTFLoader.js';
 import { RoundedBoxGeometry } from '../vendor/jsm/geometries/RoundedBoxGeometry.js';
 import { RoomEnvironment } from '../vendor/jsm/environments/RoomEnvironment.js';
-import { createBackdrop, createPost, jarKit, createNeon, createVines, createMotes, LOOKS, parseLook, makeLook, buildExtras, weatherAt, createLamp, createXmas } from './cenario.js?v=0.35.1';
-import { createStudio } from './estudio.js?v=0.35.1';
-import { createCaos } from './caos.js?v=0.35.1';
-import * as objetos from './objetos.js?v=0.35.1';
-import { USED, U, talhar, ouvir, calada, articular, Camera, daCamera, CAM, EMO, H, LIMITE, emotar as emote, sentir, molas, Mola, JEITO, silaba, daSilaba } from './rosto.js?v=0.35.1';
-import { canto } from './canto.js?v=0.35.1';
+import { createBackdrop, createPost, jarKit, createNeon, createVines, createMotes, LOOKS, parseLook, makeLook, buildExtras, weatherAt, createLamp, createXmas } from './cenario.js?v=0.36.0';
+import { createStudio } from './estudio.js?v=0.36.0';
+import { createCaos } from './caos.js?v=0.36.0';
+import * as objetos from './objetos.js?v=0.36.0';
+import { USED, U, talhar, ouvir, calada, articular, Camera, daCamera, CAM, EMO, H, LIMITE, emotar as emote, sentir, molas, Mola, JEITO, silaba, daSilaba } from './rosto.js?v=0.36.0';
+import { canto } from './canto.js?v=0.36.0';
 
 const T = (window.Telepatia = window.Telepatia || {});
 const log = (text) => { if (T.log) T.log('cena', text); };
@@ -235,7 +235,7 @@ function loadModel(id) {
   if (!CAST[id]) id = 'capita';
   if (!models.has(id)) {
     models.set(id, new Promise((resolve, reject) => {
-      loader.load('avatars/' + id + '.glb?v=0.35.1', (gltf) => resolve(measureHead(gltf.scene)), undefined, () => { models.delete(id); reject(new Error('não carregou ' + id)); });
+      loader.load('avatars/' + id + '.glb?v=0.36.0', (gltf) => resolve(measureHead(gltf.scene)), undefined, () => { models.delete(id); reject(new Error('não carregou ' + id)); });
     }));
   }
   return models.get(id);
@@ -478,7 +478,7 @@ addEventListener('click', (e) => { const h = state.inCall ? pick(e) : null; if (
 const plankMats = new Map();
 function sideMat(high) { const k = 'v' + Math.round(high * 4); if (!plankMats.has(k)) { const m = parts().wood.clone(); m.map = m.map.clone(); m.map.rotation = Math.PI / 2; m.map.repeat.set(high * 0.9, 1); m.map.needsUpdate = true; plankMats.set(k, m); } return plankMats.get(k); }
 function plankMat(wide) { if (studio) return parts().prancha || (parts().prancha = new THREE.MeshStandardMaterial({ color: 0x2d343c, metalness: 0.85, roughness: 0.4, envMap: scene.environment, envMapIntensity: 0.5 })); const k = Math.round(wide * 4); if (!plankMats.has(k)) { const m = parts().wood.clone(); m.map = m.map.clone(); m.map.repeat.set(wide * 0.9, 1); m.map.needsUpdate = true; plankMats.set(k, m); } return plankMats.get(k); }
-let sun = null, desliza = null, bigAntes, ladosNow = false;
+let sun = null, desliza = null, bigAntes, ladosNow = false, estante = [];
 const camAntes = { pos: new THREE.Vector3(), look: new THREE.Vector3() }, deslizaP = new THREE.Vector3(), deslizaL = new THREE.Vector3();
 // ---------- arrumação ----------
 // De cima para baixo: o letreiro e a viga de cima (ou a TV em close, quando há transmissão), as prateleiras
@@ -489,7 +489,9 @@ const brass = () => parts().brass || (parts().brass = new THREE.MeshStandardMate
 function arrange() {
   if (!renderer || !host) return;
   if (!props.chat) buildProps();
-  const w = host.clientWidth || 1, h = host.clientHeight || 1, n = Math.max(1, order.length);
+  const w = host.clientWidth || 1, h = host.clientHeight || 1;
+  // Só quem está na chamada vai para o cenário principal (sofás). Quem está fora, dormindo ou só olhando o site, fica na estante.
+  const ativos = order.filter((id) => { const p = people.get(id); return p && p.online; }), parados = order.filter((id) => people.has(id) && !ativos.includes(id)), n = Math.max(1, ativos.length);
   const ratio = Math.min(window.devicePixelRatio || 1, quality === 2 ? 1.5 : quality === 1 ? 1.25 : 1);
   renderer.setPixelRatio(ratio);
   renderer.setSize(w, h, false);
@@ -510,7 +512,7 @@ function arrange() {
     if (lados) { const wide = tvW + 2 * ladoW + 0.36, tall = Math.max(tvBig + 0.16, rs * rowH + 0.12) + DESK + 0.07; best = Math.max(tall / 2 / (1 - room), (wide + 0.5) / 2 / aspect); cols = cs; total = tall; }
     else for (let c = 1; c <= Math.min(n, 8); c++) {         // a grade que deixa os potes maiores
       const r = Math.ceil(n / c), wide = Math.max(rowWide(c), tvWide), tall = tvBlock + headH(rowWide(c)) + r * rowH + deskH + 0.07;
-      const need = Math.max(tall / 2 / (1 - room), (wide + 0.5) / 2 / aspect);      // folga: o que está na frente da bancada aparece maior
+      const need = Math.max(tall / 2 / (1 - room), (wide + (parados.length && aspect >= 1.2 && !state.big ? 1.1 : 0.5)) / 2 / aspect);      // folga: o que está na frente da bancada aparece maior
       if (need < best - 1e-6) { best = need; cols = c; total = tall; }
     }
     gap = 78 * (2 * best * 1.04 / h);
@@ -519,22 +521,23 @@ function arrange() {
   camera.fov = fov; camera.aspect = aspect; camera.updateProjectionMatrix();
   const dist = best / tan * 1.04, drop = room * dist * tan;
   wide.pos.set(0, 0.03 - drop, dist); wide.look.set(0, -drop, 0);
-  const sig = [w, h, cols, rows, state.big, lados, tall2, wideRow.toFixed(3), total.toFixed(3), order.join(',')].join('|'), changed = sig !== layoutSig;
+  const sig = [w, h, cols, rows, state.big, lados, tall2, wideRow.toFixed(3), total.toFixed(3), ativos.join(','), parados.length].join('|'), changed = sig !== layoutSig;
   if (changed) shot = null;
   const virou = bigAntes !== undefined && bigAntes !== state.big && camera && props.tv && !directing(); bigAntes = state.big;
-  if (virou) { desliza = { t0: performance.now(), cam: camAntes.pos.clone(), look: camAntes.look.clone(), tv: props.tv.g.position.clone(), tvS: props.tv.g.scale.x, de: new Map() }; for (const [id, p] of people) desliza.de.set(id, p.jar.position.clone()); if (host) host.classList.add('deslizando'); }
+  if (virou) { desliza = { t0: performance.now(), cam: camAntes.pos.clone(), look: camAntes.look.clone(), tv: props.tv.g.position.clone(), tvS: props.tv.g.scale.x }; if (host) host.classList.add('deslizando'); }
   camAntes.pos.copy(wide.pos); camAntes.look.copy(wide.look);
   if (changed || !directing()) { camera.position.copy(wide.pos); camera.lookAt(wide.look); camera.updateMatrixWorld(); }
   let top = total / 2 - 0.07;
   top -= head;
   ladosNow = lados;
   const tvPe = -total / 2 + DESK + 0.1, tvMeio = tvPe + tvBig / 2;
-  order.forEach((id, i) => {
+  for (const q of people.values()) q.vai = null;
+  ativos.forEach((id, i) => {
     const p = people.get(id); if (!p) return;
     const r = Math.floor(i / cols), inRow = r === rows - 1 ? n - r * cols : cols, c = i - r * cols;
     p.x = (c - (inRow - 1) / 2) * DX; p.y = top - r * rowH - 0.2;
     if (lados) { const esq = i < nE, j = esq ? i : i - nE, m = esq ? nE : n - nE, rr = Math.floor(j / cs), nr = Math.ceil(m / cs), na = rr === nr - 1 ? m - rr * cs : cs, cc = j - rr * cs; p.x = (esq ? -1 : 1) * (tvW / 2 + 0.18 + ladoW / 2) + (cc - (na - 1) / 2) * DX; p.y = tvMeio + 0.1 + ((nr - 1) / 2 - rr) * rowH; }
-    p.jar.position.set(p.x, p.y, 0);
+    p.vai = [p.x, p.y, 0, 1];
   });
   const deskY = lados ? -total / 2 + 0.19 : state.big ? top - (rows - 1) * rowH - 0.5825 : top - rows * rowH - (DESK - 0.14), deskY2 = deskY - DESK;
   const edge = wideRow / 2, beamY = top + 0.085;
@@ -550,6 +553,15 @@ function arrange() {
         if (m) put(new RoundedBoxGeometry(0.03, total - 0.2, 0.03, 1, 0.006), parts().post, s * (tvW / 2 + 0.09), deskY - 0.12 + (total - 0.2) / 2, -0.265, true); }
       put(new RoundedBoxGeometry(tvW + 0.3, 0.04, 0.54, 2, 0.008), plankMat(tvW), 0, tvPe - 0.02, 0, true);
     }
+    else if (!state.big) for (let r = 0; r < rows; r++) {      // um sofá por fileira; as de trás ficam num degrau mais alto
+      const y = top - r * rowH - 0.6025, nr = r === rows - 1 ? n - r * cols : cols, sw = nr * DX + 0.1, veludo = parts().veludo || (parts().veludo = new THREE.MeshStandardMaterial({ color: 0x16696a, roughness: 0.86, metalness: 0 })), vivo = parts().vivo || (parts().vivo = new THREE.MeshStandardMaterial({ color: 0xe0338a, roughness: 0.6 }));
+      put(new RoundedBoxGeometry(sw + 0.04, 0.17, 0.6, 4, 0.06), veludo, 0, y - 0.105, 0.0, true);                                         // assento
+      for (let i = 0; i < nr; i++) put(new RoundedBoxGeometry(DX - 0.03, 0.06, 0.55, 4, 0.028), veludo, (i - (nr - 1) / 2) * DX, y - 0.012, 0.02, true);   // almofadas
+      put(new RoundedBoxGeometry(sw + 0.04, 0.56, 0.17, 4, 0.075), veludo, 0, y + 0.17, -0.3, true);                                        // encosto
+      put(new RoundedBoxGeometry(sw - 0.06, 0.012, 0.012, 1, 0.005), vivo, 0, y + 0.445, -0.222);                                          // vivo cor-de-rosa no alto do encosto
+      for (const s of [-1, 1]) { put(new RoundedBoxGeometry(0.17, 0.36, 0.64, 4, 0.075), veludo, s * (sw / 2 + 0.085), y + 0.0, 0.0, true); for (const z of [-0.24, 0.24]) put(new THREE.CylinderGeometry(0.018, 0.012, 0.1, 12), parts().steel, s * (sw / 2 + 0.02), y - 0.235, z); }
+      if (r < rows - 1) put(new RoundedBoxGeometry(wideRow + 0.3, rowH, 0.7, 2, 0.02), parts().post, 0, y - 0.19 - rowH / 2, -0.42, true);     // degrau que sustenta o sofá de trás
+    }
     else for (let r = 0; r < rows; r++) {
       const y = top - r * rowH - 0.6025;
       put(new RoundedBoxGeometry(wideRow, 0.04, 0.54, 2, 0.008), plankMat(wideRow), 0, y, 0, true);
@@ -557,18 +569,13 @@ function arrange() {
       if (r < rows - 1 || !state.big) lit(y - 0.026, wideRow);
     }
     // bancada dos objetos
-    if (!state.big || lados) for (const y of tall2 ? [deskY, deskY2] : [deskY]) { put(new RoundedBoxGeometry(wideRow + 0.1, 0.06, 0.74, 2, 0.01), plankMat(wideRow), 0, y - 0.03, 0.06, true); put(new RoundedBoxGeometry(wideRow + 0.1, 0.012, 0.008, 1, 0.003), brass(), 0, y - 0.012, 0.432); { const f = put(new RoundedBoxGeometry(wideRow + 0.1, 0.1, 0.02, 2, 0.006), parts().post, 0, y - 0.06, 0.462, true); f.rotation.x = -0.6; put(new RoundedBoxGeometry(wideRow + 0.02, 0.07, 0.16, 2, 0.012), parts().post, 0, y + 0.035, -0.19, true); put(new THREE.BoxGeometry(wideRow - 0.14, 0.004, 0.004), strip(), 0, y + 0.062, -0.108); put(new THREE.BoxGeometry(wideRow - 0.1, 0.004, 0.004), strip(), 0, y - 0.016, 0.443); const nT = Math.max(6, Math.round(wideRow / 0.075)), tec = new THREE.InstancedMesh(new RoundedBoxGeometry(0.03, 0.012, 0.008, 1, 0.003), parts().rubber, nT), m4 = new THREE.Matrix4().makeRotationX(-0.6); for (let i = 0; i < nT; i++) { m4.setPosition((i - (nT - 1) / 2) * (wideRow - 0.2) / (nT - 1), y - 0.058, 0.478); tec.setMatrixAt(i, m4); } scene.add(tec); shelves.push(tec); } if (y !== deskY) lit(deskY - 0.066, wideRow); }
+    if (!state.big) for (const y of tall2 ? [deskY, deskY2] : [deskY]) { put(new RoundedBoxGeometry(wideRow + 0.1, 0.035, 0.74, 2, 0.012), parts().tampo || (parts().tampo = new THREE.MeshStandardMaterial({ color: 0x0f1318, metalness: 0.6, roughness: 0.3, envMap: scene.environment, envMapIntensity: 0.25 })), 0, y - 0.0175, 0.06, true); put(new RoundedBoxGeometry(wideRow + 0.12, 0.012, 0.76, 2, 0.006), parts().steel, 0, y - 0.041, 0.06); for (const sx of [-1, 1]) for (const z of [-0.22, 0.36]) put(new THREE.CylinderGeometry(0.02, 0.02, 0.3, 14), parts().steel, sx * (wideRow / 2 - 0.06), y - 0.19, z, true); }
+    else if (lados) for (const y of [deskY]) { put(new RoundedBoxGeometry(wideRow + 0.1, 0.06, 0.74, 2, 0.01), plankMat(wideRow), 0, y - 0.03, 0.06, true); put(new RoundedBoxGeometry(wideRow + 0.1, 0.012, 0.008, 1, 0.003), brass(), 0, y - 0.012, 0.432); { const f = put(new RoundedBoxGeometry(wideRow + 0.1, 0.1, 0.02, 2, 0.006), parts().post, 0, y - 0.06, 0.462, true); f.rotation.x = -0.6; put(new RoundedBoxGeometry(wideRow + 0.02, 0.07, 0.16, 2, 0.012), parts().post, 0, y + 0.035, -0.19, true); put(new THREE.BoxGeometry(wideRow - 0.14, 0.004, 0.004), strip(), 0, y + 0.062, -0.108); put(new THREE.BoxGeometry(wideRow - 0.1, 0.004, 0.004), strip(), 0, y - 0.016, 0.443); const nT = Math.max(6, Math.round(wideRow / 0.075)), tec = new THREE.InstancedMesh(new RoundedBoxGeometry(0.03, 0.012, 0.008, 1, 0.003), parts().rubber, nT), m4 = new THREE.Matrix4().makeRotationX(-0.6); for (let i = 0; i < nT; i++) { m4.setPosition((i - (nT - 1) / 2) * (wideRow - 0.2) / (nT - 1), y - 0.058, 0.478); tec.setMatrixAt(i, m4); } scene.add(tec); shelves.push(tec); } if (y !== deskY) lit(deskY - 0.066, wideRow); }
     // estrutura de aço escuro: quatro montantes, travessas na altura de cada prateleira e, em cima, a testeira onde fica o analisador de espectro
     const bottom = (lados ? deskY : state.big ? top - (rows - 1) * rowH - 0.6 : tall2 ? deskY2 : deskY) - 0.12, topY = state.big ? top + 0.06 : beamY + 0.045, high = topY - bottom;
-    for (const sx of [-1, 1]) {
+    if (state.big) for (const sx of [-1, 1]) {
       for (const z of [-0.265, 0.265]) put(new RoundedBoxGeometry(0.03, high, 0.03, 1, 0.006), parts().post, sx * (edge + 0.015), bottom + high / 2, z, true);
       for (let r = 0; r <= (lados ? 0 : rows); r++) put(new THREE.BoxGeometry(0.02, 0.02, 0.53), parts().post, sx * (edge + 0.015), r === 0 ? topY - 0.014 : top - (r - 1) * rowH - 0.6025, 0);
-    }
-    if (!state.big) {
-      put(new RoundedBoxGeometry(wideRow + 0.06, 0.09, 0.57, 2, 0.012), parts().post, 0, beamY, 0, true);
-      put(new RoundedBoxGeometry(wideRow - 0.3, 0.066, 0.01, 1, 0.004), parts().rubber, 0, beamY, 0.2835 + 0.025);
-      for (const dy of [-0.039, 0.039]) put(new RoundedBoxGeometry(wideRow - 0.26, 0.004, 0.006, 1, 0.0015), parts().steel, 0, beamY + dy, 0.2865);
-      lit(beamY - 0.051, wideRow);
     }
     if (sun) { const c = sun.shadow.camera, half = Math.max(wideRow, tvWide) / 2 + 0.6; c.left = -half; c.right = half; c.top = total / 2 + 0.7; c.bottom = -total / 2 - 0.7; c.near = 0.1; c.far = 16; c.updateProjectionMatrix(); }
   }
@@ -578,8 +585,21 @@ function arrange() {
   // lâmpadas pendentes nas laterais, quando sobra espaço ao lado do móvel
   const visHalf = (dist - 0.4) * tan * aspect, slack = visHalf - (edge + 0.12);
   lamps.forEach((l, i) => { l.group.visible = !state.big && slack > 0.16; l.group.position.set((i ? 1 : -1) * (edge + 0.14 + slack * (i ? 0.3 : 0.62)), top + 0.02 - i * 0.1, 0.4); });
-  if (studio) { studio.layout({ edge, top, beamY, chao: top - (rows - 1) * rowH - 0.6025, bottom: (lados ? deskY : state.big ? top - (rows - 1) * rowH - 0.6 : tall2 ? deskY2 : deskY) - 0.12, slack, dist, big: state.big, wideRow }); for (const l of lamps) l.group.visible = false; }
-  if (xmas) { xmas.group.visible = !state.big; xmas.group.position.set(0, beamY - 0.075, 0.3); xmas.group.scale.set(wideRow / 2, 1, 1); }
+  // Estante de quem não está na chamada: ao lado, em tela deitada; numa fileira no alto, em tela em pé. Com a TV grande ela some.
+  for (const s of estante) { scene.remove(s); s.geometry.dispose(); } estante = [];
+  const deitada = aspect >= 1.2 && slack > 0.2, mE = parados.length, alturaE = top + 0.25 - (deskY + 0.25), sE = deitada ? Math.min(0.5, (slack - 0.04) / DX, alturaE / Math.max(1, mE) / 0.86) : Math.min(0.4, (wideRow - 0.1) / Math.max(1, mE) / DX), xE = -(edge + 0.12 + slack * 0.5);
+  parados.forEach((id, i) => { const p = people.get(id); if (!p || state.big) { if (p) { p.x = 0; p.y = 99; } return; } if (deitada) { p.x = xE; p.y = top + 0.12 - (i + 0.5) * 0.86 * sE; } else { p.x = (i - (mE - 1) / 2) * DX * sE; p.y = beamY + 0.2 + 0.42 * sE; } p.vai = [p.x, p.y, -0.2, sE]; });
+  if (mE && !state.big) { const pe = (geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = m.receiveShadow = true; scene.add(m); estante.push(m); };
+    if (deitada) { const lw = DX * sE + 0.06, y0 = top + 0.12, y1 = y0 - mE * 0.86 * sE - 0.03; for (let i = 0; i < mE; i++) pe(new RoundedBoxGeometry(lw, 0.018, 0.3, 1, 0.005), plankMat(1), xE, y0 - (i + 0.5) * 0.86 * sE - 0.4025 * sE - 0.009, -0.2); for (const s of [-1, 1]) pe(new RoundedBoxGeometry(0.016, y0 - y1 + 0.08, 0.016, 1, 0.004), parts().post, xE + s * (lw / 2 - 0.008), (y0 + y1) / 2 + 0.03, -0.33); pe(new RoundedBoxGeometry(lw, 0.016, 0.3, 1, 0.005), parts().post, xE, y0 + 0.06, -0.2); }
+    else pe(new RoundedBoxGeometry(mE * DX * sE + 0.08, 0.018, 0.3, 1, 0.005), plankMat(1), 0, beamY + 0.2 + 0.42 * sE - 0.4025 * sE - 0.009, -0.2); }
+  if (neon && mE && !deitada && !state.big) neon.group.visible = false;
+  { const agora = performance.now(); let fila = 0;
+    for (const q of people.values()) { const v = q.vai; q.jar.visible = !!v; if (!v) { q.posto = null; q.mv = null; continue; }
+      if (!q.posto) { q.jar.position.set(v[0], v[1], v[2]); q.jar.scale.setScalar(v[3]); q.posto = v; continue; }
+      const o = q.mv ? q.mv.para : q.posto; if (Math.abs(o[0] - v[0]) + Math.abs(o[1] - v[1]) + Math.abs(o[3] - v[3]) < 1e-3) { q.posto = v; continue; }
+      const braco = (q.posto[3] < 0.9) !== (v[3] < 0.9) && agora - startedAt > 3000;      // mudou de lugar entre a estante e o sofá: o braço mecânico leva
+      q.mv = { t0: agora + (braco ? fila++ * 1600 : 0), dur: braco ? 3200 : 700, de: [q.jar.position.x, q.jar.position.y, q.jar.position.z, q.jar.scale.x], para: v, braco }; q.posto = v; } }
+  if (studio) { studio.layout({ estante: mE > 0 && deitada, edge, top, beamY, chao: top - (rows - 1) * rowH - 0.6025, bottom: (lados ? deskY : state.big ? top - (rows - 1) * rowH - 0.6 : tall2 ? deskY2 : deskY) - 0.12, slack, dist, big: state.big, wideRow }); for (const l of lamps) l.group.visible = false; }
   const place = (k, x, y, size) => { const p = props[k]; p.g.userData.bx = x; p.g.userData.bz = state.big && !lados && k !== 'tv' ? 0 : 0.05; p.size = size; p.baseY = y; p.g.userData.grow = size; p.g.position.set(x, y, state.big && !lados && k !== 'tv' ? 0 : 0.05); };
   if (tall2) { place('chat', -edge + 0.25, deskY, MIUDO); place('tv', edge - 0.25, deskY, MIUDO); place('mesa', -edge + 0.27, deskY2, MIUDO); place('clock', 0.13, deskY2, MIUDO); place('radio', edge - 0.2, deskY2, MIUDO); place('caixa', 0, deskY, MIUDO); }
   else if (lados) { place('chat', -edge * 0.8, deskY, MIUDO); place('mesa', -edge * 0.4, deskY, MIUDO); place('caixa', 0.02, deskY, MIUDO); place('clock', edge * 0.38, deskY, MIUDO); place('radio', edge * 0.76, deskY, MIUDO); place('tv', 0, tvPe, tvBig / TV_H); }
@@ -804,7 +824,7 @@ function direct(now) {
   const sp = floor && floor.online ? floor : null;
   if (sp !== lastFloor) { if (sp && lastFloor && sp !== lastFloor) swaps.push(now); lastFloor = sp; floorSince = now; }
   swaps = swaps.filter((t) => now - t < 9000);
-  const on = [...people.values()].filter((p) => p.online), off = [...people.values()].filter((p) => !p.online && !p.lobby);
+  const on = [...people.values()].filter((p) => p.online), off = [];      // quem está na estante não entra nos cortes
   const talking = on.filter((p) => (p.jaw || 0) > 0.25).length;
   overlap = talking >= 2 ? overlap || now : 0;                                  // duas pessoas ao mesmo tempo, e desde quando
   const any = (list, not) => { const l = list.filter((p) => p !== not); return l.length ? l[Math.floor(Math.random() * l.length)] : null; };
@@ -1294,7 +1314,20 @@ function viver(now, dt) {
   let nq = quadroN = (quadroN + 1) % 3; for (const p of people.values()) { const folga = !p.online && p.model && !p.wake && p.vel; if (folga && (nq = (nq + 1) % 3)) { p.sobra = (p.sobra || 0) + dt; continue; } animate(p, now, Math.min(0.1, dt + (p.sobra || 0)), floor); p.sobra = 0; }
   bocejar(now);
 }
+// Potes em trânsito: os que só trocam de lugar deslizam; os que vão da estante para o sofá (ou voltam) são levados pelo braço.
+function moverPotes(now, dt) {
+  let levando = null;
+  for (const p of people.values()) {
+    const m = p.mv; if (!m) continue; const u = (now - m.t0) / m.dur; if (u < 0) { if (m.braco && !levando) levando = { p, u: 0, s: m.de[3] }; continue; }
+    if (u >= 1) { p.jar.position.set(m.para[0], m.para[1], m.para[2]); p.jar.scale.setScalar(m.para[3]); p.mv = null; continue; }
+    let k = u * u * (3 - 2 * u), sobe = 0, frente = 0;
+    if (m.braco) { const q = Math.min(1, Math.max(0, (u - 0.24) / 0.56)); k = q * q * (3 - 2 * q); sobe = Math.min(1, Math.sin(Math.PI * Math.min(1, Math.max(0, (u - 0.16) / 0.74))) * 1.7) * 0.32; frente = Math.sin(Math.PI * k) * 0.3; if (!levando || levando.u === 0) levando = { p, u, s: m.de[3] + (m.para[3] - m.de[3]) * k }; }
+    p.jar.position.set(m.de[0] + (m.para[0] - m.de[0]) * k, m.de[1] + (m.para[1] - m.de[1]) * k + sobe, m.de[2] + (m.para[2] - m.de[2]) * k + frente); p.jar.scale.setScalar(m.de[3] + (m.para[3] - m.de[3]) * k);
+  }
+  if (studio && studio.braco) studio.braco(dt, levando ? { x: levando.p.jar.position.x, y: levando.p.jar.position.y + 0.43 * levando.s, z: levando.p.jar.position.z, pega: levando.u > 0.13 && levando.u < 0.9 } : null);
+}
 function desenhar(now, dt, t, kit) {
+  moverPotes(now, dt);
   if (caos) caos.update(now, dt, show, intro, shot, !!(floor && floor.online && (floor.jaw || 0) > 0.12));
   if (directing()) direct(now);
   else {
@@ -1305,7 +1338,6 @@ function desenhar(now, dt, t, kit) {
     if (desliza) {                                      // a TV vem para o meio (ou volta) e os potes abrem espaço: tudo escorrega junto, câmera inclusive
       const u = Math.min(1, (now - desliza.t0) / 950), e = u * u * (3 - 2 * u);
       wp = deslizaP.lerpVectors(desliza.cam, wide.pos, e); wl = deslizaL.lerpVectors(desliza.look, wide.look, e);
-      for (const [id, q] of people) { const de = desliza.de.get(id); if (de) q.jar.position.set(de.x + (q.x - de.x) * e, de.y + (q.y - de.y) * e, Math.sin(Math.PI * e) * 0.22); }
       const tvp = props.tv; if (tvp && !tvp.solto) { tvp.g.position.set(desliza.tv.x + (tvp.g.userData.bx - desliza.tv.x) * e, desliza.tv.y + (tvp.baseY - desliza.tv.y) * e, tvp.g.userData.bz + Math.sin(Math.PI * e) * 0.3); tvp.g.scale.setScalar(desliza.tvS + ((tvp.size || 1) - desliza.tvS) * e); }
       if (u >= 1) { desliza = null; if (host) host.classList.remove('deslizando'); project(); }
     }
@@ -1429,7 +1461,7 @@ function mount(box, uiBox) {
     close: (p) => { if (directing() && !intro && !palco.on) { cut('close', p, null, performance.now(), 3500, { push: 0.2 }); shot.speaker = p; } }, encara: (p) => { if (directing() && !intro && !palco.on) { cut('olhos', p, null, performance.now(), 6500, { push: 0.3 }); shot.speaker = null; } } }); backdrop.mesh.visible = false;      // a sala cobre o fundo todo: a floresta não é mais desenhada
   motes = createMotes(); scene.add(motes.points);
   lamps = [createLamp(1), createLamp(2)]; for (const l of lamps) scene.add(l.group);
-  const today = new Date(); if (debug.natal || (today.getMonth() === 11 && today.getDate() >= 18 && today.getDate() <= 26)) { xmas = createXmas(); scene.add(xmas.group); }   // pisca-pisca na semana do Natal
+  const today = new Date(); if (debug.natal && (today.getMonth() === 11 && today.getDate() >= 18 && today.getDate() <= 26)) { xmas = createXmas(); scene.add(xmas.group); }   // pisca-pisca na semana do Natal
   loader = loader || new GLTFLoader();
   resizer = new ResizeObserver(() => arrange()); resizer.observe(host);
   lastDraw = startedAt = performance.now();
