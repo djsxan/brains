@@ -1,54 +1,97 @@
-// Estúdio de rádio antigo: a sala onde o móvel dos potes fica. Parede de placas acústicas sobre lambri de nogueira,
-// cortinas de veludo nas pontas, letreiro NO AR, discos de ouro, microfone de fita no pedestal e um bastidor de
-// equipamento com válvulas, rolos de fita e medidores. Tudo geometria simples e texturas desenhadas aqui mesmo.
-// A vida vem de pouca coisa: os ponteiros e as válvulas seguem a voz da sala, os rolos giram com a música,
-// o NO AR acende com o programa e o ponteiro do dial passeia devagar.
+// A sala: uma rádio pirata do futuro. Parede de chapa de metal com tubulação, uma janela larga atrás dos potes que dá
+// para uma cidade futurista, espuma acústica, letreiro NO AR e mostrador de frequência. Do lado esquerdo um microfone
+// de locutor num braço articulado; do direito um bastidor de som dos anos 80/90 (caixa monitora, toca-fitas duplo,
+// CD, equalizador e medidores de LED). Na testeira do móvel, um analisador de espectro de LED.
+// A vida vem de pouca coisa: os LEDs e o alto-falante seguem a voz da sala, as fitas giram com a música,
+// o NO AR acende com o programa e luzinhas cruzam o céu da cidade.
 import * as THREE from '../vendor/three.module.js';
 import { RoundedBoxGeometry } from '../vendor/jsm/geometries/RoundedBoxGeometry.js';
 
 function canvasTex(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; }
-
 const std = (o) => new THREE.MeshStandardMaterial(o);
 const luz = (r, g, b) => new THREE.MeshBasicMaterial({ color: new THREE.Color(r, g, b), toneMapped: false });
 const FONTE = '"Bebas Neue", Impact, "Arial Narrow", sans-serif';
+const sorte = (s) => () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
 
-function placaAcustica() {
-  const t = canvasTex(256, 256), g = t.image.getContext('2d');
-  g.fillStyle = '#6d6955'; g.fillRect(0, 0, 256, 256);
-  for (let i = 0; i < 1400; i++) { g.fillStyle = `rgba(${Math.random() < 0.5 ? '255,250,225' : '30,26,14'},${0.015 + Math.random() * 0.04})`; g.fillRect(Math.random() * 256, Math.random() * 256, 2 + Math.random() * 6, 1 + Math.random() * 2); }
-  g.fillStyle = 'rgba(38,34,24,.55)'; for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) { g.beginPath(); g.arc(16 + x * 14.9, 16 + y * 14.9, 1.7, 0, 7); g.fill(); }
-  g.strokeStyle = 'rgba(20,18,10,.8)'; g.lineWidth = 4; g.strokeRect(0, 0, 256, 256); g.strokeStyle = 'rgba(255,248,220,.12)'; g.lineWidth = 2; g.strokeRect(4, 4, 248, 248);
-  t.wrapS = t.wrapT = THREE.RepeatWrapping; return t;
-}
-// Pano de alto-falante: o fundo do móvel, atrás dos potes.
-export function pano() {
-  const t = canvasTex(64, 64), g = t.image.getContext('2d'); g.fillStyle = '#9a8454'; g.fillRect(0, 0, 64, 64);
-  for (let i = 0; i < 64; i += 4) { g.fillStyle = 'rgba(35,26,12,.42)'; g.fillRect(i, 0, 1.5, 64); g.fillRect(0, i, 64, 1.5); g.fillStyle = 'rgba(255,236,190,.1)'; g.fillRect(i + 2, 0, 1, 64); }
+function chapa() {
+  const t = canvasTex(512, 512), g = t.image.getContext('2d'), r = sorte(7);
+  g.fillStyle = '#3a4552'; g.fillRect(0, 0, 512, 512);
+  for (let i = 0; i < 2600; i++) { g.fillStyle = `rgba(${r() < 0.5 ? '210,230,255' : '8,12,20'},${0.012 + r() * 0.035})`; g.fillRect(r() * 512, r() * 512, 20 + r() * 90, 1); }
+  g.strokeStyle = 'rgba(8,11,16,.85)'; g.lineWidth = 5; g.strokeRect(0, 0, 512, 512); g.beginPath(); g.moveTo(0, 256); g.lineTo(512, 256); g.stroke();
+  g.strokeStyle = 'rgba(190,215,240,.13)'; g.lineWidth = 2; g.strokeRect(5, 5, 502, 502);
+  for (const [x, y] of [[22, 22], [490, 22], [22, 490], [490, 490], [22, 234], [490, 234], [22, 278], [490, 278], [256, 22], [256, 490]]) { g.fillStyle = 'rgba(12,16,22,.8)'; g.beginPath(); g.arc(x, y, 6, 0, 7); g.fill(); g.fillStyle = 'rgba(200,220,240,.25)'; g.beginPath(); g.arc(x - 1.5, y - 1.5, 2, 0, 7); g.fill(); }
   t.wrapS = t.wrapT = THREE.RepeatWrapping; return t;
 }
 
-function parede(wood) {
-  const g = new THREE.Group(), Z = -0.95;                                   // a origem do grupo fica na altura do friso
-  const tt = placaAcustica(); tt.repeat.set(14 / 0.55, 5 / 0.55);
-  const cima = new THREE.Mesh(new THREE.PlaneGeometry(14, 5), std({ map: tt, roughness: 0.96, color: 0x8a8780 })); cima.position.set(0, 2.5, Z); cima.receiveShadow = true; g.add(cima);
-  const wm = wood.clone(); wm.map = wood.map.clone(); wm.map.rotation = Math.PI / 2; wm.map.repeat.set(6, 9); wm.map.needsUpdate = true; wm.color = new THREE.Color(0x8d7f74);
-  const baixo = new THREE.Mesh(new THREE.PlaneGeometry(14, 6), wm); baixo.position.set(0, -3, Z + 0.01); baixo.receiveShadow = true; g.add(baixo);
-  // ripas do lambri e almofadas entre elas
-  const ripa = new THREE.InstancedMesh(new RoundedBoxGeometry(0.05, 6, 0.03, 1, 0.006), wm, 30), m4 = new THREE.Matrix4();
-  for (let i = 0; i < 30; i++) { m4.makeTranslation((i - 14.5) * 0.47, -3, Z + 0.025); ripa.setMatrixAt(i, m4); } ripa.receiveShadow = true; g.add(ripa);
-  const friso = new THREE.Mesh(new RoundedBoxGeometry(14, 0.07, 0.07, 1, 0.012), wm); friso.position.set(0, 0, Z + 0.04); friso.castShadow = friso.receiveShadow = true; g.add(friso);
-  const filete = new THREE.Mesh(new THREE.BoxGeometry(14, 0.008, 0.008), std({ color: 0xb8924e, metalness: 1, roughness: 0.32 })); filete.position.set(0, -0.05, Z + 0.062); g.add(filete);
-  // a luz da sala fica no meio: as pontas e o alto da parede caem na penumbra
-  const st = canvasTex(256, 256), sc = st.image.getContext('2d'), gr = sc.createRadialGradient(128, 150, 20, 128, 150, 190); gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(0.5, 'rgba(0,0,0,.18)'); gr.addColorStop(1, 'rgba(0,0,0,.8)'); sc.fillStyle = gr; sc.fillRect(0, 0, 256, 256);
-  const sombra = new THREE.Mesh(new THREE.PlaneGeometry(9, 6), new THREE.MeshBasicMaterial({ map: st, transparent: true, depthWrite: false })); sombra.position.set(0, 0.6, Z + 0.08); sombra.renderOrder = -2; g.add(sombra);
-  return g;
+function espuma() {
+  const t = canvasTex(128, 128), g = t.image.getContext('2d'); g.fillStyle = '#15171b'; g.fillRect(0, 0, 128, 128);
+  const tri = (cor, a, b, c) => { g.fillStyle = cor; g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.lineTo(c[0], c[1]); g.fill(); };
+  for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) { const cx = x * 32 + 16, cy = y * 32 + 16; tri('#3a3e46', [cx - 16, cy - 16], [cx + 16, cy - 16], [cx, cy]); tri('#262a31', [cx - 16, cy - 16], [cx - 16, cy + 16], [cx, cy]); tri('#1b1e24', [cx + 16, cy - 16], [cx + 16, cy + 16], [cx, cy]); tri('#101216', [cx - 16, cy + 16], [cx + 16, cy + 16], [cx, cy]); }
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; return t;
 }
 
-function cortina(lado) {
-  const geo = new THREE.PlaneGeometry(1.5, 10, 72, 1), p = geo.attributes.position;
-  for (let i = 0; i < p.count; i++) { const x = p.getX(i); p.setZ(i, 0.05 * Math.sin(x * 31) + 0.025 * Math.sin(x * 11.3 + 1) + 0.012 * Math.sin(x * 67)); }
-  geo.computeVertexNormals();
-  const m = new THREE.Mesh(geo, std({ color: 0x64121f, roughness: 0.82, metalness: 0, side: THREE.DoubleSide })); m.receiveShadow = true; m.userData.lado = lado; return m;
+// A cidade lá fora: torres, cúpulas, anéis e tubos de trânsito contra um céu de fim de tarde. Desenho próprio, fora de foco.
+function cidade() {
+  const W = 1024, H = 400, t = canvasTex(W, H), g = t.image.getContext('2d'), r = sorte(31);
+  const ceu = g.createLinearGradient(0, 0, 0, H); ceu.addColorStop(0, '#1b1446'); ceu.addColorStop(0.45, '#6a2a78'); ceu.addColorStop(0.78, '#e2566c'); ceu.addColorStop(1, '#ffb168'); g.fillStyle = ceu; g.fillRect(0, 0, W, H);
+  for (let i = 0; i < 90; i++) { g.fillStyle = `rgba(255,255,255,${0.2 + r() * 0.6})`; g.fillRect(r() * W, r() * H * 0.45, 1.6, 1.6); }
+  g.fillStyle = 'rgba(255,214,170,.9)'; g.beginPath(); g.arc(760, 300, 62, 0, 7); g.fill(); g.strokeStyle = 'rgba(255,225,190,.55)'; g.lineWidth = 5; g.beginPath(); g.ellipse(760, 300, 104, 20, -0.25, 0, 7); g.stroke();
+  const camada = (cor, alto, larg, borr, janelas) => {
+    g.filter = `blur(${borr}px)`;
+    for (let x = -20; x < W + 20;) {
+      const w = larg * (0.5 + r()), h = alto * (0.35 + r() * 0.9), y = H - h, tipo = r(); g.fillStyle = cor;
+      g.fillRect(x, y, w, h + 10);
+      if (tipo < 0.3) { g.beginPath(); g.arc(x + w / 2, y, w / 2, Math.PI, 0); g.fill(); g.fillRect(x + w / 2 - 1.5, y - w / 2 - 26, 3, 28); }
+      else if (tipo < 0.55) { g.beginPath(); g.moveTo(x, y); g.lineTo(x + w / 2, y - w * 1.3); g.lineTo(x + w, y); g.fill(); }
+      else if (tipo < 0.75) { g.beginPath(); g.ellipse(x + w / 2, y + h * 0.25, w * 0.95, 7, 0, 0, 7); g.fill(); g.fillRect(x + w / 2 - 1.5, y - 34, 3, 36); }
+      if (janelas) for (let j = 0; j < h / 9; j++) for (let i = 0; i < w / 9 - 1; i++) if (r() < 0.42) { g.fillStyle = r() < 0.75 ? 'rgba(255,214,128,.9)' : 'rgba(120,240,255,.9)'; g.fillRect(x + 4 + i * 9, y + 6 + j * 9, 3.6, 4.6); }
+      x += w + 4 + r() * larg * 0.5;
+    }
+    g.filter = 'none';
+  };
+  camada('#7a3f86', 150, 46, 3, false);
+  g.filter = 'blur(2px)'; g.strokeStyle = 'rgba(150,235,255,.5)'; g.lineWidth = 7; for (const [y0, c, y1] of [[250, 150, 215], [185, 250, 262]]) { g.beginPath(); g.moveTo(-10, y0); g.quadraticCurveTo(W / 2, c, W + 10, y1); g.stroke(); } g.filter = 'none';
+  camada('#3a2358', 210, 62, 1.6, true);
+  camada('#170f2c', 120, 84, 0.8, true);
+  return t;
+}
+
+function parede() {
+  const g = new THREE.Group(), Z = -0.95, tt = chapa(); tt.repeat.set(14 / 1.15, 11 / 1.15);
+  const muro = new THREE.Mesh(new THREE.PlaneGeometry(14, 11), std({ map: tt, roughness: 0.5, metalness: 0.75, color: 0x8f98a4 })); muro.position.set(0, -1, Z); muro.receiveShadow = true; g.add(muro);
+  // tubulação na parte de baixo
+  const flange = std({ color: 0x2a3038, metalness: 0.9, roughness: 0.4 });
+  const cano = (y, raio, cor, z) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(raio, raio, 14, 14), std({ color: cor, metalness: 0.85, roughness: 0.35 })); m.rotation.z = Math.PI / 2; m.position.set(0, y, Z + z); m.castShadow = m.receiveShadow = true; g.add(m); for (let i = -6; i <= 6; i++) { const f = new THREE.Mesh(new THREE.CylinderGeometry(raio * 1.35, raio * 1.35, 0.035, 14), flange); f.rotation.z = Math.PI / 2; f.position.set(i * 1.07 + raio * 6, y, Z + z); g.add(f); } };
+  cano(-0.16, 0.045, 0xd0662c, 0.07); cano(-0.31, 0.026, 0x8d99a3, 0.05); cano(-0.72, 0.034, 0x2f9c94, 0.06); cano(-0.83, 0.018, 0x8d99a3, 0.04);
+  // luz colorida lambendo a parede: magenta de um lado, ciano do outro
+  const mancha = (cor, x, y, s) => { const t = canvasTex(128, 128), c = t.image.getContext('2d'), gr = c.createRadialGradient(64, 64, 2, 64, 64, 64); gr.addColorStop(0, cor); gr.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = gr; c.fillRect(0, 0, 128, 128); const m = new THREE.Mesh(new THREE.PlaneGeometry(s, s), new THREE.MeshBasicMaterial({ map: t, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false })); m.position.set(x, y, Z + 0.09); m.renderOrder = -1; g.add(m); return m; };
+  const manchas = [mancha('rgba(255,40,170,.42)', -2.3, -0.2, 4.6), mancha('rgba(30,220,255,.34)', 2.4, 1.0, 4.6)];
+  const st = canvasTex(256, 256), sc = st.image.getContext('2d'), gr = sc.createRadialGradient(128, 140, 30, 128, 140, 190); gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(0.55, 'rgba(0,0,0,.2)'); gr.addColorStop(1, 'rgba(0,0,0,.82)'); sc.fillStyle = gr; sc.fillRect(0, 0, 256, 256);
+  const sombra = new THREE.Mesh(new THREE.PlaneGeometry(9.5, 6.5), new THREE.MeshBasicMaterial({ map: st, transparent: true, depthWrite: false })); sombra.position.set(0, 0.6, Z + 0.1); sombra.renderOrder = -2; g.add(sombra);
+  return { g, manchas };
+}
+
+// Janela panorâmica atrás dos potes: moldura de metal, montantes e a cidade ao fundo, com luzes que cruzam o céu.
+function janela() {
+  const g = new THREE.Group(), aco = std({ color: 0x1c2229, metalness: 0.9, roughness: 0.38 });
+  const vista = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: cidade(), toneMapped: false })); vista.position.z = -0.045; g.add(vista);
+  const barras = [0, 1, 2, 3].map(() => { const m = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 0.07), aco); m.castShadow = true; g.add(m); return m; });
+  const montantes = [0, 1, 2, 3, 4, 5].map(() => { const m = new THREE.Mesh(new THREE.BoxGeometry(0.035, 1, 0.045), aco); g.add(m); return m; });
+  const naves = [0, 1, 2, 3, 4, 5, 6].map((i) => { const c = i % 3 ? [1.6, 1.3, 0.8] : [0.7, 1.5, 1.7], m = new THREE.Mesh(new THREE.PlaneGeometry(0.022, 0.008), luz(c[0], c[1], c[2])); m.material.transparent = true; m.position.z = -0.04; g.add(m); return { m, v: (0.05 + (i * 37 % 10) * 0.012) * (i % 2 ? 1 : -1), y: 0.12 + (i * 53 % 10) * 0.065, f: i * 1.7 }; });
+  let w = 1, h = 1;
+  return {
+    g,
+    medida(larg, alto) {
+      w = larg; h = alto; vista.scale.set(w, h, 1);
+      barras[0].scale.set(w + 0.1, 0.06, 1); barras[0].position.set(0, h / 2, 0); barras[1].scale.set(w + 0.1, 0.06, 1); barras[1].position.set(0, -h / 2, 0);
+      barras[2].scale.set(0.06, h + 0.06, 1); barras[2].position.set(-w / 2, 0, 0); barras[3].scale.set(0.06, h + 0.06, 1); barras[3].position.set(w / 2, 0, 0);
+      const n = Math.max(1, Math.min(6, Math.round(w / 0.95) - 1)); montantes.forEach((m, i) => { m.visible = i < n; m.scale.y = h; m.position.set(-w / 2 + (i + 1) * w / (n + 1), 0, 0); });
+    },
+    anda(t, dia) {
+      vista.material.color.setScalar(0.62 + 0.5 * dia);
+      for (const n of naves) { const u = ((t * n.v + n.f) % 1 + 1) % 1; n.m.position.x = (u - 0.5) * w * 0.96; n.m.position.y = (n.y - 0.1) * h + Math.sin(t * 0.4 + n.f) * 0.01; n.m.material.opacity = Math.min(1, u * 12, (1 - u) * 12); }
+    },
+  };
 }
 
 function letreiro() {
@@ -57,138 +100,128 @@ function letreiro() {
   const pinta = () => { const c = t.image.getContext('2d'); c.fillStyle = '#3a0705'; c.fillRect(0, 0, 512, 160); c.fillStyle = '#fff'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = '700 128px ' + FONTE; if ('letterSpacing' in c) c.letterSpacing = '14px'; c.fillText('NO AR', 263, 88); t.needsUpdate = true; };
   pinta(); if (document.fonts && document.fonts.load) document.fonts.load('700 128px "Bebas Neue"').then(pinta).catch(() => {});
   const face = new THREE.Mesh(new THREE.PlaneGeometry(0.44, 0.135), mat); face.position.z = 0.036; g.add(face);
-  const aro = new THREE.Mesh(new RoundedBoxGeometry(0.47, 0.16, 0.012, 2, 0.006), std({ color: 0xb8924e, metalness: 1, roughness: 0.3 })); aro.position.z = 0.028; g.add(aro);
+  const aro = new THREE.Mesh(new RoundedBoxGeometry(0.47, 0.16, 0.012, 2, 0.006), std({ color: 0x8d99a3, metalness: 1, roughness: 0.3 })); aro.position.z = 0.028; g.add(aro);
   return { g, mat, k: 0 };
 }
 
-function discoDeOuro(wood, cor) {
-  const g = new THREE.Group(), mold = new THREE.Mesh(new RoundedBoxGeometry(0.31, 0.37, 0.025, 2, 0.008), wood); mold.castShadow = true; g.add(mold);
-  const fundo = new THREE.Mesh(new THREE.PlaneGeometry(0.265, 0.325), std({ color: 0x1a2320, roughness: 0.95 })); fundo.position.z = 0.0135; g.add(fundo);
-  const t = canvasTex(256, 256), c = t.image.getContext('2d'); c.fillStyle = '#d6a23a'; c.fillRect(0, 0, 256, 256);
-  for (let r = 44; r < 126; r += 2.2) { c.strokeStyle = `rgba(${r % 9 < 3 ? '255,236,170' : '110,74,10'},${0.18 + Math.random() * 0.25})`; c.lineWidth = 1; c.beginPath(); c.arc(128, 128, r, 0, 7); c.stroke(); }
-  c.fillStyle = cor; c.beginPath(); c.arc(128, 128, 42, 0, 7); c.fill(); c.fillStyle = '#e9d9a8'; c.beginPath(); c.arc(128, 128, 5, 0, 7); c.fill();
-  const disco = new THREE.Mesh(new THREE.CircleGeometry(0.105, 48), std({ map: t, metalness: 0.95, roughness: 0.32 })); disco.position.set(0, 0.03, 0.016); g.add(disco);
-  const placa = new THREE.Mesh(new THREE.PlaneGeometry(0.11, 0.032), std({ color: 0xc9a55c, metalness: 1, roughness: 0.35 })); placa.position.set(0, -0.125, 0.016); g.add(placa);
-  return g;
+// Mostrador de frequência, de dígitos verdes, como o de um sintonizador dos anos 90.
+function frequencia() {
+  const g = new THREE.Group(), caixa = new THREE.Mesh(new RoundedBoxGeometry(0.56, 0.19, 0.07, 3, 0.02), std({ color: 0x15191a, metalness: 0.7, roughness: 0.45 })); caixa.castShadow = true; g.add(caixa);
+  const t = canvasTex(512, 160), mat = new THREE.MeshBasicMaterial({ map: t, toneMapped: false });
+  const pinta = () => { const c = t.image.getContext('2d'); c.fillStyle = '#04120c'; c.fillRect(0, 0, 512, 160); c.textBaseline = 'middle'; c.textAlign = 'left'; c.font = '700 120px ' + FONTE; if ('letterSpacing' in c) c.letterSpacing = '8px'; c.fillStyle = 'rgba(60,255,150,.09)'; c.fillText('888.8', 26, 88); c.fillStyle = '#4dff9a'; c.fillText('107.9', 26, 88); c.font = '700 40px ' + FONTE; if ('letterSpacing' in c) c.letterSpacing = '3px'; c.fillText('FM', 372, 56); c.fillStyle = '#ffb040'; c.font = '700 30px ' + FONTE; c.fillText('STEREO', 372, 108); t.needsUpdate = true; };
+  pinta(); if (document.fonts && document.fonts.load) document.fonts.load('700 120px "Bebas Neue"').then(pinta).catch(() => {});
+  const face = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.135), mat); face.position.z = 0.036; g.add(face);
+  return { g, mat };
 }
 
-// Microfone de fita num pedestal: corpo em pílula com grade, garfo e a plaquinha da emissora em cima.
+// Microfone de locutor: cilindro com espuma, garfo e braço articulado de molas que entra pelo lado da tela.
 function microfone() {
-  const g = new THREE.Group(), cromo = std({ color: 0xc3c9ca, metalness: 1, roughness: 0.24 }), preto = std({ color: 0x121516, metalness: 0.6, roughness: 0.5 });
-  const t = canvasTex(64, 128), c = t.image.getContext('2d'); c.fillStyle = '#9aa0a1'; c.fillRect(0, 0, 64, 128); c.fillStyle = '#1d2122'; for (let y = 3; y < 128; y += 8) c.fillRect(0, y, 64, 4.2);
-  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(1, 2.2);
-  const corpo = new THREE.Group(); corpo.scale.z = 0.7; g.add(corpo);
-  const grade = new THREE.Mesh(new THREE.CapsuleGeometry(0.05, 0.085, 10, 28), std({ map: t, metalness: 0.9, roughness: 0.35 })); grade.castShadow = true; corpo.add(grade);
-  for (const y of [-0.047, 0, 0.047]) { const a = new THREE.Mesh(new THREE.TorusGeometry(0.0508, 0.0042, 8, 40), cromo); a.rotation.x = Math.PI / 2; a.position.y = y; corpo.add(a); }
-  for (const s of [-1, 1]) { const col = new THREE.Mesh(new THREE.BoxGeometry(0.007, 0.15, 0.012), cromo); col.position.set(0, 0, s * 0.0505); corpo.add(col); }
-  const pe = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.022, 0.05, 20), preto); pe.position.y = -0.112; g.add(pe);
-  const garfo = new THREE.Mesh(new THREE.TorusGeometry(0.074, 0.0058, 8, 28, Math.PI), cromo); garfo.rotation.z = Math.PI; garfo.position.y = 0.0; g.add(garfo);
-  for (const s of [-1, 1]) { const pino = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.009, 0.014, 12), preto); pino.rotation.z = Math.PI / 2; pino.position.set(s * 0.066, 0, 0); g.add(pino); }
-  const haste = new THREE.Mesh(new THREE.CylinderGeometry(0.0085, 0.0085, 0.11, 12), cromo); haste.position.y = -0.128; g.add(haste);
-  const luva = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.045, 16), std({ color: 0xb8924e, metalness: 1, roughness: 0.3 })); luva.position.y = -0.2; g.add(luva);
-  const tubo = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, 3, 12), cromo); tubo.position.y = -1.72; tubo.castShadow = true; g.add(tubo);
-  // plaquinha da emissora
-  const pt = canvasTex(256, 80), pc = pt.image.getContext('2d'); pc.fillStyle = '#101314'; pc.fillRect(0, 0, 256, 80); pc.strokeStyle = '#c9a55c'; pc.lineWidth = 5; pc.strokeRect(5, 5, 246, 70); pc.fillStyle = '#e9c987'; pc.textAlign = 'center'; pc.textBaseline = 'middle'; pc.font = '700 54px ' + FONTE; if ('letterSpacing' in pc) pc.letterSpacing = '8px'; pc.fillText('BRAINS', 132, 44);
-  const placa = new THREE.Mesh(new RoundedBoxGeometry(0.1, 0.032, 0.014, 2, 0.004), [preto, preto, preto, preto, std({ map: pt, metalness: 0.5, roughness: 0.45 }), preto]); placa.position.y = 0.115; g.add(placa);
-  g.rotation.y = 0.35; g.scale.setScalar(1.25); return g;
+  const g = new THREE.Group(), preto = std({ color: 0x15181b, metalness: 0.7, roughness: 0.42 }), cromo = std({ color: 0xc3c9ca, metalness: 1, roughness: 0.24 });
+  const cab = new THREE.Group(); cab.rotation.z = -1.05; g.add(cab);
+  const esp = new THREE.Mesh(new THREE.CapsuleGeometry(0.052, 0.06, 8, 20), std({ color: 0x23262b, roughness: 1, metalness: 0 })); esp.position.y = 0.075; esp.castShadow = true; cab.add(esp);
+  const corpo = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.036, 0.15, 24), preto); corpo.position.y = -0.045; corpo.castShadow = true; cab.add(corpo);
+  for (const y of [0.012, -0.11]) { const a = new THREE.Mesh(new THREE.TorusGeometry(0.037, 0.004, 8, 28), cromo); a.rotation.x = Math.PI / 2; a.position.y = y; cab.add(a); }
+  const led = new THREE.Mesh(new THREE.SphereGeometry(0.006, 10, 8), luz(1.8, 0.2, 0.15)); led.position.set(0, -0.02, 0.037); cab.add(led);
+  // braço: dois segmentos de barra dupla com mola, subindo para fora da tela
+  const seg = (x0, y0, x1, y1) => { const d = Math.hypot(x1 - x0, y1 - y0), a = Math.atan2(y1 - y0, x1 - x0), s = new THREE.Group(); s.position.set((x0 + x1) / 2, (y0 + y1) / 2, -0.03); s.rotation.z = a; for (const o of [-0.011, 0.011]) { const b = new THREE.Mesh(new THREE.BoxGeometry(d, 0.007, 0.012), preto); b.position.y = o; b.castShadow = true; s.add(b); } const mola = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, d * 0.55, 8), cromo); mola.rotation.z = Math.PI / 2; mola.position.y = 0.024; s.add(mola); g.add(s); const j = new THREE.Mesh(new THREE.CylinderGeometry(0.017, 0.017, 0.03, 14), cromo); j.rotation.x = Math.PI / 2; j.position.set(x1, y1, -0.03); g.add(j); };
+  seg(-0.03, -0.09, -0.3, 0.32); seg(-0.3, 0.32, -0.95, 0.12);
+  g.scale.setScalar(1.15); return { g, led };
 }
 
-// Bastidor: válvulas em cima, gravador de rolo, dois medidores, botões e a tela do alto-falante.
-function bastidor(wood) {
-  const g = new THREE.Group(), crespo = std({ color: 0x1a1f1e, metalness: 0.55, roughness: 0.7 }), painel = std({ color: 0x2c3331, metalness: 0.7, roughness: 0.5 }), baq = std({ color: 0x17110d, metalness: 0.2, roughness: 0.35 }), cromo = std({ color: 0xc3c9ca, metalness: 1, roughness: 0.25 });
-  const corpo = new THREE.Mesh(new RoundedBoxGeometry(0.4, 3.2, 0.3, 2, 0.012), crespo); corpo.position.y = -1.6; corpo.castShadow = corpo.receiveShadow = true; g.add(corpo);
-  for (const s of [-1, 1]) { const l = new THREE.Mesh(new RoundedBoxGeometry(0.024, 3.2, 0.31, 1, 0.006), wood); l.position.set(s * 0.21, -1.6, 0); l.castShadow = true; g.add(l); }
-  const chapa = (y, h) => { const m = new THREE.Mesh(new RoundedBoxGeometry(0.36, h, 0.012, 2, 0.005), painel); m.position.set(0, y, 0.152); g.add(m); for (const sx of [-1, 1]) for (const sy of [-1, 1]) { const p = new THREE.Mesh(new THREE.CylinderGeometry(0.0045, 0.0045, 0.004, 8), cromo); p.rotation.x = Math.PI / 2; p.position.set(sx * 0.168, y + sy * (h / 2 - 0.012), 0.16); g.add(p); } };
-  // válvulas
-  const valvulas = [], vidro = std({ color: 0xffd9a0, transparent: true, opacity: 0.22, roughness: 0.05, metalness: 0.3, depthWrite: false });
-  [-0.13, -0.065, 0.0, 0.065].forEach((x, i) => {
-    const h = i % 2 ? 0.05 : 0.07, soq = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.022, 0.016, 16), baq); soq.position.set(x, 0.008, 0.03); g.add(soq);
-    const bulbo = new THREE.Mesh(new THREE.CapsuleGeometry(0.0175, h, 6, 16), vidro); bulbo.position.set(x, 0.016 + h / 2 + 0.016, 0.03); g.add(bulbo);
-    const placa = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.009, h * 0.8, 10), std({ color: 0x565c5c, metalness: 0.9, roughness: 0.5 })); placa.position.copy(bulbo.position); g.add(placa);
-    const fil = new THREE.Mesh(new THREE.CylinderGeometry(0.0115, 0.0115, h * 0.34, 10), luz(1, 0.4, 0.1)); fil.position.set(x, 0.03, 0.03); g.add(fil); valvulas.push(fil);
-  });
-  const trafo = new THREE.Mesh(new RoundedBoxGeometry(0.07, 0.075, 0.09, 2, 0.008), crespo); trafo.position.set(0.14, 0.038, 0.02); trafo.castShadow = true; g.add(trafo);
-  const brilho = new THREE.PointLight(0xff8a3a, 0, 1.1, 1.8); brilho.position.set(-0.03, 0.09, 0.12); g.add(brilho);
-  // gravador de rolo
-  chapa(-0.155, 0.27);
-  const rt = canvasTex(256, 256), rc = rt.image.getContext('2d'); rc.clearRect(0, 0, 256, 256); rc.fillStyle = '#cfd4d4'; rc.beginPath(); rc.arc(128, 128, 126, 0, 7); rc.fill();
-  rc.globalCompositeOperation = 'destination-out'; for (let i = 0; i < 3; i++) { const a = i * 2.094 + 0.5; rc.beginPath(); rc.arc(128 + Math.cos(a) * 72, 128 + Math.sin(a) * 72, 34, 0, 7); rc.fill(); }
-  rc.globalCompositeOperation = 'source-over'; rc.fillStyle = '#8d9494'; rc.beginPath(); rc.arc(128, 128, 30, 0, 7); rc.fill(); rc.fillStyle = '#2a2e2e'; for (let i = 0; i < 3; i++) { const a = i * 2.094; rc.beginPath(); rc.arc(128 + Math.cos(a) * 15, 128 + Math.sin(a) * 15, 5, 0, 7); rc.fill(); }
-  const flange = std({ map: rt, metalness: 0.9, roughness: 0.3, alphaTest: 0.5, side: THREE.DoubleSide }), fita = std({ color: 0x3a2416, roughness: 0.5, metalness: 0.1 });
-  const rolos = [-0.092, 0.092].map((x, i) => { const r = new THREE.Group(); r.position.set(x, -0.105, 0.172); const pk = new THREE.Mesh(new THREE.CylinderGeometry(i ? 0.044 : 0.062, i ? 0.044 : 0.062, 0.008, 32), fita); pk.rotation.x = Math.PI / 2; r.add(pk); const f = new THREE.Mesh(new THREE.CircleGeometry(0.078, 40), flange); f.position.z = 0.006; r.add(f); g.add(r); return r; });
-  const cab = new THREE.Mesh(new RoundedBoxGeometry(0.11, 0.05, 0.03, 2, 0.008), cromo); cab.position.set(0, -0.235, 0.17); g.add(cab);
-  for (const s of [-1, 1]) { const guia = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.022, 12), cromo); guia.rotation.x = Math.PI / 2; guia.position.set(s * 0.09, -0.215, 0.172); g.add(guia); }
-  // medidores
-  chapa(-0.4, 0.17);
-  const vt = canvasTex(256, 168), vc = vt.image.getContext('2d'); vc.fillStyle = '#efe2bd'; vc.fillRect(0, 0, 256, 168); vc.strokeStyle = '#1c1a14'; vc.lineWidth = 4; vc.beginPath(); vc.arc(128, 190, 130, Math.PI * 1.22, Math.PI * 1.6); vc.stroke(); vc.strokeStyle = '#c22a1c'; vc.lineWidth = 7; vc.beginPath(); vc.arc(128, 190, 130, Math.PI * 1.6, Math.PI * 1.78); vc.stroke();
-  vc.fillStyle = '#1c1a14'; for (let i = 0; i <= 8; i++) { const a = Math.PI * (1.22 + i * 0.07); vc.save(); vc.translate(128 + Math.cos(a) * 130, 190 + Math.sin(a) * 130); vc.rotate(a + Math.PI / 2); vc.fillRect(-1.5, -14, 3, 14); vc.restore(); } vc.font = '700 30px ' + FONTE; vc.textAlign = 'center'; vc.fillText('VU', 128, 138);
-  const vu = [-0.088, 0.088].map((x) => {
-    const mold = new THREE.Mesh(new RoundedBoxGeometry(0.15, 0.105, 0.02, 2, 0.008), baq); mold.position.set(x, -0.4, 0.162); g.add(mold);
-    const face = new THREE.Mesh(new THREE.PlaneGeometry(0.132, 0.087), new THREE.MeshBasicMaterial({ map: vt, toneMapped: false })); face.position.set(x, -0.4, 0.1725); g.add(face);
-    const eixo = new THREE.Group(); eixo.position.set(x, -0.452, 0.174); const n = new THREE.Mesh(new THREE.BoxGeometry(0.002, 0.082, 0.001), new THREE.MeshBasicMaterial({ color: 0x15130e })); n.position.y = 0.041; eixo.add(n); g.add(eixo);
-    return { eixo, face, a: 0 };
-  });
-  // botões e luzes-piloto
-  chapa(-0.575, 0.13);
-  for (let i = 0; i < 4; i++) { const b = new THREE.Mesh(new THREE.CylinderGeometry(0.021, 0.024, 0.022, 24), baq); b.rotation.x = Math.PI / 2; b.position.set(-0.118 + i * 0.062, -0.585, 0.168); g.add(b); const risco = new THREE.Mesh(new THREE.BoxGeometry(0.003, 0.016, 0.002), luz(0.9, 0.85, 0.7)); risco.position.set(-0.118 + i * 0.062 + Math.sin(i * 1.7) * 0.008, -0.578, 0.18); g.add(risco); }
-  const pilotos = [[0.125, -0.56, 1.6, 0.25, 0.12], [0.125, -0.605, 1.5, 0.95, 0.3]].map(([x, y, r, gg, b]) => { const m = new THREE.Mesh(new THREE.SphereGeometry(0.0095, 12, 10), luz(r, gg, b)); m.position.set(x, y, 0.163); g.add(m); return { m, cor: [r, gg, b] }; });
-  // tela do alto-falante
-  const tt = canvasTex(64, 64), tc = tt.image.getContext('2d'); tc.fillStyle = '#6b5a3c'; tc.fillRect(0, 0, 64, 64); for (let i = 0; i < 64; i += 4) { tc.fillStyle = 'rgba(30,22,10,.5)'; tc.fillRect(i, 0, 1.6, 64); tc.fillRect(0, i, 64, 1.6); }
-  tt.wrapS = tt.wrapT = THREE.RepeatWrapping; tt.repeat.set(7, 12);
-  const tela = new THREE.Mesh(new THREE.PlaneGeometry(0.32, 0.62), std({ map: tt, roughness: 0.95 })); tela.position.set(0, -1.0, 0.152); g.add(tela);
-  for (const y of [-0.685, -1.315]) { const f = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.01, 0.01), std({ color: 0xb8924e, metalness: 1, roughness: 0.32 })); f.position.set(0, y, 0.155); g.add(f); }
+// Bastidor de som: caixa monitora em cima, toca-fitas duplo, CD, equalizador gráfico e amplificador com barras de LED.
+function bastidor() {
+  const g = new THREE.Group(), preto = std({ color: 0x14171a, metalness: 0.6, roughness: 0.55 }), painel = std({ color: 0x23272c, metalness: 0.8, roughness: 0.42 }), cromo = std({ color: 0xc3c9ca, metalness: 1, roughness: 0.25 }), botao = std({ color: 0x0c0d0f, metalness: 0.3, roughness: 0.4 });
+  const corpo = new THREE.Mesh(new RoundedBoxGeometry(0.42, 3.2, 0.3, 2, 0.012), preto); corpo.position.y = -1.6; corpo.castShadow = corpo.receiveShadow = true; g.add(corpo);
+  const face = (y, h) => { const m = new THREE.Mesh(new RoundedBoxGeometry(0.4, h, 0.012, 2, 0.004), painel); m.position.set(0, y, 0.152); g.add(m); for (const sx of [-1, 1]) for (const sy of [-1, 1]) { const p = new THREE.Mesh(new THREE.CylinderGeometry(0.0045, 0.0045, 0.004, 8), cromo); p.rotation.x = Math.PI / 2; p.position.set(sx * 0.188, y + sy * (h / 2 - 0.012), 0.16); g.add(p); } };
+  // caixa monitora
+  const caixa = new THREE.Mesh(new RoundedBoxGeometry(0.3, 0.36, 0.24, 3, 0.02), std({ color: 0x1b1e22, roughness: 0.75, metalness: 0.1 })); caixa.position.set(-0.02, 0.18, 0.01); caixa.castShadow = true; g.add(caixa);
+  const aroW = new THREE.Mesh(new THREE.TorusGeometry(0.095, 0.011, 10, 36), botao); aroW.position.set(-0.02, 0.13, 0.131); g.add(aroW);
+  const cone = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.035, 36, 1, true), std({ color: 0xe9e6dc, roughness: 0.8, side: THREE.DoubleSide })); cone.rotation.x = -Math.PI / 2; cone.position.set(-0.02, 0.13, 0.118); g.add(cone);
+  const calota = new THREE.Mesh(new THREE.SphereGeometry(0.028, 20, 12), botao); calota.scale.z = 0.5; calota.position.set(-0.02, 0.13, 0.104); g.add(calota);
+  const tw = new THREE.Mesh(new THREE.SphereGeometry(0.022, 18, 10), std({ color: 0x8d99a3, metalness: 1, roughness: 0.3 })); tw.scale.z = 0.5; tw.position.set(-0.02, 0.295, 0.128); g.add(tw);
+  const aroT = new THREE.Mesh(new THREE.TorusGeometry(0.032, 0.006, 8, 24), botao); aroT.position.set(-0.02, 0.295, 0.131); g.add(aroT);
+  const piloto = new THREE.Mesh(new THREE.SphereGeometry(0.006, 10, 8), luz(0.3, 1.6, 0.6)); piloto.position.set(0.1, 0.03, 0.131); g.add(piloto);
+  // toca-fitas duplo
+  face(-0.095, 0.17);
+  const fitas = [];
+  for (const x of [-0.1, 0.1]) {
+    const vid = new THREE.Mesh(new RoundedBoxGeometry(0.15, 0.085, 0.006, 2, 0.006), std({ color: 0x07090b, metalness: 0.4, roughness: 0.15 })); vid.position.set(x, -0.08, 0.16); g.add(vid);
+    const k7 = new THREE.Mesh(new THREE.PlaneGeometry(0.12, 0.062), std({ color: x < 0 ? 0xe8d8a0 : 0xd9dde0, roughness: 0.6 })); k7.position.set(x, -0.08, 0.1635); g.add(k7);
+    for (const dx of [-0.03, 0.03]) { const c = new THREE.Group(); c.position.set(x + dx, -0.082, 0.1645); c.add(new THREE.Mesh(new THREE.CircleGeometry(0.017, 20), new THREE.MeshBasicMaterial({ color: 0x1a120c }))); for (let i = 0; i < 6; i++) { const dente = new THREE.Mesh(new THREE.PlaneGeometry(0.004, 0.008), new THREE.MeshBasicMaterial({ color: 0xe8e8e0 })); dente.position.set(Math.cos(i * 1.047) * 0.008, Math.sin(i * 1.047) * 0.008, 0.0005); dente.rotation.z = i * 1.047 + Math.PI / 2; c.add(dente); } g.add(c); if (x < 0) fitas.push(c); }
+  }
+  for (let i = 0; i < 6; i++) { const b = new THREE.Mesh(new RoundedBoxGeometry(0.024, 0.014, 0.012, 1, 0.003), i === 2 ? std({ color: 0xb3261c, roughness: 0.4 }) : cromo); b.position.set(-0.075 + i * 0.03, -0.158, 0.162); g.add(b); }
+  // CD
+  face(-0.25, 0.1);
+  const gaveta = new THREE.Mesh(new RoundedBoxGeometry(0.17, 0.018, 0.01, 1, 0.003), botao); gaveta.position.set(-0.095, -0.235, 0.16); g.add(gaveta);
+  const ct = canvasTex(256, 86), cc = ct.image.getContext('2d'); cc.fillStyle = '#03140d'; cc.fillRect(0, 0, 256, 86); cc.fillStyle = '#45f0a0'; cc.font = '700 60px ' + FONTE; cc.textBaseline = 'middle'; cc.fillText('07  3:41', 14, 48); cc.fillStyle = '#ffb040'; cc.font = '700 26px ' + FONTE; cc.fillText('CD', 210, 26);
+  const cd = new THREE.Mesh(new THREE.PlaneGeometry(0.15, 0.05), new THREE.MeshBasicMaterial({ map: ct, toneMapped: false })); cd.position.set(0.1, -0.24, 0.1595); g.add(cd);
+  for (let i = 0; i < 5; i++) { const b = new THREE.Mesh(new THREE.CylinderGeometry(0.007, 0.007, 0.008, 12), cromo); b.rotation.x = Math.PI / 2; b.position.set(-0.16 + i * 0.03, -0.275, 0.162); g.add(b); }
+  // equalizador gráfico: trilhos e cursores com ponta acesa
+  face(-0.385, 0.15);
+  for (let i = 0; i < 10; i++) { const x = -0.158 + i * 0.035, y = -0.385 + Math.sin(i * 0.7 + 0.4) * 0.03, tr = new THREE.Mesh(new THREE.BoxGeometry(0.004, 0.1, 0.002), botao); tr.position.set(x, -0.385, 0.159); g.add(tr); const k = new THREE.Mesh(new RoundedBoxGeometry(0.018, 0.01, 0.012, 1, 0.003), cromo); k.position.set(x, y, 0.164); g.add(k); const p = new THREE.Mesh(new THREE.PlaneGeometry(0.006, 0.004), luz(1.6, 0.3, 0.2)); p.position.set(x, y, 0.1705); g.add(p); }
+  // amplificador: duas barras de LED deitadas
+  face(-0.535, 0.12);
+  const N = 14, leds = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.0155, 0.022), new THREE.MeshBasicMaterial({ toneMapped: false }), N * 2), m4 = new THREE.Matrix4();
+  for (let c = 0; c < 2; c++) for (let i = 0; i < N; i++) { m4.makeTranslation(-0.165 + i * 0.0195, -0.512 - c * 0.034, 0.1595); leds.setMatrixAt(c * N + i, m4); leds.setColorAt(c * N + i, new THREE.Color(0, 0, 0)); } g.add(leds);
+  const vol = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.033, 0.024, 28), cromo); vol.rotation.x = Math.PI / 2; vol.position.set(0.145, -0.53, 0.168); g.add(vol);
+  // grade de ventilação
+  for (let i = 0; i < 9; i++) { const f = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.006, 0.004), botao); f.position.set(0, -0.64 - i * 0.022, 0.153); g.add(f); }
   g.rotation.y = -0.22;
-  return { g, valvulas, brilho, rolos, vu, pilotos };
+  return { g, fitas, leds, N, cone, piloto, cd, a: [0, 0], cor: new THREE.Color() };
 }
 
-// Dial de sintonia na testeira do móvel: vidro âmbar aceso por trás, escala e um ponteiro vermelho.
-function dial() {
-  const g = new THREE.Group(), t = canvasTex(1024, 64), mat = new THREE.MeshBasicMaterial({ map: t, toneMapped: false });
-  const pinta = () => {
-    const c = t.image.getContext('2d'), gr = c.createLinearGradient(0, 0, 0, 64); gr.addColorStop(0, '#f6cf85'); gr.addColorStop(1, '#d99a3e'); c.fillStyle = gr; c.fillRect(0, 0, 1024, 64);
-    c.fillStyle = '#2a1a08'; for (let i = 0; i <= 100; i++) { const x = 30 + i * 9.64, alto = i % 10 === 0 ? 20 : i % 5 === 0 ? 14 : 8; c.fillRect(x - (i % 10 === 0 ? 1.5 : 0.8), 6, i % 10 === 0 ? 3 : 1.6, alto); }
-    c.font = '700 26px ' + FONTE; c.textAlign = 'center'; c.textBaseline = 'alphabetic'; ['55', '60', '70', '80', '90', '100', '110', '120', '140', '160', 'kHz'].forEach((s, i) => c.fillText(s, 30 + i * 96.4, 56));
-    t.needsUpdate = true;
-  };
-  pinta(); if (document.fonts && document.fonts.load) document.fonts.load('700 26px "Bebas Neue"').then(pinta).catch(() => {});
-  const vidro = new THREE.Mesh(new THREE.PlaneGeometry(1, 0.05), mat); g.add(vidro);
-  const agulha = new THREE.Mesh(new THREE.BoxGeometry(0.004, 0.052, 0.003), luz(1.7, 0.16, 0.1)); agulha.position.z = 0.003; g.add(agulha);
-  return { g, mat, agulha, vidro, larg: 1 };
+// Analisador de espectro na testeira do móvel: colunas de LED verdes, amarelas e vermelhas.
+function espectro() {
+  const COL = 44, LIN = 5, g = new THREE.Group(), leds = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ toneMapped: false }), COL * LIN), m4 = new THREE.Matrix4();
+  for (let i = 0; i < COL * LIN; i++) leds.setColorAt(i, new THREE.Color(0, 0, 0)); leds.frustumCulled = false; g.add(leds);
+  return { g, leds, COL, LIN, nv: new Float32Array(COL), cor: new THREE.Color(), APAGA: [0.035, 0.06, 0.05], CORES: [[0.2, 1.5, 0.55], [0.2, 1.5, 0.55], [0.25, 1.5, 0.5], [1.6, 1.25, 0.2], [1.8, 0.3, 0.2]],
+    medida(larg) { const passo = larg / COL; for (let c = 0; c < COL; c++) for (let l = 0; l < LIN; l++) { m4.makeScale(passo * 0.72, 0.0078, 1); m4.setPosition((c - (COL - 1) / 2) * passo, (l - (LIN - 1) / 2) * 0.0108, 0); leds.setMatrixAt(c * LIN + l, m4); } leds.instanceMatrix.needsUpdate = true; } };
 }
 
-export function createStudio(wood) {
-  const group = new THREE.Group(), muro = parede(wood); group.add(muro);
-  const cortinas = [cortina(-1), cortina(1)]; for (const c of cortinas) group.add(c);
+export function createStudio() {
+  const group = new THREE.Group(), muro = parede(); group.add(muro.g);
+  const vidro = janela(); group.add(vidro.g);
+  const paineis = [-1, 1].map((s) => { const t = espuma(); t.repeat.set(3, 5); const m = new THREE.Mesh(new RoundedBoxGeometry(0.62, 1.05, 0.05, 1, 0.01), std({ map: t, roughness: 1, color: 0xb9bcc4 })); m.userData.lado = s; m.receiveShadow = true; group.add(m); return m; });
   const noAr = letreiro(); group.add(noAr.g);
-  const discos = [discoDeOuro(wood, '#7a1b16'), discoDeOuro(wood, '#1d3b4a')]; for (const d of discos) group.add(d);
-  const mic = microfone(); group.add(mic);
-  const rack = bastidor(wood); group.add(rack.g);
-  const d = dial(); group.add(d.g);
+  const freq = frequencia(); group.add(freq.g);
+  const mic = microfone(); group.add(mic.g);
+  const rack = bastidor(); group.add(rack.g);
+  const eq = espectro(); group.add(eq.g);
   return {
     group,
-    // edge: meia largura do móvel; top: topo da primeira fileira; beamY: testeira; bottom: pé do móvel; slack: sobra de tela ao lado do móvel
-    layout({ edge, top, beamY, bottom, slack, dist, big, wideRow }) {
-      muro.position.y = bottom + 0.78;
-      const borda = (edge + 0.12 + Math.max(0, slack)) * (1 + 0.83 / Math.max(2, dist));
-      for (const c of cortinas) { c.position.set(c.userData.lado * (borda + 0.42), bottom + 1, -0.8); c.visible = slack > 0.05; }
+    // edge: meia largura do móvel; top: topo da primeira fileira; beamY: testeira; bottom: pé do móvel; chao: a prateleira mais baixa dos potes; slack: sobra de tela ao lado do móvel
+    layout({ edge, top, beamY, bottom, chao, slack, big, wideRow }) {
+      muro.g.position.y = bottom + 0.9;
+      const alto = Math.max(0.3, beamY - 0.1 - (chao + 0.07)); vidro.g.visible = !big; vidro.g.position.set(0, chao + 0.07 + alto / 2, -0.9); vidro.medida(wideRow + 0.5, alto);
+      paineis.forEach((p) => { p.visible = !big && slack > 0.2; p.position.set(p.userData.lado * (edge + 0.78), top - 0.25, -0.92); });
       const folga = !big && wideRow > 2.3;
       noAr.g.visible = folga; noAr.g.position.set(-(edge - 0.3), beamY + 0.3, -0.9);
-      discos.forEach((x, i) => { x.visible = folga; x.position.set(edge - 0.2 - i * 0.38, beamY + 0.3 - i * 0.03, -0.92); x.rotation.z = i ? 0.02 : -0.015; });
-      mic.visible = !big && slack > 0.24; mic.position.set(-(edge + 0.14 + slack * 0.5), top - 0.72, 0.12);
-      rack.g.visible = !big && slack > 0.2; rack.g.scale.setScalar(0.8); rack.g.position.set(edge + 0.1 + 0.17 + Math.max(0, slack - 0.3) * 0.5, top - 0.42, -0.12);
-      d.g.visible = !big; d.larg = Math.max(0.6, wideRow - 0.36); d.vidro.scale.x = d.larg; d.g.position.set(0, beamY, 0.3145);
+      freq.g.visible = folga; freq.g.position.set(edge - 0.33, beamY + 0.3, -0.9);
+      mic.g.visible = !big && slack > 0.24; mic.g.position.set(-(edge + 0.12 + slack * 0.42), top - 0.82, 0.14);
+      rack.g.visible = !big && slack > 0.2; rack.g.scale.setScalar(0.8); rack.g.position.set(edge + 0.1 + 0.18 + Math.max(0, slack - 0.3) * 0.5, top - 0.62, -0.12);
+      eq.g.visible = !big; eq.medida(Math.max(0.6, wideRow - 0.4)); eq.g.position.set(0, beamY, 0.3145);
     },
-    // nivel: a voz mais alta da sala (0..1); musica: rádio tocando; ar: programa no ar; chamada: há gente na sala; k: o quanto a sala está acesa
-    get rack() { return rack.g.visible; },
-    update(t, dt, { nivel = 0, musica = false, ar = false, chamada = false, k = 1 }) {
-      noAr.k += ((ar ? 1 : 0) - noAr.k) * Math.min(1, dt * 6); const pisca = ar ? 0.93 + 0.07 * Math.sin(t * 31) : 1, e = noAr.k * pisca; noAr.mat.color.setRGB(0.2 + 2.3 * e, 0.035 + 0.5 * e, 0.03 + 0.34 * e);
-      const quente = chamada ? 0.45 + 0.55 * Math.min(1, nivel * 1.4) : 0.16;
-      rack.valvulas.forEach((v, i) => { const f = quente * (0.9 + 0.1 * Math.sin(t * (7 + i * 1.3) + i)); v.material.color.setRGB(2.4 * f, 0.9 * f, 0.22 * f); }); rack.brilho.intensity = quente * 0.5;
-      rack.vu.forEach((v, i) => { const want = chamada ? Math.min(1, nivel * (i ? 0.9 : 1.05) + (musica ? 0.2 + Math.abs(Math.sin(t * 5.1 + i * 1.7)) * 0.22 : 0)) : 0; v.a += (want - v.a) * Math.min(1, dt * (want > v.a ? 13 : 4.5)); v.eixo.rotation.z = 0.72 - v.a * 1.4; v.face.material.color.setScalar(chamada ? 1.05 : 0.3); });
-      const gira = musica && chamada ? 2.4 : 0; rack.rolos[0].rotation.z -= gira * dt; rack.rolos[1].rotation.z -= gira * dt * 1.35;
-      rack.pilotos.forEach((p, i) => { const f = chamada ? (i ? 1 : ar ? 0.6 + 0.4 * Math.sin(t * 6) : 0.12) : 0.1; p.m.material.color.setRGB(p.cor[0] * f, p.cor[1] * f, p.cor[2] * f); });
-      const b = (chamada ? 1.12 : 0.4) * (0.75 + 0.25 * k); d.mat.color.setRGB(b, b * 0.94, b * 0.8);
-      d.agulha.position.x = d.larg * 0.44 * (Math.sin(t * 0.045) * 0.75 + Math.sin(t * 0.017 + 2) * 0.25 + (musica ? Math.sin(t * 0.9) * 0.02 : 0));
+    // nivel: a voz mais alta da sala (0..1); musica: rádio tocando; ar: programa no ar; chamada: há gente na sala; dia: 0 noite, 1 dia claro
+    update(t, dt, { nivel = 0, musica = false, ar = false, chamada = false, dia = 0.5 }) {
+      noAr.k += ((ar ? 1 : 0) - noAr.k) * Math.min(1, dt * 6); const e = noAr.k * (ar ? 0.93 + 0.07 * Math.sin(t * 31) : 1); noAr.mat.color.setRGB(0.2 + 2.3 * e, 0.035 + 0.5 * e, 0.03 + 0.34 * e);
+      vidro.anda(t, dia);
+      const som = chamada ? Math.min(1, nivel * 1.25 + (musica ? 0.22 + Math.abs(Math.sin(t * 5.1)) * 0.2 : 0)) : 0;
+      // espectro: cada coluna sobe depressa e cai devagar; parado, uma onda baixa passeia
+      for (let c = 0; c < eq.COL; c++) {
+        const forma = 0.3 + 0.7 * Math.abs(Math.sin(t * 3.3 + c * 0.83) * Math.sin(t * 1.9 + c * 0.29)), graves = 1 - 0.45 * c / eq.COL;
+        const quer = chamada ? Math.max(som * forma * graves * 1.25, 0.1 + 0.08 * Math.sin(t * 1.2 + c * 0.35)) : 0.06 + 0.1 * Math.max(0, Math.sin(t * 0.8 + c * 0.3));
+        eq.nv[c] += (quer - eq.nv[c]) * Math.min(1, dt * (quer > eq.nv[c] ? 22 : 5));
+        for (let l = 0; l < eq.LIN; l++) { const k = eq.nv[c] * eq.LIN > l + 0.35 ? eq.CORES[l] : eq.APAGA; eq.leds.setColorAt(c * eq.LIN + l, eq.cor.setRGB(k[0], k[1], k[2])); }
+      }
+      eq.leds.instanceColor.needsUpdate = true;
+      // bastidor
+      for (let c = 0; c < 2; c++) { const quer = Math.min(1, som * (c ? 0.92 : 1.05)); rack.a[c] += (quer - rack.a[c]) * Math.min(1, dt * (quer > rack.a[c] ? 16 : 4)); for (let i = 0; i < rack.N; i++) { const on = chamada && rack.a[c] * rack.N > i + 0.3; if (on) rack.cor.setRGB(i > 10 ? 1.8 : i > 8 ? 1.6 : 0.2, i > 10 ? 0.3 : i > 8 ? 1.25 : 1.5, i > 8 ? 0.2 : 0.55); else rack.cor.setRGB(0.03, 0.05, 0.045); rack.leds.setColorAt(c * rack.N + i, rack.cor); } }
+      rack.leds.instanceColor.needsUpdate = true;
+      const gira = musica && chamada ? 3.2 : 0; for (const f of rack.fitas) f.rotation.z -= gira * dt;
+      rack.cone.position.z = 0.118 + rack.a[0] * 0.006 * Math.sin(t * 48); rack.cd.material.color.setScalar(chamada ? 1.2 : 0.35);
+      rack.piloto.material.color.setRGB(0.3, chamada ? 1.6 : 0.3, 0.6); mic.led.material.color.setRGB(chamada ? 1.8 : 0.25, 0.2, 0.15);
+      freq.mat.color.setScalar(chamada ? 1.25 : 0.5);
+      muro.manchas[0].material.opacity = 0.8 + 0.2 * Math.sin(t * 0.21); muro.manchas[1].material.opacity = 0.8 + 0.2 * Math.sin(t * 0.17 + 2);
     },
   };
 }

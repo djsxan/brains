@@ -1,6 +1,6 @@
 # Brains
 
-Chamadas de voz em que cada pessoa é uma cabeça num pote, num móvel de rádio antigo dentro de um estúdio de rádio dos anos 50. A boca de cada cabeça segue a voz da pessoa; a câmera, se ligada, move a cabeça e os olhos. Dá para transformar a conversa num programa de TV, com cortes de câmera, vinhetas e intervalo.
+Chamadas de voz em que cada pessoa é uma cabeça num pote, numa estante dentro de uma rádio pirata do futuro. A boca de cada cabeça segue a voz da pessoa; a câmera, se ligada, move a cabeça e os olhos. Dá para transformar a conversa num programa de TV, com cortes de câmera, vinhetas e intervalo.
 
 **Abrir:** https://djsxan.github.io/brains/ (Chrome ou Edge)
 
@@ -20,7 +20,7 @@ Quem sai continua na prateleira, dormindo. O pote junta poeira depois de 3 dias 
 - A chamada (voz, tela, chat, música) vem do Brainstorm Telepatia: ligação direta entre os aparelhos por WebRTC, com o encontro inicial por servidores MQTT públicos e mensagens cifradas. Não há servidor próprio.
 - `js/presence.js`: quem está na chamada e quem está falando, para a prateleira aparecer também na tela de entrada.
 - `js/cena.js`: a cena. Potes, cabeças (a boca vem do som de cada pessoa, medido no próprio aparelho), objetos da bancada, arrumação das prateleiras, o diretor de cortes do programa e a leitura do rosto pela câmera (MediaPipe Face Landmarker).
-- `js/estudio.js`: a sala. Parede de placas acústicas e lambri, cortinas, letreiro NO AR, discos de ouro, microfone de fita e o bastidor com válvulas, rolos e medidores, que seguem a voz e a música. A floresta de `cenario.js` continua no código, mas não é mais desenhada.
+- `js/estudio.js`: a sala, uma rádio pirata do futuro. Parede de chapa de metal com tubulação, janela para uma cidade futurista (desenho próprio), espuma acústica, letreiro NO AR, microfone de locutor e um bastidor de som dos anos 80/90; os LEDs seguem a voz e as fitas giram com a música. A floresta de `cenario.js` continua no código, mas não é mais desenhada.
 - `js/cenario.js`: o que dá o clima. A floresta é um vale em 3D (rio em degraus, árvores, paredões, vaga-lumes) filmado pela mesma câmera numa imagem pequena e desfocado, e segue a hora do dia de quem assiste. Também ficam aqui o líquido e o vidro dos potes, o letreiro de neon, as plantas e o acabamento da imagem (brilho, cor, grão).
 - O tempo lá fora também muda: em alguns períodos chove, com gotas escorrendo no vidro. Sai da data e da hora, então todos veem o mesmo. No console, `Telepatia.cena.debug.rain = 1` força a chuva e `debug.hour = 21` força a hora.
 - `js/rosto.js`: o rosto. Formas da boca tiradas da voz (ressonâncias F1 e F2, lábios fechados, chiado), leitura da câmera com ajuste ao neutro de cada pessoa, emoções, molas e formas extras esculpidas em qualquer cabeça.
@@ -34,7 +34,7 @@ Quem sai continua na prateleira, dormindo. O pote junta poeira depois de 3 dias 
 
 A imagem se ajusta sozinha à máquina: se os quadros por segundo caem, a cena desliga primeiro a suavização e depois o brilho e as sombras, e lembra da escolha. Para voltar ao máximo, rode `Telepatia.cena.setQuality(2)` no console.
 
-Ao publicar uma mudança, troque o valor `brains-0.30.1` no `index.html` e no `version.json` (e o `?v=` do `cenario.js` dentro de `js/cena.js`) para os navegadores buscarem os arquivos novos.
+Ao publicar uma mudança, troque o valor `brains-0.31.0` no `index.html` e no `version.json` (e o `?v=` do `cenario.js` dentro de `js/cena.js`) para os navegadores buscarem os arquivos novos.
 
 ## Créditos e licenças
 
