@@ -4,7 +4,7 @@
 // A chave dos arquivos é uma só e não muda. O índice traz uma cópia dela para cada senha válida (vaga de 76 bytes: sal,
 // iv e a chave cifrada), então senhas e links antigos continuam valendo, e quem já abriu não precisa abrir de novo.
 (() => {
-  const T = (window.Telepatia = window.Telepatia || {}), LUGAR = 'brains-turma', V = '?v=0.31.0', IT = 600000;
+  const T = (window.Telepatia = window.Telepatia || {}), LUGAR = 'brains-turma', V = '?v=0.32.0', IT = 600000;
   let key = null, lista = {}, abrindo = null; const ouvintes = new Set();
   const b64 = (u) => btoa(String.fromCharCode(...new Uint8Array(u))), un = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
   const pega = async (nome) => { const r = await fetch('turma/' + nome + V); if (!r.ok) throw new Error('não achei ' + nome); return new Uint8Array(await r.arrayBuffer()); };
