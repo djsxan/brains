@@ -151,27 +151,23 @@ export function mesa(g, m, fxs, trace) {
 }
 
 // ---------- despertador ----------
+// Rádio-relógio digital: bloco baixo de plástico preto, visor de dígitos vermelhos e uma fileira de teclas em cima.
 export function clock(g, m) {
-  const out = {}, cy = 0.112;
-  const b = at(new THREE.Mesh(lathe([[0, -0.036], [0.058, -0.036], [0.074, -0.03], [0.083, -0.018], [0.086, 0], [0.086, 0.02], [0.083, 0.026], [0, 0.026]], 80), m.esmalte), g, 0, cy, 0, true); b.rotation.x = Math.PI / 2;
-  const rim = at(new THREE.Mesh(lathe([[0.0745, 0.02], [0.0745, 0.03], [0.0765, 0.0335], [0.082, 0.0345], [0.0868, 0.0315], [0.088, 0.026], [0.0868, 0.0205]], 88), m.latao), g, 0, cy, 0, true); rim.rotation.x = Math.PI / 2;
-  const f = canvasTex(768, 768), c = f.g; c.translate(384, 384); const bg = c.createRadialGradient(0, -60, 40, 0, 0, 384); bg.addColorStop(0, '#fbf4e2'); bg.addColorStop(1, '#e6d8b8'); c.fillStyle = bg; c.beginPath(); c.arc(0, 0, 384, 0, 7); c.fill();
-  c.strokeStyle = c.fillStyle = '#1c3a35'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = '600 88px "Segoe UI", system-ui, sans-serif';
-  for (let n = 1; n <= 12; n++) { const a = n * Math.PI / 6; c.fillText(String(n), Math.sin(a) * 262, 6 - Math.cos(a) * 262); }
-  for (let n = 0; n < 60; n++) { c.save(); c.rotate(n * Math.PI / 30); c.fillRect(n % 5 ? -1.5 : -4, -366, n % 5 ? 3 : 8, n % 5 ? 16 : 28); c.restore(); }
-  c.font = '600 40px "Segoe UI", system-ui, sans-serif'; c.fillStyle = '#c0467f'; c.fillText('brains', 0, -122); f.t.needsUpdate = true;
-  at(new THREE.Mesh(new THREE.CircleGeometry(0.0755, 80), new THREE.MeshStandardMaterial({ map: f.t, emissiveMap: f.t, emissive: 0xffffff, emissiveIntensity: 0.34, roughness: 0.7 })), g, 0, cy, 0.0268);
-  const hand = (w0, w1, len, back) => { const s = new THREE.Shape(); s.moveTo(-w0 / 2, -back); s.lineTo(w0 / 2, -back); s.lineTo(w1 / 2, len); s.lineTo(-w1 / 2, len); return new THREE.ShapeGeometry(s); };
-  out.hands = [[hand(0.0062, 0.0042, 0.038, 0.01), 0x17322d], [hand(0.0048, 0.003, 0.058, 0.012), 0x17322d], [hand(0.0016, 0.0009, 0.064, 0.016), 0xd8468a]].map(([geo, color], n) => { const pv = new THREE.Group(); pv.position.set(0, cy, 0.0278 + n * 0.0011); pv.add(new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color }))); g.add(pv); return pv; });
-  at(new THREE.Mesh(new THREE.CircleGeometry(0.0042, 24), m.latao), g, 0, cy, 0.0316);
-  const s = sheen(g, 0.118, 0.1, 0.05, 0, cy + 0.006, 0.033, 0.13); s.renderOrder = 2;
-  for (const k of [-1, 1]) {
-    const bell = new THREE.Group(); bell.position.set(k * 0.047, cy + 0.081, -0.002); bell.rotation.z = -k * 0.52; g.add(bell); cyl(bell, 0.003, 0.003, 0.02, m.aco, 0, -0.002, 0, 12);
-    at(new THREE.Mesh(lathe([[0.0345, 0], [0.036, 0.002], [0.0345, 0.0035], [0.0325, 0.0135], [0.0255, 0.0225], [0.013, 0.028], [0, 0.029]], 48), m.latao), bell, 0, 0.004, 0, true); at(new THREE.Mesh(new THREE.SphereGeometry(0.0046, 16, 12), m.aco), bell, 0, 0.036, 0);
-    const foot = cyl(g, 0.0052, 0.0038, 0.05, m.latao, k * 0.056, 0.027, 0.004, 18); foot.rotation.z = k * 0.5; foot.castShadow = true; at(new THREE.Mesh(new THREE.SphereGeometry(0.0078, 20, 14), m.latao), g, k * 0.0685, 0.0078, 0.004, true);
-  }
-  out.hammer = new THREE.Group(); out.hammer.position.set(0, cy + 0.084, -0.002); g.add(out.hammer); cyl(out.hammer, 0.0018, 0.0018, 0.028, m.aco, 0, 0.012, 0, 10); at(new THREE.Mesh(new RoundedBoxGeometry(0.015, 0.0085, 0.0085, 3, 0.0032), m.aco), out.hammer, 0, 0.028, 0);
-  const h = at(new THREE.Mesh(new THREE.TorusGeometry(0.031, 0.0026, 12, 48, Math.PI), m.latao), g, 0, cy + 0.108, -0.002, true); h.scale.set(1, 0.8, 1);
+  const out = {}, cy = 0.062;
+  shell(g, 0.25, 0.108, 0.1, 0.02, 0.006, m.nogueira, 0, cy, 0);
+  for (const x of [-0.095, 0.095]) cyl(g, 0.012, 0.01, 0.008, m.borracha, x, 0.004, 0.01, 20);
+  frame(g, 0.232, 0.09, 0.012, 0.2, 0.066, 0.008, 0.002, 0.0015, m.latao, 0, cy + 0.004, 0.0515);
+  const v = out.visor = canvasTex(512, 168);
+  panel(g, 0.2, 0.066, 0.008, new THREE.MeshBasicMaterial({ map: v.t, toneMapped: false }), 0, cy + 0.004, 0.0522); sheen(g, 0.2, 0.066, 0.008, 0, cy + 0.004, 0.0528, 0.07);
+  for (let i = 0; i < 5; i++) rbox(g, 0.034, 0.008, 0.02, i === 4 ? m.vermelho : m.grafite, -0.084 + i * 0.042, cy + 0.057, 0.012, 0.003);
+  let ultimo = '';
+  out.hora = (h, mi, pisca) => {
+    const s = String(h).padStart(2, '0') + (pisca ? ':' : ' ') + String(mi).padStart(2, '0'); if (s === ultimo) return; ultimo = s;
+    const c = v.g; c.fillStyle = '#120303'; c.fillRect(0, 0, 512, 168); c.textBaseline = 'middle'; c.textAlign = 'center'; c.font = '700 150px "Bebas Neue", Impact, "Arial Narrow", sans-serif'; if ('letterSpacing' in c) c.letterSpacing = '10px';
+    c.fillStyle = 'rgba(255,60,40,.1)'; c.fillText('88:88', 262, 92); c.shadowColor = '#ff3b2a'; c.shadowBlur = 16; c.fillStyle = '#ff4a36'; c.fillText(s, 262, 92); c.shadowBlur = 0; v.t.needsUpdate = true;
+  };
+  out.hora(0, 0, true);
+  out.hands = [0, 1, 2].map(() => new THREE.Group());      // o relógio de ponteiros saiu; a cena ainda gira estes três
   return out;
 }
 

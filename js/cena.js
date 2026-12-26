@@ -6,11 +6,11 @@ import * as THREE from '../vendor/three.module.js';
 import { GLTFLoader } from '../vendor/jsm/loaders/GLTFLoader.js';
 import { RoundedBoxGeometry } from '../vendor/jsm/geometries/RoundedBoxGeometry.js';
 import { RoomEnvironment } from '../vendor/jsm/environments/RoomEnvironment.js';
-import { createBackdrop, createPost, jarKit, createNeon, createVines, createMotes, LOOKS, parseLook, makeLook, buildExtras, weatherAt, createLamp, createXmas } from './cenario.js?v=0.33.0';
-import { createStudio } from './estudio.js?v=0.33.0';
-import * as objetos from './objetos.js?v=0.33.0';
-import { USED, U, talhar, ouvir, calada, articular, Camera, daCamera, CAM, EMO, H, LIMITE, emotar as emote, sentir, molas, Mola, JEITO, silaba, daSilaba } from './rosto.js?v=0.33.0';
-import { canto } from './canto.js?v=0.33.0';
+import { createBackdrop, createPost, jarKit, createNeon, createVines, createMotes, LOOKS, parseLook, makeLook, buildExtras, weatherAt, createLamp, createXmas } from './cenario.js?v=0.34.0';
+import { createStudio } from './estudio.js?v=0.34.0';
+import * as objetos from './objetos.js?v=0.34.0';
+import { USED, U, talhar, ouvir, calada, articular, Camera, daCamera, CAM, EMO, H, LIMITE, emotar as emote, sentir, molas, Mola, JEITO, silaba, daSilaba } from './rosto.js?v=0.34.0';
+import { canto } from './canto.js?v=0.34.0';
 
 const T = (window.Telepatia = window.Telepatia || {});
 const log = (text) => { if (T.log) T.log('cena', text); };
@@ -234,7 +234,7 @@ function loadModel(id) {
   if (!CAST[id]) id = 'capita';
   if (!models.has(id)) {
     models.set(id, new Promise((resolve, reject) => {
-      loader.load('avatars/' + id + '.glb?v=0.33.0', (gltf) => resolve(measureHead(gltf.scene)), undefined, () => { models.delete(id); reject(new Error('não carregou ' + id)); });
+      loader.load('avatars/' + id + '.glb?v=0.34.0', (gltf) => resolve(measureHead(gltf.scene)), undefined, () => { models.delete(id); reject(new Error('não carregou ' + id)); });
     }));
   }
   return models.get(id);
@@ -421,13 +421,13 @@ function paintTv() {
   }
   t.t.needsUpdate = true;
 }
-function setProps(patch) { const was = state.big + '|' + state.tela, cx = state.arquivos + '|' + state.novos; Object.assign(state, patch); paintTerm(true); paintTv();
+function setProps(patch) { const was = state.big + '|' + state.tela, cx = state.arquivos + '|' + state.novos, nm = (state.msgs || []).length; Object.assign(state, patch); if (props.chat && (state.msgs || []).length > nm) props.chat.vivo = performance.now(); paintTerm(true); paintTv();
   if (props.caixa && cx !== state.arquivos + '|' + state.novos) { props.caixa.nivel(state.arquivos || 0, state.novos || 0); props.caixa.label.firstChild.textContent = state.novos ? (state.novos > 1 ? state.novos + ' arquivos novos' : 'Arquivo novo') : 'Arquivos' + (state.arquivos ? ' (' + state.arquivos + ')' : ''); props.caixa.label.classList.toggle('novo', !!state.novos); } if (was !== state.big + '|' + state.tela) arrange(); }
 let blink = 0;
 function animateProps(now, dt) {
   if (!props.clock) return;
   const d = new Date(), sec = d.getSeconds(), min = d.getMinutes() + sec / 60, hr = (d.getHours() % 12) + min / 60;
-  [hr * 30, min * 6, sec * 6].forEach((deg, n) => { props.clock.hands[n].rotation.z = -THREE.MathUtils.degToRad(deg); });
+  if (props.clock.hora) props.clock.hora(d.getHours(), d.getMinutes(), sec % 2 === 0);
   const b = Math.floor(now / 500) % 2; if (b !== blink) { blink = b; paintTerm(!!b); }
   const r = props.radio, on = state.music && state.inCall, t = now / 1000;
   r.dial.material.emissiveIntensity += ((on ? 0.95 : state.inCall ? 0.16 : 0.03) - r.dial.material.emissiveIntensity) * 0.1;
@@ -444,7 +444,7 @@ function animateProps(now, dt) {
   props.mesa.vu.forEach((v, i) => { const want = state.inCall ? clamp(loud * (i ? 0.92 : 1) + (on ? 0.25 + Math.abs(Math.sin(t * 5.4 + i)) * 0.25 : 0)) : 0; v.a += (want - v.a) * Math.min(1, dt * (want > v.a ? 14 : 5)); v.n.rotation.z = 0.8 - v.a * 1.55; v.face.material.color.setScalar(state.inCall ? 0.95 : 0.22); });
   props.tv.glass.visible = !state.tela;
   props.tv.led.material.color.setHex(state.tela ? 0xff4a3a : 0x551111);
-  { const c1 = props.chat, v1 = (hover && hover.p === c1) || state.digita ? 1.3 : 0.7; if (c1.tela) c1.tela.material.color.setScalar(c1.tela.material.color.r + (v1 - c1.tela.material.color.r) * Math.min(1, dt * 6)); const t2 = props.tv; if (t2.screen) { const v2 = state.tela || (hover && hover.p === t2) ? 1 : 0.5; t2.screen.material.color.setScalar(t2.screen.material.color.r + (v2 - t2.screen.material.color.r) * Math.min(1, dt * 6)); } }
+  { const c1 = props.chat, v1 = (hover && hover.p === c1) || state.digita || now - (c1.vivo || -1e9) < 9000 ? 1.3 : 0.7; if (c1.tela) c1.tela.material.color.setScalar(c1.tela.material.color.r + (v1 - c1.tela.material.color.r) * Math.min(1, dt * 6)); const t2 = props.tv; if (t2.screen) { const v2 = state.tela || (hover && hover.p === t2) ? 1 : 0.5; t2.screen.material.color.setScalar(t2.screen.material.color.r + (v2 - t2.screen.material.color.r) * Math.min(1, dt * 6)); } }
   for (const k in props) { const p = props[k], want = (hover && hover.p === p ? (p.size === MIUDO ? 1.2 : hover.part ? 1 : 1.07) : 1) * (p.size || 1); p.g.userData.grow += (want - p.g.userData.grow) * Math.min(1, dt * 14); p.g.scale.setScalar(p.g.userData.grow); }
   // Botões da mesa afundam ao apertar; o botão vermelho pulsa enquanto o programa está no ar.
   const m = props.mesa;
@@ -556,7 +556,7 @@ function arrange() {
       if (r < rows - 1 || !state.big) lit(y - 0.026, wideRow);
     }
     // bancada dos objetos
-    if (!state.big || lados) for (const y of tall2 ? [deskY, deskY2] : [deskY]) { put(new RoundedBoxGeometry(wideRow + 0.1, 0.06, 0.74, 2, 0.01), plankMat(wideRow), 0, y - 0.03, 0.06, true); put(new RoundedBoxGeometry(wideRow + 0.1, 0.012, 0.008, 1, 0.003), brass(), 0, y - 0.012, 0.432); { const f = put(new RoundedBoxGeometry(wideRow + 0.1, 0.1, 0.02, 2, 0.006), parts().post, 0, y - 0.06, 0.462, true); f.rotation.x = -0.6; put(new THREE.BoxGeometry(wideRow - 0.1, 0.004, 0.004), strip(), 0, y - 0.016, 0.443); const nT = Math.max(6, Math.round(wideRow / 0.075)), tec = new THREE.InstancedMesh(new RoundedBoxGeometry(0.03, 0.012, 0.008, 1, 0.003), parts().rubber, nT), m4 = new THREE.Matrix4().makeRotationX(-0.6); for (let i = 0; i < nT; i++) { m4.setPosition((i - (nT - 1) / 2) * (wideRow - 0.2) / (nT - 1), y - 0.058, 0.478); tec.setMatrixAt(i, m4); } scene.add(tec); shelves.push(tec); } if (y !== deskY) lit(deskY - 0.066, wideRow); }
+    if (!state.big || lados) for (const y of tall2 ? [deskY, deskY2] : [deskY]) { put(new RoundedBoxGeometry(wideRow + 0.1, 0.06, 0.74, 2, 0.01), plankMat(wideRow), 0, y - 0.03, 0.06, true); put(new RoundedBoxGeometry(wideRow + 0.1, 0.012, 0.008, 1, 0.003), brass(), 0, y - 0.012, 0.432); { const f = put(new RoundedBoxGeometry(wideRow + 0.1, 0.1, 0.02, 2, 0.006), parts().post, 0, y - 0.06, 0.462, true); f.rotation.x = -0.6; put(new RoundedBoxGeometry(wideRow + 0.02, 0.07, 0.16, 2, 0.012), parts().post, 0, y + 0.035, -0.19, true); put(new THREE.BoxGeometry(wideRow - 0.14, 0.004, 0.004), strip(), 0, y + 0.062, -0.108); put(new THREE.BoxGeometry(wideRow - 0.1, 0.004, 0.004), strip(), 0, y - 0.016, 0.443); const nT = Math.max(6, Math.round(wideRow / 0.075)), tec = new THREE.InstancedMesh(new RoundedBoxGeometry(0.03, 0.012, 0.008, 1, 0.003), parts().rubber, nT), m4 = new THREE.Matrix4().makeRotationX(-0.6); for (let i = 0; i < nT; i++) { m4.setPosition((i - (nT - 1) / 2) * (wideRow - 0.2) / (nT - 1), y - 0.058, 0.478); tec.setMatrixAt(i, m4); } scene.add(tec); shelves.push(tec); } if (y !== deskY) lit(deskY - 0.066, wideRow); }
     // estrutura de aço escuro: quatro montantes, travessas na altura de cada prateleira e, em cima, a testeira onde fica o analisador de espectro
     const bottom = (lados ? deskY : state.big ? top - (rows - 1) * rowH - 0.6 : tall2 ? deskY2 : deskY) - 0.12, topY = state.big ? top + 0.06 : beamY + 0.045, high = topY - bottom;
     for (const sx of [-1, 1]) {
