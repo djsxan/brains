@@ -6,11 +6,12 @@ import * as THREE from '../vendor/three.module.js';
 import { GLTFLoader } from '../vendor/jsm/loaders/GLTFLoader.js';
 import { RoundedBoxGeometry } from '../vendor/jsm/geometries/RoundedBoxGeometry.js';
 import { RoomEnvironment } from '../vendor/jsm/environments/RoomEnvironment.js';
-import { createBackdrop, createPost, jarKit, createNeon, createVines, createMotes, LOOKS, parseLook, makeLook, buildExtras, weatherAt, createLamp, createXmas } from './cenario.js?v=0.34.0';
-import { createStudio } from './estudio.js?v=0.34.0';
-import * as objetos from './objetos.js?v=0.34.0';
-import { USED, U, talhar, ouvir, calada, articular, Camera, daCamera, CAM, EMO, H, LIMITE, emotar as emote, sentir, molas, Mola, JEITO, silaba, daSilaba } from './rosto.js?v=0.34.0';
-import { canto } from './canto.js?v=0.34.0';
+import { createBackdrop, createPost, jarKit, createNeon, createVines, createMotes, LOOKS, parseLook, makeLook, buildExtras, weatherAt, createLamp, createXmas } from './cenario.js?v=0.35.0';
+import { createStudio } from './estudio.js?v=0.35.0';
+import { createCaos } from './caos.js?v=0.35.0';
+import * as objetos from './objetos.js?v=0.35.0';
+import { USED, U, talhar, ouvir, calada, articular, Camera, daCamera, CAM, EMO, H, LIMITE, emotar as emote, sentir, molas, Mola, JEITO, silaba, daSilaba } from './rosto.js?v=0.35.0';
+import { canto } from './canto.js?v=0.35.0';
 
 const T = (window.Telepatia = window.Telepatia || {});
 const log = (text) => { if (T.log) T.log('cena', text); };
@@ -28,7 +29,7 @@ const WATER = new THREE.Color(0x2f9aa0), STALE = new THREE.Color(0xc9b534), GLOW
 
 let renderer, scene, camera, canvas, host, labels, loader, raf = 0, lastDraw = 0, resizer = null;
 let audioCtx = null, shelves = [], shared = null;
-let backdrop = null, post = null, lights = null, neon = null, vines = [], motes = null, lamps = [], xmas = null, studio = null, layoutSig = '';
+let backdrop = null, post = null, lights = null, neon = null, vines = [], motes = null, lamps = [], xmas = null, studio = null, caos = null, layoutSig = '';
 const upU = { value: new THREE.Vector3(0, 1, 0) }, mouse = { x: 0, y: 0, tx: 0, ty: 0 };
 const calm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const debug = {};                  // para testes: debug.hour força a hora do dia
@@ -234,7 +235,7 @@ function loadModel(id) {
   if (!CAST[id]) id = 'capita';
   if (!models.has(id)) {
     models.set(id, new Promise((resolve, reject) => {
-      loader.load('avatars/' + id + '.glb?v=0.34.0', (gltf) => resolve(measureHead(gltf.scene)), undefined, () => { models.delete(id); reject(new Error('não carregou ' + id)); });
+      loader.load('avatars/' + id + '.glb?v=0.35.0', (gltf) => resolve(measureHead(gltf.scene)), undefined, () => { models.delete(id); reject(new Error('não carregou ' + id)); });
     }));
   }
   return models.get(id);
@@ -644,7 +645,7 @@ let shot = null, lastFloor = null, floorSince = 0, lastSpeaker = null;
 const directing = () => show.on && !show.brk && !state.big && !!camera;
 function setShow(patch) {
   if (patch.on === false || patch.brk) intro = null;
-  const was = directing(), wasOn = show.on, vez = show.vez; Object.assign(show, patch); paintSign();
+  const was = directing(), wasOn = show.on, vez = show.vez; Object.assign(show, patch); paintSign(); if (caos) caos.liga(!!show.caos && show.on); document.body.classList.toggle('caos', !!show.caos && show.on);
   if (show.vez && show.vez !== vez && directing() && !palco.on && !intro) { const q = people.get(show.vez); if (q && q.online) { cut('medio', q, null, performance.now(), 7000, { move: 'push' }); shot.speaker = q; lastSpeaker = q; } }
   if (show.on && !wasOn) opening = true;                 // o programa começa com a câmera descendo do letreiro
   if (was !== directing()) { shot = null; if (!directing() && camera) { camera.position.copy(wide.pos); camera.lookAt(wide.look); if (api.onShot) api.onShot('fora', '', false); arrange(); } }
@@ -811,7 +812,7 @@ function direct(now) {
   const age = shot ? now - shot.at : 0, busy = !!shot && shot.kind === 'abertura' && age < shot.dur;
   // quem fala: quase sempre fechado ou médio; de vez em quando de baixo para cima ou de perfil
   const tight = () => { const r = Math.random(); return r < 0.42 ? 'close' : r < 0.8 ? 'medio' : r < 0.91 ? 'heroi' : 'perfil'; };
-  const speakerShot = (who) => { cut(tight(), who, null, now, between(PACE.hold)); shot.speaker = who; shot.since = now; lastSpeaker = who; };
+  const speakerShot = (who) => { const errado = caos && caos.erra(who, on); cut(errado ? (Math.random() < 0.5 ? 'olhos' : 'close') : tight(), errado || who, null, now, between(PACE.hold)); shot.speaker = who; shot.since = now; lastSpeaker = who; };
   if (intro && dirigeAbertura(now)) { /* a música manda */ } else if (comTela() && !busy) {
     if (!palco.on) { const w = host.clientWidth || 1, h = host.clientHeight || 1; palco.on = true; palco.mode = ''; palco.cx = tvRect ? (tvRect.left + tvRect.width / 2) / w : 0.5; palco.cy = tvRect ? (tvRect.top + tvRect.height / 2) / h : 0.7; palco.h = tvRect ? tvRect.height / h : 0.2; palco.ox = palco.oy = 0; shot = null; }
     dirigePalco(now, sp, on, any, swaps.length >= 3 || (overlap && now - overlap > 1200)); if (swaps.length >= 3 && palco.mode === 'mesa') swaps = [];
@@ -1294,6 +1295,7 @@ function viver(now, dt) {
   bocejar(now);
 }
 function desenhar(now, dt, t, kit) {
+  if (caos) caos.update(now, dt, show, intro, shot, !!(floor && floor.online && (floor.jaw || 0) > 0.12));
   if (directing()) direct(now);
   else {
     // Fora do programa a câmera respira de leve e acompanha um pouco o mouse: dá profundidade entre o móvel e a floresta.
@@ -1354,6 +1356,7 @@ function desenhar(now, dt, t, kit) {
   if (xmas) xmas.update(t);
   if (motes) { motes.u.uTime.value = t; motes.u.uColor.value.copy(sky.light).lerp(WHITE, 0.5); }
   if (debug.cam === undefined || !debug.cam) emCena(now, dt);
+  if (caos && caos.ligado) { if (directing() && caos.inclina) camera.rotateZ(caos.inclina); document.body.classList.toggle('apagao', caos.apagao > 0); }
   post.render(now);
 }
 // Qualidade: 2 é tudo ligado; 1 tira a suavização e desenha o fundo com metade da frequência; 0 tira brilho e sombras.
@@ -1421,7 +1424,9 @@ function mount(box, uiBox) {
     m.userData = { lado, i }; m.visible = false; m.frustumCulled = false; m.renderOrder = -1; scene.add(m); return m; });
   debug.luz = () => lights; lights = { hemi, key: sun, fill, rim, air, a: refletor(0xffdfb4, -2.2, 0.3), b: refletor(0xd6e4ff, 2.2, 0.3), canhao: refletor(0xfff1dc, 0.3, 0.085), fachos, k: 0, g: new THREE.Vector3(), q: new THREE.Vector3(), raio: 1 };
   neon = createNeon(); scene.add(neon.group);
-  studio = createStudio(); scene.add(studio.group); backdrop.mesh.visible = false;      // a sala cobre o fundo todo: a floresta não é mais desenhada
+  studio = createStudio(); scene.add(studio.group);
+  caos = createCaos({ scene, studio: () => studio, props: () => props, neon: () => neon && neon.group, people: () => people, som: (k) => { if (api.onCaosSom) api.onCaosSom(k); }, treme: (ms, amp) => { shakeUntil = performance.now() + ms; shakeAmp = amp * 500 / ms; }, flash: (r, g, b, a) => flash.set(r, g, b, a), emote: (p, kind, amp, delay, dur, auto) => emote(p, kind, amp, delay, dur, auto),
+    close: (p) => { if (directing() && !intro && !palco.on) { cut('close', p, null, performance.now(), 3500, { push: 0.2 }); shot.speaker = p; } }, encara: (p) => { if (directing() && !intro && !palco.on) { cut('olhos', p, null, performance.now(), 6500, { push: 0.3 }); shot.speaker = null; } } }); backdrop.mesh.visible = false;      // a sala cobre o fundo todo: a floresta não é mais desenhada
   motes = createMotes(); scene.add(motes.points);
   lamps = [createLamp(1), createLamp(2)]; for (const l of lamps) scene.add(l.group);
   const today = new Date(); if (debug.natal || (today.getMonth() === 11 && today.getDate() >= 18 && today.getDate() <= 26)) { xmas = createXmas(); scene.add(xmas.group); }   // pisca-pisca na semana do Natal
@@ -1443,7 +1448,7 @@ function unmount() {
   if (renderer) { renderer.dispose(); renderer = null; }
   if (labels) labels.remove();
   if (host) { host.replaceChildren(); host.hidden = true; }
-  scene = camera = canvas = labels = host = null; sun = null; shared = null; plankMats.clear(); lights = neon = motes = xmas = studio = null; vines = []; lamps = []; layoutSig = '';
+  scene = camera = canvas = labels = host = null; sun = null; shared = null; plankMats.clear(); lights = neon = motes = xmas = studio = caos = null; vines = []; lamps = []; layoutSig = '';
 }
 
 // ---------- câmera: só mede o rosto, nada sai daqui além dos números ----------
@@ -1495,6 +1500,6 @@ const api = { abre, get abrindo() { return !!intro; }, canto, silaba, daSilaba, 
     const now = performance.now();
     if (directing() && !palco.on && shot && shot.subj !== p && shot.kind !== 'abertura' && now - shot.at > 2500) { const sp = shot.speaker; cut('close', p, null, now, Math.min(3200, EMO[kind].dur + 800), { move: 'push' }); shot.speaker = sp; }
   },
-  LOOKS, lookOf, cleanLook, makeLook, focus: (on) => { focusOn = !!on; }, debug, get quality() { return quality; }, setQuality: (q) => setQuality(q, true), slot, clockSlot, setProps, setShow, onShot: null, onAct: null, onLayout: null, onPalco: null, onPlateia: null, onQuality: null, dicas(ms) { for (const k in props) props[k].label.classList.add('guia'); setTimeout(() => { for (const k in props) props[k].label.classList.remove('guia'); }, ms); }, balao, tecla: () => { tecla = performance.now(); }, get palco() { return palco.on ? palco.mode : ''; }, get tvRect() { return tvRect; }, get termRect() { return termRect; }, get rola() { return state.rola; }, pause: () => { cancelAnimationFrame(raf); raf = 0; }, step: (now) => draw(now), get pose() { return mine; }, shot: (now) => { draw(now === undefined ? performance.now() : now); return canvas.toDataURL('image/jpeg', 0.88); }, CAST, mount, unmount, sync, merge, forget, onForget: null, shelf: shelfList, watch, unwatch, onPose: null, get mounted() { return !!renderer; }, get people() { return people; } };
+  LOOKS, lookOf, cleanLook, makeLook, focus: (on) => { focusOn = !!on; }, debug, get quality() { return quality; }, setQuality: (q) => setQuality(q, true), slot, clockSlot, setProps, setShow, onShot: null, onAct: null, onCaosSom: null, get caosDebug() { return caos; }, caos: (tipo, id) => { if (caos) caos.sabota(tipo, id ? people.get(id) : null); }, quemFala: () => (floor && floor.online ? floor.id : ''), onLayout: null, onPalco: null, onPlateia: null, onQuality: null, dicas(ms) { for (const k in props) props[k].label.classList.add('guia'); setTimeout(() => { for (const k in props) props[k].label.classList.remove('guia'); }, ms); }, balao, tecla: () => { tecla = performance.now(); }, get palco() { return palco.on ? palco.mode : ''; }, get tvRect() { return tvRect; }, get termRect() { return termRect; }, get rola() { return state.rola; }, pause: () => { cancelAnimationFrame(raf); raf = 0; }, step: (now) => draw(now), get pose() { return mine; }, shot: (now) => { draw(now === undefined ? performance.now() : now); return canvas.toDataURL('image/jpeg', 0.88); }, CAST, mount, unmount, sync, merge, forget, onForget: null, shelf: shelfList, watch, unwatch, onPose: null, get mounted() { return !!renderer; }, get people() { return people; } };
 T.cena = api;
 window.dispatchEvent(new Event('brains-cena'));

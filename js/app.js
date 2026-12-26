@@ -1209,9 +1209,9 @@
   // Qualquer um aperta o botão vermelho da mesa de som e o programa entra no ar para todos: a câmera passa a
   // cortar sozinha (close em quem fala, reações, plano aberto), com vinheta, efeitos e intervalo comercial.
   // O estado vai com um número de versão: vale sempre o mais novo, e quem chega depois copia de quem já está.
-  let show = { v: 0, on: false, brk: 0, pl: false }, brkTimer = 0, adTimer = 0;
+  let show = { v: 0, on: false, brk: 0, pl: false, caos: false }, brkTimer = 0, adTimer = 0;
   // O que vai e vem pela rede sobre o programa, sempre conferido: versão, no ar, intervalo, plateia.
-  const showDe = (s) => ({ v: Number(s.v) || 0, on: !!s.on, brk: s.on ? Number(s.brk) || 0 : 0, pl: !!s.pl, host: s.on && typeof s.host === 'string' ? s.host.slice(0, 40) : '', deb: s.on ? debDe(s.deb) : null });
+  const showDe = (s) => ({ v: Number(s.v) || 0, on: !!s.on, brk: s.on ? Number(s.brk) || 0 : 0, pl: !!s.pl, caos: !!s.caos, host: s.on && typeof s.host === 'string' ? s.host.slice(0, 40) : '', deb: s.on ? debDe(s.deb) : null });
   // Debate: tema, ordem de quem fala, segundos por pessoa e a hora em que começou. Todo o resto sai do relógio, igual em todos os aparelhos.
   function debDe(d) { if (!d || typeof d !== 'object') return null; const o = Array.isArray(d.o) ? d.o.filter((x) => typeof x === 'string').slice(0, 12).map((x) => x.slice(0, 40)) : [], t0 = Number(d.t0) || 0; return o.length && t0 ? { t: String(d.t || '').slice(0, 90), o, s: Math.max(15, Math.min(180, Number(d.s) || 60)), t0 } : null; }
   const loc = (id) => (room && id === room.id ? 'me' : id);                              // na cena, eu sou sempre 'me'
@@ -1232,7 +1232,7 @@
     if (show.on && T.mostraMesa && !document.body.classList.contains('programa')) T.mostraMesa(4500);
     document.body.classList.toggle('programa', show.on);
     $('no-ar').hidden = !show.on; $('mesa-ui').hidden = !show.on; if (!show.on) $('gc').hidden = true;
-    if (T.cena) { T.cena.setShow({ on: show.on, brk: inBreak, host: show.host ? loc(show.host) : '' }); if (was.on !== show.on && tvList.length) { if (show.on) tvMini = false; setTimeout(sceneSync); } }
+    if (T.cena) { T.cena.setShow({ on: show.on, brk: inBreak, host: show.host ? loc(show.host) : '', caos: show.caos }); if (was.on !== show.on && tvList.length) { if (show.on) tvMini = false; setTimeout(sceneSync); } }
     clearTimeout(brkTimer); clearInterval(adTimer);
     $('comercial').hidden = !inBreak;
     if (inBreak) {
@@ -1249,7 +1249,7 @@
       if (show.on && !was.on) { T.sons.abre(); T.music.abafar(11500); if (T.cena && T.cena.abre) T.cena.abre(); card(); } else if (show.on && !inBreak && wasBreak) T.sons.toca('volta'); else if (!show.on && was.on) T.sons.toca('volta');
     }
     debLiga(); $('mesa-deb').textContent = show.deb ? 'Encerrar debate' : 'Debate'; if (!show.on) $('debate-form').hidden = true;
-    $('mesa-brk').textContent = inBreak ? 'Voltar do intervalo' : 'Intervalo'; $('mesa-pl').textContent = show.pl ? 'Plateia: ligada' : 'Plateia: desligada'; $('mesa-pl').classList.toggle('on', show.pl);
+    $('mesa-brk').textContent = inBreak ? 'Voltar do intervalo' : 'Intervalo'; $('mesa-pl').textContent = show.pl ? 'Plateia: ligada' : 'Plateia: desligada'; $('mesa-pl').classList.toggle('on', show.pl); $('mesa-caos').textContent = show.caos ? 'Caos: ligado' : 'Caos: desligado'; $('mesa-caos').classList.toggle('on', show.caos); $('sabota').hidden = !(show.on && show.caos && !inBreak && (!show.host || (room && show.host === room.id)));
   }
   // A cartela acompanha a música da abertura: faixas de cinema, fachos de luz e o nome no acorde final.
   let cartaz = 0;
@@ -1269,9 +1269,23 @@
   const showToggle = () => showSet({ on: !show.on, brk: 0, deb: null, host: !show.on && room ? room.id : '' });      // quem põe no ar é o apresentador
   const breakToggle = () => { if (show.on) showSet({ brk: show.brk > Date.now() ? 0 : Date.now() + 60000 }); };
   function sfx(id) { if (!room) return; T.sons.toca(id); if (T.cena) T.cena.fx(id); room.sendFx({ s: id }); }
+  // Sabotagens do modo caos: o anfitrião aperta, todo mundo vê. O alvo é quem está falando; sem ninguém falando, um qualquer.
+  const PERGUNTAS = ['Qual foi a última mentira que você contou?', 'Quem aqui você deixaria numa ilha deserta?', 'Qual o seu talento mais inútil?', 'O que você pesquisou hoje e não contaria a ninguém?', 'Qual foi o seu pior corte de cabelo?', 'Você lavou as mãos antes de vir?', 'Que cheiro tem a sua casa?', 'Quem te deve dinheiro nesta sala?', 'Qual figurinha você mais usa e por quê?', 'Descreva o seu dia usando só um barulho.'];
+  let perguntaT = 0;
+  function sabotar(tipo, alvo, extra, meu) {
+    if (!T.cena) return; const id = alvo ? loc(alvo) : '';
+    if (tipo === 'pergunta') { const p = $('caos-pergunta'); p.textContent = (alvo ? nomeDe(alvo) + ', ' : '') + (extra || PERGUNTAS[0]).replace(/^./, (ch) => alvo ? ch.toLowerCase() : ch); p.hidden = false; p.classList.remove('entra'); void p.offsetWidth; p.classList.add('entra'); clearTimeout(perguntaT); perguntaT = setTimeout(() => { p.hidden = true; }, 7000); T.sons.sinal('gongo'); T.cena.caos('luz', id); }
+    else { if (tipo === 'buzina') T.sons.toca('buzina'); T.cena.caos(tipo, id); }
+  }
+  function sabota(tipo) {
+    if (!room || !show.on || !show.caos) return; const ids = [room.id]; room.peers.forEach((p) => ids.push(p.id)); if (ensaio) for (const b of bots) ids.push(b.id);
+    const fala = T.cena.quemFala(), outros = ids.filter((i) => i !== room.id), alvo = fala && fala !== 'me' ? fala : outros.length ? outros[Math.floor(Math.random() * outros.length)] : room.id, extra = tipo === 'pergunta' ? PERGUNTAS[Math.floor(Math.random() * PERGUNTAS.length)] : '';
+    sabotar(tipo, alvo, extra, true); room.sendFx({ c: [tipo, alvo, extra] });
+  }
   function showFx(peer, x) {
     if (typeof x.s === 'string') { T.sons.toca(x.s); if (T.cena) T.cena.fx(x.s); }
     if (typeof x.e === 'string' && T.cena && peer) T.cena.emote(peer.id, x.e);
+    if (Array.isArray(x.c) && T.cena && show.caos) sabotar(String(x.c[0]), typeof x.c[1] === 'string' ? x.c[1] : '', String(x.c[2] || ''), false);
     if (x.show && typeof x.show === 'object' && Number(x.show.v) > show.v) showApply(showDe(x.show), true);
   }
   // O vídeo fica por cima do desenho 3D; onde o terminal passa na frente dele, abro um recorte no vídeo.
@@ -1491,6 +1505,7 @@
       const lado = r.left + r.width + 176 < innerWidth; bar.hidden = tvMini; bar.classList.toggle('lado', lado); bar.style.left = (lado ? r.left + r.width * 1.035 + 10 : r.left + r.width / 2) + 'px'; bar.style.top = (lado ? r.top : Math.min(innerHeight - 52, r.top + r.height * 1.1)) + 'px';
     };
     // Com transmissão no programa, cada divisão do quadro tem o seu lugar para a legenda e os recados.
+    T.cena.onCaosSom = (k) => T.sons.caos(k);
     T.cena.onQuality = (q) => toast(q ? 'Tirei alguns efeitos visuais para a chamada ficar fluida.' : 'Passei para o modo leve para a chamada ficar fluida. Dá para mudar nas configurações.');
     let plateiaAt = 0; T.cena.onPlateia = (k) => { const now = performance.now(); if (!show.on || !show.pl || show.brk > Date.now() || now - plateiaAt < (k === 'riso' ? 5000 : 15000)) return; plateiaAt = now; T.sons.plateia(k); };
     T.cena.onPalco = (modo) => { document.body.classList.remove('palco', 'palco-conteudo', 'palco-comenta', 'palco-canto', 'palco-mesa'); if (modo) document.body.classList.add('palco', 'palco-' + modo); if (modo === 'conteudo' || modo === 'mesa') $('gc').hidden = true; };
@@ -1995,6 +2010,8 @@
     // com transmissão: automático, só a tela, ou tela e pessoa lado a lado
     const mt = el('button', 'mesa-btn'); mt.id = 'mesa-tela'; mt.type = 'button'; mt.hidden = true; const MODOS = [['auto', 'Tela: automática'], ['cheia', 'Tela: só conteúdo'], ['lado', 'Tela: lado a lado']]; let modo = 0; mt.textContent = MODOS[0][1]; mt.title = 'Como a transmissão divide o quadro com vocês';
     mt.addEventListener('click', () => { modo = (modo + 1) % 3; mt.textContent = MODOS[modo][1]; if (T.cena) T.cena.setProps({ modo: MODOS[modo][0] }); });
+    const mc = el('button', 'mesa-btn', 'Caos: desligado'); mc.id = 'mesa-caos'; mc.type = 'button'; mc.title = 'O programa dá errado de propósito: cenário que quebra, câmera que erra, interrupções e imagem de fita'; mc.addEventListener('click', () => showSet({ caos: !show.caos }));
+    for (const [k, rot] of [['luz', 'Luz na cara'], ['buzina', 'Buzina'], ['pergunta', 'Pergunta'], ['treme', 'Tremer o pote'], ['quebra', 'Quebrar algo']]) { const b = el('button', 'mesa-btn', rot); b.type = 'button'; b.addEventListener('click', () => sabota(k)); $('sabota').append(b); }
     // plateia: risadas e palmas ao fundo, só quando a turma quiser. Desligada, o programa é só a conversa.
     const mp = el('button', 'mesa-btn', 'Plateia: desligada'); mp.id = 'mesa-pl'; mp.type = 'button'; mp.title = 'Risadas e palmas ao fundo quando alguém ri ou empolga'; mp.addEventListener('click', () => showSet({ pl: !show.pl }));
     const md = el('button', 'mesa-btn', 'Debate'); md.id = 'mesa-deb'; md.type = 'button'; md.title = 'Um tema, um minuto para cada um, e a turma vota em quem venceu';
@@ -2003,7 +2020,7 @@
       for (let i = o.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [o[i], o[j]] = [o[j], o[i]]; }
       $('debate-form').hidden = true; showSet({ brk: 0, deb: { t: $('deb-entrada').value.trim() || 'tema livre', o, s: Number($('deb-seg').value) || 60, t0: Date.now() + 1200 } }); $('deb-entrada').value = ''; });
     $('deb-passa').addEventListener('click', () => { const a = debAgora(); if (a && (a.fase === 'fala' || a.fase === 'vez')) showSet({ deb: { ...show.deb, t0: show.deb.t0 - a.resta + (a.fase === 'vez' ? -show.deb.s * 1000 : 0) } }); });
-    $('mesa-ui').append(mt, mp, md, mb, me); ligarLinha(); ligarCaixa(); ligarAjuda();
+    $('mesa-ui').append(mt, mp, mc, md, mb, me); ligarLinha(); ligarCaixa(); ligarAjuda();
     $('com-voltar').addEventListener('click', breakToggle);
     addEventListener('keydown', (e) => {
       if (!room || !show.on || e.ctrlKey || e.metaKey || e.altKey || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.isContentEditable) return;

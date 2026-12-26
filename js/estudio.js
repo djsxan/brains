@@ -197,7 +197,7 @@ export function createStudio() {
   const rack = bastidor(); group.add(rack.g);
   const eq = espectro(); group.add(eq.g);
   return {
-    group,
+    group, pecas: { noAr: noAr.g, freq: freq.g, mic: mic.g, rack: rack.g, janela: vidro.g, muro: muro.g },
     // edge: meia largura do móvel; top: topo da primeira fileira; beamY: testeira; bottom: pé do móvel; chao: a prateleira mais baixa dos potes; slack: sobra de tela ao lado do móvel
     layout({ edge, top, beamY, bottom, chao, slack, dist, big, wideRow }) {
       muro.g.position.y = bottom + 0.9;

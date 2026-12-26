@@ -30,7 +30,7 @@
     s.connect(f).connect(g).connect(dest || out); s.start(t, Math.random()); s.stop(t + dur + 0.05);
   }
   const faixas = {}; let abertura = null;
-  function carrega() { audio(); for (const id of ['vinheta', 'volta']) if (!faixas[id]) { faixas[id] = 'indo'; fetch('sons/' + id + '.mp3?v=0.34.0').then((r) => (r.ok ? r.arrayBuffer() : Promise.reject())).then((b) => ctx.decodeAudioData(b)).then((b) => { faixas[id] = b; }).catch(() => { faixas[id] = null; }); } }
+  function carrega() { audio(); for (const id of ['vinheta', 'volta']) if (!faixas[id]) { faixas[id] = 'indo'; fetch('sons/' + id + '.mp3?v=0.35.0').then((r) => (r.ok ? r.arrayBuffer() : Promise.reject())).then((b) => ctx.decodeAudioData(b)).then((b) => { faixas[id] = b; }).catch(() => { faixas[id] = null; }); } }
   function gravada(id, t) {
     const b = faixas[id]; if (!b || !b.duration) return false; if (abertura) { try { abertura.g.gain.setTargetAtTime(0.0001, t, 0.08); } catch (_) { /* já parou */ } }
     const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = b; g.gain.value = 0.62; s.connect(g).connect(ctx.destination); s.start(t); abertura = { s, g }; s.onended = () => { if (abertura && abertura.s === s) abertura = null; }; return true;
@@ -102,6 +102,14 @@
     },
     lista: Object.keys(FX).map((id) => ({ id, nome: FX[id].nome, icone: FX[id].icone })),
     mudo: () => false,                                   // o app troca por "estou com o fone desligado?"
+    // Modo caos: coisas quebrando, vidro, vapor, apagão e uma corneta fora de hora.
+    caos(k) { if (T.sons.mudo()) return; try { const t = audio().currentTime + 0.02;
+      if (k === 'quebra') { hiss(t, 0.42, 0.5, 'bandpass', 900, 0.7); tone('sine', 95, t, 0.3, 0.5, 38); hiss(t + 0.09, 0.2, 0.25, 'highpass', 4200, 1); }
+      else if (k === 'vidro') { for (const d of [0, 0.05, 0.11]) { hiss(t + d, 0.14, 0.3, 'highpass', 5200, 2); tone('triangle', 2400 + d * 9000, t + d, 0.12, 0.12); } }
+      else if (k === 'vapor') hiss(t, 3.6, 0.2, 'highpass', 3000, 0.6);
+      else if (k === 'apagao') tone('sawtooth', 220, t, 0.7, 0.22, 40);
+      else if (k === 'corneta') { tone('sawtooth', 392, t, 0.16, 0.2); tone('sawtooth', 523, t + 0.16, 0.16, 0.2); tone('sawtooth', 659, t + 0.32, 0.4, 0.22); }
+    } catch (_) { /* som não é essencial */ } },
     toca(id) { const fx = FX[id]; if (!fx || T.sons.mudo()) return; try { fx.toca(audio().currentTime + 0.03); } catch (_) { /* som não é essencial */ } },
     intervalo, carrega,
     // Sinais do debate: o gongo de cada vez e o tique dos últimos segundos.
