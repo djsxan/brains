@@ -81,48 +81,68 @@ export function embarque(env) {
 }
 
 // ---------- régua de comando ----------
-// Dentro da chamada, os meus botões (microfone, som, câmera, caretas, camarim e sair) são teclas de verdade numa régua de
-// metal pintado, presa na frente do degrau do sofá. A cor da tecla diz o estado: creme em repouso, vermelha cortada, âmbar ligada.
-const RISCO = 'M4 3l16 18', DESENHOS = {
-  mute: 'M9 6a3 3 0 0 1 6 0v5a3 3 0 0 1-6 0zM5 11a7 7 0 0 0 14 0M12 18v3M8 21h8',
-  deaf: 'M4 15v-3a8 8 0 0 1 16 0v3M3 16a2 2 0 0 1 4 0v2a2 2 0 0 1-4 0zM17 16a2 2 0 0 1 4 0v2a2 2 0 0 1-4 0z',
-  cam: 'M5 6h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2zM15 10l6-3v10l-6-3',
-  emo: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM8 9.4l2 .8-2 .8M14.8 9.6v.8M8 14.4c2.4 1.4 5.6 1.4 8 0M12.4 15.4v1.6a1.5 1.5 0 0 0 3 0V15',
-  look: 'M12 3a9 9 0 1 0 0 18c1.4 0 2-1 2-2 0-1.5-1-2 0-3s4 1 6-2c1.5-5-2-11-8-11z' };
+// Dentro da chamada, os meus botões (microfone, som, câmera, caretas, camarim e sair) são da mesma família do botão do programa:
+// domo de laca com aro de latão e um anel de luz em volta. A luz diz o estado: âmbar baixinho em repouso, domo vermelho aceso
+// quando está cortado, domo âmbar aceso quando está ligado. No painel eles ficam embutidos; fora dele, numa placa de esmalte.
+const DESENHOS = {      // cheios, para lerem bem de longe; num quadro de 24 x 24. `fura` abre um vão no desenho
+  mute(q) { q.beginPath(); q.roundRect(8.6, 2.6, 6.8, 11.6, 3.4); q.fill(); traco(q, 'M5 11.2a7 7 0 0 0 14 0M12 18.2v3M8.2 21.4h7.6', 2); },
+  deaf(q) { traco(q, 'M4.4 15v-2.6a7.6 7.6 0 0 1 15.2 0V15', 2.2); q.beginPath(); q.roundRect(2.6, 13.2, 5.4, 7.8, 2.3); q.roundRect(16, 13.2, 5.4, 7.8, 2.3); q.fill(); },
+  cam(q) { q.beginPath(); q.roundRect(2, 6.4, 13, 11.2, 2.6); q.fill(); const l = new Path2D('M17 11l4.4-3v8L17 13z'); q.fill(l); q.lineWidth = 1.4; q.stroke(l); },
+  emo(q) { q.beginPath(); q.arc(12, 12, 9.6, 0, 7); q.fill(); fura(q, () => { q.beginPath(); q.ellipse(8.6, 9.4, 1.35, 1.8, 0, 0, 7); q.fill(); traco(q, 'M13.6 9.9q1.8-2 3.6 0', 1.6); q.fill(new Path2D('M6.4 13.4h11.2a5.6 5.6 0 0 1-11.2 0z')); }); },
+  look(q) { q.fill(new Path2D('M12 2.4a9.6 9.6 0 1 0 0 19.2c1.7 0 2.5-1.2 2.3-2.5-.3-1.7-.5-3 1.6-3h2.5c2 0 3.2-1.500 3.200-4.100C21.600 6.600 17.300 2.400 12 2.400z')); fura(q, () => { for (const [x, y] of [[6.6, 12.4], [8.8, 7.8], [13.6, 6.4], [17.5, 9.6]]) { q.beginPath(); q.arc(x, y, 1.55, 0, 7); q.fill(); } }); } };
+function traco(q, d, l) { q.lineWidth = l; q.lineCap = q.lineJoin = 'round'; q.stroke(new Path2D(d)); }
+function fura(q, f) { q.globalCompositeOperation = 'destination-out'; f(); q.globalCompositeOperation = 'source-over'; }
+// Perfil [[raio, z], …] de fora para dentro, varrido em volta de uma pílula com `c` de meio trecho reto (0 = redondo).
+function volta(c, perfil, n = 28) {
+  const P = [], U = [], I = [], m = 2 * (n + 1), r0 = perfil[0][0];
+  for (const [r, z] of perfil) for (let i = 0; i < m; i++) { const lado = i <= n ? 1 : -1, a = -Math.PI / 2 + (i <= n ? i : i - 1) / n * Math.PI, x = Math.cos(a) * r + lado * c, y = Math.sin(a) * r; P.push(x, y, z); U.push(x / (2 * (c + r0)) + 0.5, y / (2 * r0) + 0.5); }
+  for (let k = 0; k < perfil.length - 1; k++) for (let i = 0; i < m; i++) { const a = k * m + i, b = k * m + (i + 1) % m; I.push(a, b, a + m, b, b + m, a + m); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setIndex(I); g.computeVertexNormals(); return g;
+}
 export function regua(env) {
-  const M = materiais(env), g = new THREE.Group(), corpo = new THREE.Group(), hastes = new THREE.Group(), teclas = {}; g.add(corpo, hastes); corpo.rotation.x = -0.1;
-  const plastico = (cor, r = 0.55) => new THREE.MeshStandardMaterial({ color: cor, roughness: r, metalness: 0, envMap: env, envMapIntensity: 0.25 }), poe = (pai, geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = m.receiveShadow = true; pai.add(m); return m; };
-  const L = 1.16, A = 0.168, PASSO = 0.148, SAIR = 0.27, bercoM = plastico(0x0d0907, 0.6), brilhoso = (cor) => new THREE.MeshPhysicalMaterial({ color: cor, roughness: 0.5, clearcoat: 0.6, clearcoatRoughness: 0.18, envMap: env, envMapIntensity: 0.55 });
-  poe(corpo, new RoundedBoxGeometry(L + 0.014, A + 0.014, 0.02, 3, 0.01), M.ouro, 0, 0, -0.012); poe(corpo, new RoundedBoxGeometry(L, A, 0.034, 4, 0.016), plastico(0x9a8868, 0.68), 0, 0, 0); poe(corpo, new RoundedBoxGeometry(L - 0.05, A - 0.034, 0.012, 3, 0.006), plastico(0x3a2a1c, 0.8), 0, 0, 0.0165);
-  const casca = corpo.children.slice(), casa = {};
-  const cabo = new THREE.CylinderGeometry(0.0055, 0.0055, 1, 10); for (const s of [-1, 1]) poe(hastes, cabo, M.ouro, s * (L / 2 - 0.12), 0, -0.02);
-  const nova = (act, x, w) => {
-    const cap = new THREE.Group(); cap.position.set(x, 0, 0.022); cap.userData.act = act; corpo.add(cap);
-    poe(cap, new RoundedBoxGeometry(w + 0.022, 0.14, 0.02, 4, 0.01), bercoM, 0, 0, -0.006);
-    const mat = brilhoso(0xa99a7c), c = document.createElement('canvas'); c.width = Math.round(w * 1700); c.height = 200; const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
-    poe(cap, new RoundedBoxGeometry(w, 0.118, 0.034, 5, 0.014), mat, 0, 0, 0.012);
-    const face = new THREE.Mesh(new THREE.PlaneGeometry(w, 0.118), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, toneMapped: false })); face.position.z = 0.0302; face.renderOrder = 2; cap.add(face);
-    const alvo = new THREE.Mesh(new THREE.BoxGeometry(w + 0.03, A, 0.05), new THREE.MeshBasicMaterial({ visible: false })); alvo.position.z = 0.02; cap.add(alvo);      // área de toque, maior que a tecla
-    return (teclas[act] = { cap, mat, c, t, k: 0, press: 0, estado: null, cor: new THREE.Color(), quer: new THREE.Color(), brilho: 0 });
+  const g = new THREE.Group(), corpo = new THREE.Group(), hastes = new THREE.Group(), teclas = {}; g.add(corpo, hastes); corpo.rotation.x = -0.1;
+  const poe = (pai, geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = m.receiveShadow = true; pai.add(m); return m; };
+  const metal = (cor, r, e) => new THREE.MeshStandardMaterial({ color: cor, metalness: 1, roughness: r, envMap: env, envMapIntensity: e }), laca = (cor, r, e) => new THREE.MeshPhysicalMaterial({ color: cor, roughness: r, clearcoat: 1, clearcoatRoughness: 0.07, envMap: env, envMapIntensity: e });
+  const latao = metal(0xb98f4c, 0.24, 0.85), latao2 = metal(0x7a5626, 0.4, 0.7), L = 1.2, A = 0.196, RETO = 0.076, casa = {};
+  poe(corpo, volta(L / 2 - A / 2, [[0.09, -0.02], [0.09, 0.002], [0.086, 0.007], [0.076, 0.01], [0.04, 0.0115], [0, 0.012]]), laca(0x174652, 0.5, 0.6), 0, 0, 0);
+  poe(corpo, volta(L / 2 - A / 2, [[0.098, -0.022], [0.098, 0.006], [0.0965, 0.011], [0.093, 0.0135], [0.089, 0.011], [0.0875, 0.004]]), latao, 0, 0, 0);
+  const casca = corpo.children.slice();
+  const cabo = new THREE.CylinderGeometry(0.0055, 0.0055, 1, 10); for (const s of [-1, 1]) poe(hastes, cabo, latao2, s * (L / 2 - 0.12), 0, -0.02);
+  const ABA = [[0.074, -0.014], [0.074, 0], [0.0725, 0.003], [0.0675, 0.004]], ARO = [[0.068, 0.002], [0.068, 0.008], [0.0665, 0.0135], [0.063, 0.0165], [0.0595, 0.0165], [0.0565, 0.0135], [0.055, 0.008], [0.055, -0.004]], LUZ = [[0.0555, 0.005], [0.0495, 0.005]];
+  const DOMO = [[0.0512, -0.008], [0.0512, 0.011], [0.0502, 0.0155], [0.0478, 0.0188], [0.042, 0.0218], [0.032, 0.0242], [0.018, 0.0258], [0, 0.0264]];
+  const formas = {}, forma = (c) => formas[c] || (formas[c] = [ABA, ARO, LUZ, DOMO].map((p) => volta(c, p)));
+  const nova = (act, x, c) => {
+    const cap = new THREE.Group(), botao = new THREE.Group(), [aba, aro, anel, domo] = forma(c); cap.position.set(x, 0, 0.022); cap.userData.act = botao.userData.act = act; corpo.add(cap); cap.add(botao);
+    const tela = document.createElement('canvas'); tela.height = 256; tela.width = Math.round(256 * (c + 0.0512) / 0.0512); const t = new THREE.CanvasTexture(tela); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+    const mat = laca(0x120c09, 0.42, 0.7); mat.emissive.set(0xffffff); mat.emissiveMap = t; const luz = new THREE.MeshBasicMaterial({ color: 0 });
+    poe(cap, aba, latao2, 0, 0, 0); poe(cap, aro, latao, 0, 0, 0); poe(cap, anel, luz, 0, 0, 0).castShadow = false; poe(botao, domo, mat, 0, 0, 0);
+    const alvo = new THREE.Mesh(new THREE.BoxGeometry(2 * c + 0.15, A, 0.05), new THREE.MeshBasicMaterial({ visible: false })); alvo.position.z = 0.02; cap.add(alvo);      // área de toque, maior que a tecla
+    teclas[act] = { cap, botao, mat, luz, c: tela, t, k: 0, press: 0, estado: null, cor: new THREE.Color(), quer: new THREE.Color(), anel: new THREE.Color(), querAnel: new THREE.Color() };
   };
-  const x0 = -L / 2 + 0.107; ['mute', 'deaf', 'cam', 'emo', 'look'].forEach((a, i) => nova(a, x0 + i * PASSO, 0.118)); nova('power', L / 2 - 0.044 - SAIR / 2, SAIR); for (const a in teclas) casa[a] = teclas[a].cap.position.x;
+  ['mute', 'deaf', 'cam', 'emo', 'look'].forEach((a, i) => nova(a, -L / 2 + 0.1 + i * 0.152, 0)); nova('power', L / 2 - 0.1 - RETO, RETO); for (const a in teclas) casa[a] = teclas[a].cap.position.x;
+  const icone = document.createElement('canvas');
   function pinta(act) {
-    const b = teclas[act], q = b.c.getContext('2d'), w = b.c.width, h = b.c.height, e = b.estado || {}, fora = !!e.off, on = !!e.on, sair = act === 'power';
-    q.setTransform(1, 0, 0, 1, 0, 0); q.clearRect(0, 0, w, h); q.fillStyle = q.strokeStyle = fora || sair ? '#fff0d8' : '#2a170a';
-    if (sair) { q.textAlign = 'center'; q.textBaseline = 'middle'; if ('letterSpacing' in q) q.letterSpacing = '10px'; q.font = `700 118px ${FONTE}`; q.fillText('SAIR', w / 2 + 5, h / 2 + 8); }
-    else { q.translate(w / 2, h / 2); q.scale(5.9, 5.9); q.translate(-12, -12); q.lineWidth = 1.9; q.lineCap = q.lineJoin = 'round'; q.stroke(new Path2D(DESENHOS[act] + (e.risco ? RISCO : ''))); if (act === 'look') for (const [x, y] of [[7.5, 11], [10.5, 7.2], [15, 7.8]]) { q.beginPath(); q.arc(x, y, 1.3, 0, 7); q.fill(); } }
-    b.t.needsUpdate = true; b.quer.setHex(sair ? 0x9c2a12 : fora ? 0xb02a16 : on ? 0xd8932a : 0xa99a7c); b.brilho = fora ? 0.16 : on ? 0.28 : 0; if (!b.pronta) { b.cor.copy(b.quer); b.pronta = true; }
+    const b = teclas[act], q = b.c.getContext('2d'), w = b.c.width, h = b.c.height, e = b.estado || {}, sair = act === 'power', fora = !!e.off || sair, on = !!e.on && !fora;
+    // a luz de dentro do domo: mais forte no meio, morrendo na borda
+    q.setTransform(1, 0, 0, 1, 0, 0); q.fillStyle = '#000'; q.fillRect(0, 0, w, h);
+    if (fora || on) { q.setTransform(w / h, 0, 0, 1, 0, 0); const v = q.createRadialGradient(h / 2, h * 0.56, 0, h / 2, h / 2, h * 0.52); for (const [p, cor] of fora ? [[0, '#a3160a'], [0.6, '#6d0c05'], [1, '#250301']] : [[0, '#ffc25e'], [0.55, '#d9811c'], [1, '#4f2205']]) v.addColorStop(p, cor); q.fillStyle = v; q.fillRect(0, 0, h, h); q.setTransform(1, 0, 0, 1, 0, 0); }
+    icone.width = w; icone.height = h; const i = icone.getContext('2d'); i.fillStyle = i.strokeStyle = on ? '#1d0d03' : fora ? '#fff0d6' : '#ffcb82';
+    if (sair) { i.textAlign = 'center'; i.textBaseline = 'middle'; if ('letterSpacing' in i) i.letterSpacing = '16px'; i.font = `400 150px ${FONTE}`; i.fillText('SAIR', w / 2 + 8, h / 2 + 9); }
+    else { i.translate(w / 2, h / 2); i.scale(7.4, 7.4); i.translate(-12, -12); DESENHOS[act](i); if (e.risco) { fura(i, () => traco(i, 'M4 2.600l16.500 19', 5)); traco(i, 'M4 2.600l16.500 19', 2.1); } }
+    if (!on) { q.shadowColor = fora ? 'rgba(255,120,80,.55)' : 'rgba(255,150,50,.6)'; q.shadowBlur = 16; } q.drawImage(icone, 0, 0); q.shadowBlur = 0; q.shadowColor = 'transparent';
+    b.t.needsUpdate = true; b.quer.setHex(fora ? 0x7c0d06 : on ? 0xa85a12 : 0x120c09); b.querAnel.setHex(fora ? 0xff3a1c : 0xffa040).multiplyScalar(sair ? 0.35 : fora || on ? 1 : 0.22); if (!b.pronta) { b.cor.copy(b.quer); b.anel.copy(b.querAnel); b.pronta = true; }
   }
-  const tudo = () => { for (const a in teclas) pinta(a); }; tudo(); if (document.fonts && document.fonts.load) document.fonts.load('700 100px "Brainshow Caps"').then(tudo).catch(() => {});
+  const tudo = () => { for (const a in teclas) pinta(a); }; tudo(); if (document.fonts && document.fonts.load) document.fonts.load('400 100px "Brainshow Caps"').then(tudo).catch(() => {});
   let sobre = null, foco = null;
   return {
     g, corpo, teclas, L, A,
-    // sem lista: régua inteira, com o corpo dela. Com lista { tecla: [x, y, z, giro] }: teclas soltas, embutidas no painel
-    arruma(l) { for (const m of casca) m.visible = !l; corpo.rotation.x = l ? 0 : -0.1; for (const a in teclas) { const c = teclas[a].cap, p = l && l[a]; c.position.set(p ? p[0] : casa[a], p ? p[1] : 0, p ? p[2] : 0.022); c.rotation.y = p ? p[3] : 0; teclas[a].z = p ? p[2] : 0.022; } },
+    // sem lista: placa inteira, com o corpo dela. Com lista { tecla: [x, y, z, giro] }: teclas soltas, embutidas no painel
+    arruma(l) { for (const m of casca) m.visible = !l; corpo.rotation.x = l ? 0 : -0.1; for (const a in teclas) { const c = teclas[a].cap, p = l && l[a]; c.position.set(p ? p[0] : casa[a], p ? p[1] : 0, p ? p[2] : 0.022); c.rotation.y = p ? p[3] : 0; } },
     prende(comp) { hastes.visible = comp > 0; for (const m of hastes.children) { m.scale.y = Math.max(0.001, comp); m.position.y = A / 2 + comp / 2; } },
     estado(act, e) { const b = teclas[act]; if (!b || (b.estado && b.estado.off === e.off && b.estado.on === e.on && b.estado.risco === e.risco)) return; b.estado = e; pinta(act); },
     sobre(a) { sobre = a; }, foca(a) { foco = a; }, aperta(a) { if (teclas[a]) teclas[a].press = performance.now(); },
-    anda(now, dt) { for (const a in teclas) { const b = teclas[a], u = (now - b.press) / 260, f = u >= 0 && u < 1 ? Math.sin(u * Math.PI) : 0, q = sobre === a || foco === a ? 1 : 0; b.k += (q - b.k) * Math.min(1, dt * 12); b.cor.lerp(b.quer, Math.min(1, dt * 12)); b.mat.color.copy(b.cor).multiplyScalar(1 + 0.22 * b.k); b.mat.emissive.copy(b.cor); b.mat.emissiveIntensity = 0.16 + b.brilho + 0.12 * b.k; b.cap.position.z = (b.z === undefined ? 0.022 : b.z) - 0.016 * f - (b.estado && b.estado.on ? 0.006 : 0); } },
+    // só o domo afunda; o aro fica
+    anda(now, dt) { const s = Math.min(1, dt * 12); for (const a in teclas) { const b = teclas[a], u = (now - b.press) / 260, f = u >= 0 && u < 1 ? Math.sin(u * Math.PI) : 0, q = sobre === a || foco === a ? 1 : 0; b.k += (q - b.k) * s; b.cor.lerp(b.quer, s); b.anel.lerp(b.querAnel, s); b.mat.color.copy(b.cor); b.mat.emissiveIntensity = 0.9 + 0.45 * b.k; b.luz.color.copy(b.anel).multiplyScalar(1 + 1.6 * b.k); b.botao.position.z = -0.011 * f - (b.estado && b.estado.on ? 0.004 : 0); } },
   };
 }
 

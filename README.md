@@ -43,7 +43,7 @@ A imagem se ajusta sozinha à máquina: se os quadros por segundo caem, a cena r
 
 O painel da mesa (`js/painel.js`) é uma casca curva única, com cordões de latão, vidros abaulados e as teclas da chamada embutidas. O metal e o esmalte refletem uma salinha escura só deles (`criaReflexo`, em `js/cenario.js`): com a sala clara genérica, o latão parecia tinta amarela.
 
-Ao publicar uma mudança, troque o valor `brains-0.49.0` no `index.html` e no `version.json` (e o `?v=` do `cenario.js` dentro de `js/cena.js`) para os navegadores buscarem os arquivos novos.
+Ao publicar uma mudança, troque o valor `brains-0.50.0` no `index.html` e no `version.json` (e o `?v=` do `cenario.js` dentro de `js/cena.js`) para os navegadores buscarem os arquivos novos.
 
 ## Créditos e licenças
 
@@ -51,6 +51,7 @@ Ao publicar uma mudança, troque o valor `brains-0.49.0` no `index.html` e no `v
 - [three.js](https://github.com/mrdoob/three.js) 0.188.0 e [MQTT.js](https://github.com/mqttjs/MQTT.js), licença MIT.
 - Abertura e "voltamos" (`sons/`): temas originais, compostos para o Brains e gravados com instrumentos em domínio público (CC0): [VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE) (trompetes, trombones, piano), [Virtuosity Drums](https://github.com/sfzinstruments/virtuosity_drums), e Meatbass, Weresax e Bear Sax, da [Karoryfer](https://github.com/sfzinstruments).
 - Letreiro do Brainshow (`fontes/`): [Yellowtail](https://fonts.google.com/specimen/Yellowtail), licença Apache 2.0, e [Bebas Neue](https://fonts.google.com/specimen/Bebas+Neue), licença SIL OFL 1.1.
+- Letra da interface (`fontes/jost.woff2`): [Jost](https://fonts.google.com/specimen/Jost), licença SIL OFL 1.1.
 - Dublagem: o tempo das letras vem do [LRCLIB](https://lrclib.net), aberto e sem chave. A letra não é exibida nem guardada.
 - [MediaPipe Tasks Vision](https://www.npmjs.com/package/@mediapipe/tasks-vision) 1.5.0 e o modelo Face Landmarker, do Google, licença Apache 2.0.
 - Personagens gerados com o [MPFB / MakeHuman](https://github.com/makehumancommunity/mpfb2); malha, pele, cabelo, roupa e expressões faciais vêm de pacotes da comunidade MakeHuman publicados em CC0.

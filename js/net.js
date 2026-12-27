@@ -145,7 +145,7 @@
         client.on('message', (_, payload) => this._receive(payload));
         client.on('close', () => {
           if (!this.closed && !this.clients.some((c) => c.connected)) {
-            this.events.onStatus('Reconectando ao servidor de encontro…', false);
+            this.events.onStatus('Reconectando…', false);
           }
         });
         client.on('error', (err) => console.warn('MQTT', url, err.message));

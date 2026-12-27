@@ -5,7 +5,7 @@
 // arquivos, o monitor do chat, a tela de transmitir e o ponteiro da música.
 import * as THREE from '../vendor/three.module.js';
 import { RoundedBoxGeometry } from '../vendor/jsm/geometries/RoundedBoxGeometry.js';
-import { frame, panel, canvasTex, lathe } from './objetos.js?v=0.49.0';
+import { frame, panel, canvasTex, lathe } from './objetos.js?v=0.50.0';
 
 const FONTE = '"Brainshow Caps", "Bebas Neue", Impact, "Arial Narrow", sans-serif';
 const basico = (o) => new THREE.MeshBasicMaterial(Object.assign({ toneMapped: false }, o));
@@ -63,7 +63,7 @@ export function painel(env, fxs, { retrato = false, regua = true } = {}) {
   const hh = mao(0.066, 0.106, 0.013, M.ponteiro, 0.0125), hm = mao(0.066, 0.13, 0.008, M.ponteiro, 0.0135), hs = mao(0.066, 0.136, 0.003, M.segundo, 0.0145);
   poe(dial, lathe([[0, 0.006], [0.083, 0.006], [0.083, 0.018], [0.079, 0.026], [0.0725, 0.0275], [0.071, 0.02], [0, 0.02]], 72), M.latao, 0, 0, 0, true).rotation.x = Math.PI / 2;
   const go = new THREE.Group(); dial.add(go); const dv = M.vermelho.clone(), dome = poe(go, lathe([[0.069, 0.016], [0.0695, 0.034], [0.066, 0.042], [0.056, 0.049], [0.038, 0.0535], [0, 0.0555]], 72), dv, 0, 0, 0, true); dome.rotation.x = Math.PI / 2; dome.userData = { act: 'show', tip: 'Começar o programa', press: 0, prop: 'mesa' }; alvos.push(dome);
-  const tt = canvasTex(512, 160), texto = poe(go, new THREE.PlaneGeometry(0.132, 0.132 * 160 / 512), basico({ map: tt.t, transparent: true, depthWrite: false }), 0, 0, 0.057); texto.renderOrder = 3;
+  const tt = canvasTex(512, 160), texto = poe(go, new THREE.PlaneGeometry(0.132, 0.132 * 160 / 512), basico({ map: tt.t, transparent: true, depthWrite: false }), 0, -0.013, 0.057); texto.renderOrder = 3;
 
   // ---- os quatro instrumentos ----
   const w = 0.284, h = 0.164, mw = 0.334, mh = 0.214, rot = [], pos = retrato ? { chat: [-0.565, -0.245], tv: [0.565, -0.245], caixa: [-0.565, -0.665], radio: [0.565, -0.665] } : { chat: [-0.392, -0.137], tv: [0.392, -0.137], caixa: [-0.742, -0.172], radio: [0.742, -0.172] };
@@ -73,7 +73,7 @@ export function painel(env, fxs, { retrato = false, regua = true } = {}) {
     if (k !== 'caixa') { const vg = new THREE.PlaneGeometry(w + 0.004, h + 0.004, 24, 16), a = vg.attributes.position; for (let i = 0; i < a.count; i++) { const u = a.getX(i) / (w / 2), v = a.getY(i) / (h / 2); a.setZ(i, 0.015 * Math.max(0, 1 - u * u) ** 0.7 * Math.max(0, 1 - v * v) ** 0.7); } vg.computeVertexNormals(); const v = poe(p, vg, M.vidro, 0, 0, 0.0135); v.renderOrder = 4; } panel(p, w, h, 0.022, basico({ color: 0x050403 }), 0, 0, 0.0035);
     const alvo = new THREE.Mesh(new THREE.BoxGeometry(mw, mh + 0.05, 0.03), new THREE.MeshBasicMaterial({ visible: false })); alvo.position.set(0, -0.025, 0.01); alvo.userData = { act, tip, prop: k, modulo: true }; p.add(alvo); alvos.push(alvo);
     // plaquinha de máquina
-    const lt = canvasTex(512, 120), lm = poe(p, new RoundedBoxGeometry(0.178, 0.042, 0.008, 3, 0.004), M.creme, 0, -0.13, 0.004, true); rot.push([lt, nome]); const f = poe(lm, new THREE.PlaneGeometry(0.172, 0.0403), new THREE.MeshBasicMaterial({ map: lt.t, transparent: true }), 0, 0, 0.0044); f.renderOrder = 1; return p;
+    const lt = canvasTex(512, 120), lm = poe(p, new RoundedBoxGeometry(0.178, 0.042, 0.008, 3, 0.004), M.latao, 0, -0.13, 0.004, true); rot.push([lt, nome]); const f = poe(lm, new THREE.PlaneGeometry(0.1745, 0.0385), new THREE.MeshStandardMaterial({ map: lt.t, emissiveMap: lt.t, emissive: 0xffffff, emissiveIntensity: 0.62, roughness: 0.3, envMap: env, envMapIntensity: 0.5, transparent: true }), 0, 0, 0.0044); f.renderOrder = 1; return p;
   };
   // chat
   const chat = peca('chat', 'chat', 'CHAT', 'Chat'), ct = canvasTex(640, 372), cmat = basico({ map: ct.t }); panel(chat, w - 0.004, h - 0.004, 0.021, cmat, 0, 0, 0.0045);
@@ -91,7 +91,7 @@ export function painel(env, fxs, { retrato = false, regua = true } = {}) {
   // ---- pinturas ----
   let fonteOk = false, chave = '', chChat = '', chTxt = '';
   const letra = (c, px) => { c.font = `700 ${px}px ${FONTE}`; };
-  function pintaRotulos() { for (const [t, nome] of rot) { const c = t.g; c.clearRect(0, 0, 512, 120); c.strokeStyle = '#8a4a1c'; c.lineWidth = 5; c.beginPath(); c.roundRect(10, 10, 492, 100, 18); c.stroke(); c.fillStyle = '#2c1508'; c.textAlign = 'center'; c.textBaseline = 'middle'; if ('letterSpacing' in c) c.letterSpacing = '12px'; letra(c, 88); c.fillText(nome, 262, 66); t.t.needsUpdate = true; } }
+  function pintaRotulos() { for (const [t, nome] of rot) { const c = t.g; c.clearRect(0, 0, 512, 120); c.fillStyle = '#150d09'; c.beginPath(); c.roundRect(4, 4, 504, 112, 12); c.fill(); c.strokeStyle = 'rgba(200,146,70,.55)'; c.lineWidth = 3; c.beginPath(); c.roundRect(14, 14, 484, 92, 8); c.stroke(); c.fillStyle = '#ffcb82'; c.textAlign = 'center'; c.textBaseline = 'middle'; if ('letterSpacing' in c) c.letterSpacing = '12px'; letra(c, 88); c.fillText(nome, 262, 66); t.t.needsUpdate = true; } }
   function pintaFace(txt) {
     const c = fc.g, R = 320; c.setTransform(1, 0, 0, 1, 0, 0); const gr = c.createRadialGradient(R, R, 60, R, R, R); gr.addColorStop(0, '#4a2a10'); gr.addColorStop(0.7, '#24130a'); gr.addColorStop(1, '#0d0704'); c.fillStyle = gr; c.fillRect(0, 0, 640, 640); c.translate(R, R);
     for (let i = 0; i < 60; i++) { const a = i / 60 * Math.PI * 2, b = i % 5 === 0; c.strokeStyle = b ? '#ffdca0' : 'rgba(255,200,120,.45)'; c.lineWidth = b ? 9 : 3; c.beginPath(); c.moveTo(Math.cos(a) * 306, Math.sin(a) * 306); c.lineTo(Math.cos(a) * (b ? 272 : 292), Math.sin(a) * (b ? 272 : 292)); c.stroke(); }
@@ -118,7 +118,7 @@ export function painel(env, fxs, { retrato = false, regua = true } = {}) {
   return {
     g, alvos, pecas, dial, tela, telaW: sw / 2, telaH: sh / 2, H, B, cy, base: F, usaTv: (t) => { if (tmat.map !== t) { tmat.map = t; tmat.needsUpdate = true; } },
     // onde a régua dos meus botões encaixa, em medidas do painel
-regua: retrato || !regua ? null : (k) => { const l = {}, y = -0.386; for (const [a, x] of [['mute', -0.79], ['deaf', -0.675], ['cam', -0.56], ['emo', 0.44], ['look', 0.555], ['power', 0.74]]) l[a] = [x / k, 0, (sup(x, y) + 0.004) / k, giro0(x)]; return { y, l }; },
+regua: retrato || !regua ? null : (k) => { const l = {}, y = -0.386; for (const [a, x] of [['mute', -0.795], ['deaf', -0.672], ['cam', -0.549], ['emo', 0.402], ['look', 0.525], ['power', 0.728]]) l[a] = [x / k, 0, (sup(x, y) + 0.004) / k, giro0(x)]; return { y, l }; },
     // s: o estado da sala; sobre: o alvo com o mouse em cima; voz 0..1
     anda(now, dt, s) {
       const t = now / 1000, d = new Date(), mi = d.getMinutes(), se = d.getSeconds() + d.getMilliseconds() / 1000, hhmm = String(d.getHours()).padStart(2, '0') + ':' + String(mi).padStart(2, '0'), ease = (v) => Math.min(1, dt * v);

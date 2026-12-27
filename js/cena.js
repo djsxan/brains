@@ -6,14 +6,14 @@ import * as THREE from '../vendor/three.module.js';
 import { GLTFLoader } from '../vendor/jsm/loaders/GLTFLoader.js';
 import { RoundedBoxGeometry } from '../vendor/jsm/geometries/RoundedBoxGeometry.js';
 import { RoomEnvironment } from '../vendor/jsm/environments/RoomEnvironment.js';
-import { createBackdrop, createPost, criaReflexo, jarKit, createNeon, createVines, createMotes, LOOKS, parseLook, makeLook, buildExtras, weatherAt, createLamp, createXmas } from './cenario.js?v=0.49.0';
-import { createStudio } from './estudio.js?v=0.49.0';
-import { balcao, encosto, embarque, regua } from './mobilia.js?v=0.49.0';
-import { painel as criaPainel } from './painel.js?v=0.49.0';
-import { createCaos } from './caos.js?v=0.49.0';
-import * as objetos from './objetos.js?v=0.49.0';
-import { USED, U, talhar, ouvir, calada, articular, Camera, daCamera, CAM, EMO, H, LIMITE, emotar as emote, sentir, molas, Mola, JEITO, silaba, daSilaba } from './rosto.js?v=0.49.0';
-import { canto } from './canto.js?v=0.49.0';
+import { createBackdrop, createPost, criaReflexo, jarKit, createNeon, createVines, createMotes, LOOKS, parseLook, makeLook, buildExtras, weatherAt, createLamp, createXmas } from './cenario.js?v=0.50.0';
+import { createStudio } from './estudio.js?v=0.50.0';
+import { balcao, encosto, embarque, regua } from './mobilia.js?v=0.50.0';
+import { painel as criaPainel } from './painel.js?v=0.50.0';
+import { createCaos } from './caos.js?v=0.50.0';
+import * as objetos from './objetos.js?v=0.50.0';
+import { USED, U, talhar, ouvir, calada, articular, Camera, daCamera, CAM, EMO, H, LIMITE, emotar as emote, sentir, molas, Mola, JEITO, silaba, daSilaba } from './rosto.js?v=0.50.0';
+import { canto } from './canto.js?v=0.50.0';
 
 const T = (window.Telepatia = window.Telepatia || {});
 const log = (text) => { if (T.log) T.log('cena', text); };
@@ -239,7 +239,7 @@ function loadModel(id) {
   if (!CAST[id]) id = 'capita';
   if (!models.has(id)) {
     models.set(id, new Promise((resolve, reject) => {
-      loader.load('avatars/' + id + '.glb?v=0.49.0', (gltf) => resolve(measureHead(gltf.scene)), undefined, () => { models.delete(id); reject(new Error('não carregou ' + id)); });
+      loader.load('avatars/' + id + '.glb?v=0.50.0', (gltf) => resolve(measureHead(gltf.scene)), undefined, () => { models.delete(id); reject(new Error('não carregou ' + id)); });
     }));
   }
   return models.get(id);
@@ -503,8 +503,8 @@ function dicaBarra(act) {
 // cobre o lado esquerdo, elas se juntam de novo na régua, no canto direito.
 let solto = null;
 function encaixa() {
-  const s = frente > 0.02; if (s === solto) return; solto = s; document.body.classList.toggle('teclas-no-painel', !s); const e = painel.g.scale.x, r = painel.regua(0.7);
-  if (s) { barra.arruma(null); barra.g.scale.setScalar(0.62 * e); painel.g.updateMatrixWorld(true); barra.g.position.copy(painel.g.localToWorld(pv3.set(0.5, r.y, 0.15))); } else { barra.arruma(r.l); barra.g.scale.setScalar(0.7 * e); painel.g.updateMatrixWorld(true); barra.g.position.copy(painel.g.localToWorld(pv3.set(0, r.y, 0))); }
+  const s = frente > 0.02; if (s === solto) return; solto = s; document.body.classList.toggle('teclas-no-painel', !s); const e = painel.g.scale.x, r = painel.regua(0.76);
+  if (s) { barra.arruma(null); barra.g.scale.setScalar(0.62 * e); painel.g.updateMatrixWorld(true); barra.g.position.copy(painel.g.localToWorld(pv3.set(0.5, r.y, 0.15))); } else { barra.arruma(r.l); barra.g.scale.setScalar(0.76 * e); painel.g.updateMatrixWorld(true); barra.g.position.copy(painel.g.localToWorld(pv3.set(0, r.y, 0))); }
 }
 function andaBarra(now, dt) {
   if (!barra) return; const vale = state.inCall && (!state.big || barraCabe); barra.g.visible = vale; let vista = false;
