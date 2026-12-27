@@ -8,7 +8,7 @@ Chamadas de voz em que cada pessoa é uma cabeça num pote, numa estante dentro 
 
 1. Escreva seu nome na plaquinha do seu pote, escolha a cabeça pelas setas e clique em **Entrar**. Fora da chamada você continua vendo a prateleira, sem som.
 2. O botão de paleta abre o **camarim**: cor de pele e de cabelo, óculos, chapéu, fone e bigode. **Sortear** monta um visual ao acaso.
-3. Na base do seu pote ficam microfone, fone, câmera e **Sair**. O resto está na bancada: o terminal é o chat (clique nele ou aperte Enter e escreva ali mesmo), a TV transmite a tela, o rádio toca música, o despertador marca a hora e o tempo de chamada.
+3. O painel na frente do balcão tem tudo: no centro, o botão vermelho do programa (o mostrador é o relógio e os raios em volta são os efeitos de som); dos lados, arquivos, chat, tela e música. No pé dele ficam microfone, fone, câmera, caretas, camarim e **Sair**. Enter também abre o chat, e o **?** mostra a ajuda.
 4. O botão vermelho da mesa de som põe o **programa no ar** para todos: a câmera passa a cortar sozinha, os botões coloridos (ou as teclas 1 a 0) disparam efeitos, e o botão amarelo abre o intervalo.
 
 A imagem da sua câmera nunca sai do aparelho: ela só mede o rosto, e o que os amigos recebem são alguns números (giro da cabeça, olhos, sobrancelhas).
@@ -21,8 +21,9 @@ Quem sai continua na prateleira, dormindo. O pote junta poeira depois de 3 dias 
 - `js/presence.js`: quem está na chamada e quem está falando, para a prateleira aparecer também na tela de entrada.
 - `js/cena.js`: a cena. Potes, cabeças (a boca vem do som de cada pessoa, medido no próprio aparelho), objetos da bancada, arrumação das prateleiras, o diretor de cortes do programa e a leitura do rosto pela câmera (MediaPipe Face Landmarker).
 - Expressões (`js/rosto.js`): as formas seguem as combinações do FACS (raiva com o olho arregalado sob a sobrancelha baixa, medo com a sobrancelha erguida e franzida, tristeza com as sobrancelhas juntas); o sorriso espontâneo abre em cerca de meio segundo e desmancha devagar; reação involuntária sai simétrica e a de propósito, torta; antes de arregalar o olho pisca. Piscadas: mais frequentes em conversa, nas deixas de quem fala, junto das grandes mudanças de olhar, e lentas com aceno em fala comprida.
-- `js/mobilia.js`: o sofá (malha esculpida em gomos, almofadas, braços de rolo com tachas), o praticável e o posto de embarque: fora da chamada, os botões de entrar, trocar de cabeça e camarim e o nome são pílulas de vidro penduradas na estante dos ausentes, com letras em relevo. O HTML correspondente continua, invisível, para teclado e leitor de tela.
+- `js/mobilia.js`: o balcão com frente canelada, o encosto atrás dos potes e o posto de embarque: fora da chamada, os botões de entrar, trocar de cabeça e camarim e o nome são pílulas de vidro penduradas na estante dos ausentes, com letras em relevo. O HTML correspondente continua, invisível, para teclado e leitor de tela.
 - `js/caos.js`: o modo caos do programa (opcional, ligado na mesa de som). O cenário quebra e se conserta, a direção erra de propósito, há interrupções sem explicação, imagem de fita e sabotagens que o anfitrião dispara. As interrupções saem do relógio, para todos verem a mesma coisa.
+- `js/painel.js`: o painel de comando na frente do balcão. No centro, o mostrador do programa (relógio de verdade, botão vermelho, dez raios que são as teclas de efeito e um anel que segue a voz); dos lados, arquivos, chat, tela e música. Tem três formatos: sala deitada, tela em pé e um baixo para quando a TV toma o meio. Os objetos de `objetos.js` continuam para o chat ampliado e a TV grande.
 - `js/mobilia.js` (`regua`): a régua de comando da chamada, com as minhas teclas (microfone, som, câmera, caretas, camarim, sair) em 3D. Os botões em HTML continuam no documento para teclado e leitor de tela, e reaparecem se a régua sair de vista e durante o programa.
 - Luz (`js/cena.js`, bloco "Jogo de luz"): luz geral baixa, sol lateral com a sombra do caixilho (é ele que faz as sombras), contraluz, luminária da mesa e um facho que acompanha quem fala. Em `js/estudio.js` ficam os fachos de sol no ar e as arandelas, cuja luz é pintada num mapa da parede. No modo leve a luz geral sobe e os refletores apagam.
 - `js/cidade.js` e `cidade/`: a cidade da janela, desenho próprio, retrofuturo de dia claro com torres art déco coloridas. O modelo foi renderizado fora do app (Blender/Cycles) em duas imagens: a luz do dia e a profundidade. Um shader dá a cor da hora (manhã, dia e um dourado que fica a noite toda), põe neblina e paralaxe, e o trânsito em camadas passa por trás dos prédios. Celular usa a versão `-leve`.
@@ -31,7 +32,7 @@ Quem sai continua na prateleira, dormindo. O pote junta poeira depois de 3 dias 
 - O tempo lá fora também muda: em alguns períodos chove, com gotas escorrendo no vidro. Sai da data e da hora, então todos veem o mesmo. No console, `Telepatia.cena.debug.rain = 1` força a chuva e `debug.hour = 21` força a hora.
 - `js/rosto.js`: o rosto. Formas da boca tiradas da voz (ressonâncias F1 e F2, lábios fechados, chiado), leitura da câmera com ajuste ao neutro de cada pessoa, emoções, molas e formas extras esculpidas em qualquer cabeça.
 - Debate (no programa): um tema, um tempo igual para cada pessoa com cronômetro e gongo, votação e vencedor. Tudo sai do relógio, então os aparelhos ficam iguais sem servidor. Quem põe o programa no ar é o apresentador e abre a vinheta.
-- Caixa de arquivos: a caixa de papelão da bancada guarda tudo o que a turma manda (até 100 MB por arquivo, direto entre os computadores). Arrastar um arquivo para a janela manda para a caixa.
+- Caixa de arquivos: a gaveta do painel guarda tudo o que a turma manda (até 100 MB por arquivo, direto entre os computadores). Arrastar um arquivo para a janela manda para a caixa.
 - A conversa (em `js/cena.js`): quem fala olha para as pessoas, quem ouve responde nas pausas e com medida, o silêncio comprido e o atropelo têm reação, e cada personagem tem o seu temperamento (`JEITO`, em `js/rosto.js`).
 - `js/canto.js`: a dublagem da música (pelo som da rádio, pela letra com tempo ou de improviso).
 - `js/sons.js`: vinhetas e efeitos do programa, feitos por síntese. Não há arquivo de som.
@@ -40,7 +41,7 @@ Quem sai continua na prateleira, dormindo. O pote junta poeira depois de 3 dias 
 
 A imagem se ajusta sozinha à máquina: se os quadros por segundo caem, a cena desliga primeiro a suavização e depois o brilho e as sombras, e lembra da escolha. Para voltar ao máximo, rode `Telepatia.cena.setQuality(2)` no console.
 
-Ao publicar uma mudança, troque o valor `brains-0.47.1` no `index.html` e no `version.json` (e o `?v=` do `cenario.js` dentro de `js/cena.js`) para os navegadores buscarem os arquivos novos.
+Ao publicar uma mudança, troque o valor `brains-0.48.0` no `index.html` e no `version.json` (e o `?v=` do `cenario.js` dentro de `js/cena.js`) para os navegadores buscarem os arquivos novos.
 
 ## Créditos e licenças
 

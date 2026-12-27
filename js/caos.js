@@ -49,7 +49,7 @@ export function createCaos(c) {
   // ---------- estado ----------
   let ligado = false, nivel = 0, balde = 0, apagao = 0, trem = new Map(), introFeita = null, inclina = 0, planoVisto = null, silencioAt = 0;
   const alvos = () => { const s = c.studio(), p = c.props(), n = c.neon(); return [[s && s.pecas.noAr, 'pende'], [p.clock && p.clock.g, 'tomba'], [s && s.pecas.freq, 'cai'], [p.radio && p.radio.g, 'tomba'], [n, 'pende'], [s && s.pecas.mic, 'cai'], [p.caixa && p.caixa.g, 'tomba'], [s && s.pecas.rack, 'cai']]; };
-  function quebraUm() { const l = alvos(); for (let i = 0; i < l.length; i++) { const [o, modo] = l[(nivel + i) % l.length]; if (pega(o, modo)) { nivel++; return true; } } return false; }
+  function quebraUm() { const l = alvos(); for (let i = 0; i < l.length; i++) { const [o, modo] = l[(nivel + i) % l.length]; if (o && o.visible && pega(o, modo)) { nivel++; return true; } } return false; }
   function rachar() { const s = c.studio(); if (!s || !s.pecas.janela.visible || racha.visible) return; s.pecas.janela.getWorldPosition(v3); racha.position.set(v3.x + (Math.random() - 0.5) * 1.6, v3.y + (Math.random() - 0.5) * 0.3, v3.z + 0.02); racha.rotation.z = Math.random() * 6; racha.visible = true; c.som('vidro'); c.treme(300, 0.01); }
   function conserta() {
     for (const [o, b] of corpos) { o.position.copy(b.p0); o.rotation.copy(b.r0); } corpos.clear(); racha.visible = false; jato = null; nivel = 0; apagao = 0; cena = null; figurante.visible = placa.visible = false; inclina = 0;

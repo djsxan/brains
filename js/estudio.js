@@ -4,7 +4,7 @@
 // CD, equalizador e medidores de LED). A vida vem de pouca coisa: os LEDs e o alto-falante seguem a voz da sala, as fitas
 // giram com a música, o NO AR acende com o programa e o trânsito cruza a cidade.
 import * as THREE from '../vendor/three.module.js';
-import { criaCidade } from './cidade.js?v=0.47.1';
+import { criaCidade } from './cidade.js?v=0.48.0';
 import { RoundedBoxGeometry } from '../vendor/jsm/geometries/RoundedBoxGeometry.js';
 
 function canvasTex(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; }
@@ -230,12 +230,12 @@ export function createStudio() {
       const ax = edge + 0.17, ay = base - 0.2; luzes.forEach((a, i) => { a.g.visible = !big && !(saguao && !retrato && !i); a.g.position.set((i ? 1 : -1) * ax, ay, -0.93); });
       muro.ilumina(big ? [[0, (top + chao) / 2 - 0.1, 3.1, 1.9, 1, [255, 160, 92]]] : [-1, 1].filter((s) => s > 0 || !saguao || retrato).flatMap((s) => [[s * ax, ay - 0.3, 0.8, 0.85, retrato ? 0.28 : 0.6, [255, 140, 70]], [s * ax, ay + 0.02, 0.34, 0.42, retrato ? 0.4 : 0.9, [255, 176, 100]]]));
       sol.m.visible = !big; sol.m.scale.set(larg, alto + 0.5, 1); sol.m.position.set(0, base + alto / 2 - 0.25, -0.62); sol.u.uAsp.value = larg / (alto + 0.5);
-      const folga = !big && wideRow > 2.3;
-      noAr.g.visible = folga; noAr.g.position.set(-(edge - 0.3), beamY + 0.3, -0.9);
+      const folga = !big && !retrato && wideRow > 2;
+      noAr.g.visible = folga; noAr.g.position.set(edge + 0.02, beamY + 0.24, -0.9);
       freq.g.visible = false;      // saiu: informação demais no fundo
        freq.g.position.set(edge - 0.33, beamY + 0.3, -0.9);
       mic.g.visible = !big && slack > 0.24 && !estante; mic.g.position.set(-(edge + 0.12 + slack * 0.42), top - 0.82, 0.14);
-      rack.g.visible = !big && slack > 0.2; rack.g.scale.setScalar(0.8); rack.g.position.set(edge + 0.1 + 0.18 + Math.max(0, slack - 0.3) * 0.5, top - 0.62, -0.12);
+      rack.g.visible = !big && !retrato && slack > 0.2; rack.g.scale.setScalar(0.8); rack.g.position.set(edge + 0.1 + 0.18 + Math.max(0, slack - 0.3) * 0.5, top - 0.62, -0.12);
       eq.medida(Math.max(0.6, wideRow - 0.4)); eq.g.position.set(0, beamY, 0.3145);
     },
     // nivel: a voz mais alta da sala (0..1); musica: rádio tocando; ar: programa no ar; chamada: há gente na sala; hora: 0 a 24

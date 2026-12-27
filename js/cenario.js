@@ -517,8 +517,9 @@ export function createNeon() {
   g.font = '800 168px "Arial Rounded MT Bold", "Nunito", "Varela Round", "Segoe UI", system-ui, sans-serif';
   try { g.letterSpacing = '10px'; } catch (_) { /* navegador antigo */ }
   const word = 'brains', wide = g.measureText(word).width, x0 = (1024 - wide - 230) / 2 + 230;
-  const draw = (lw, color, blur, alpha) => { g.globalAlpha = alpha; g.lineWidth = lw; g.strokeStyle = color; g.shadowColor = '#ff3d9e'; g.shadowBlur = blur; brain(x0 - 132, 150, 176); g.stroke(); g.strokeText(word, x0, 158); };
-  draw(20, '#ff2f97', 46, 0.5); draw(11, '#ff3fa2', 22, 0.95); draw(4, '#ffb3da', 0, 1);
+  // letras em âmbar, da cor da sala; o cérebro continua rosado, num coral claro
+  const draw = (lw, cer, let2, blur, alpha) => { g.globalAlpha = alpha; g.lineWidth = lw; g.shadowBlur = blur; g.strokeStyle = cer; g.shadowColor = '#ff5a4a'; brain(x0 - 132, 150, 176); g.stroke(); g.strokeStyle = let2; g.shadowColor = '#ff8a1e'; g.strokeText(word, x0, 158); };
+  draw(20, '#ff5a4c', '#ff8a22', 46, 0.42); draw(11, '#ff7d6e', '#ffa53a', 22, 0.95); draw(4, '#ffe0d6', '#fff0cc', 0, 1);
   const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
   const group = new THREE.Group(), mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false });
   const sign = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 1.2 * 300 / 1024), mat); group.add(sign);
@@ -530,7 +531,7 @@ export function createNeon() {
   const hastes = [], cima = new THREE.Vector3(0, 1, 0), dir = new THREE.Vector3();
   const prende = (y, z) => { for (const r of hastes) { dir.set(0, y + 0.1, z + 0.01); const L = dir.length(); r.position.set(r.position.x, (y - 0.1) / 2, (z - 0.01) / 2); r.scale.y = L / 0.2; r.quaternion.setFromUnitVectors(cima, dir.divideScalar(L)); } };
   for (const x of [-0.42, 0.42]) { const r = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.2, 6), rod); r.position.set(x, -0.2, -0.01); group.add(r); hastes.push(r); }
-  const light = new THREE.PointLight(0xff4fa8, 0, 3.2, 1.6); light.position.set(0, -0.05, 0.35); group.add(light);
+  const light = new THREE.PointLight(0xffa04a, 0, 3.2, 1.6); light.position.set(0, -0.05, 0.35); group.add(light);
   let dipAt = 6000, level = 0, born = 0;
   return {
     group, light, prende,
