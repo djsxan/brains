@@ -389,6 +389,8 @@ export function createPost(renderer, scene, camera) {
     composer = new EffectComposer(renderer, make(q === 2 ? 4 : 0));
     composer.addPass(new RenderPass(scene, camera));
     bloom = new UnrealBloomPass(new THREE.Vector2(size.x / 2, size.y / 2), 0.5, 0.7, 1.0); composer.addPass(bloom);
+    // teto na entrada do brilho: um reflexo de um pixel no vidro pode valer milhares e, borrado, virava um clarão na tela toda
+    bloom.materialHighPassFilter.fragmentShader = bloom.materialHighPassFilter.fragmentShader.replace('65504.0', '4.0');
     finish = new ShaderPass(FINISH); composer.addPass(finish);
     composer.addPass(new OutputPass());
   }

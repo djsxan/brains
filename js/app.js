@@ -1484,12 +1484,17 @@
     T.cena.setProps({ msgs, canal, inCall: !!room, music: $('open-music').classList.contains('on') && !!T.music.state.playing, unread: badge.hidden ? 0 : parseInt(badge.textContent, 10) || 0 });
     caixaSync();
   }
+  // Dentro da chamada, os meus botões são teclas da cena (régua de comando). O HTML fica para o teclado e o leitor de tela,
+  // e volta a aparecer quando a régua sai de vista. A tecla copia o estado do botão.
+  const botaoBarra = (k) => ({ emo: $('jar-emo'), look: $('jar-look'), power: $('jar-power') })[k] || document.querySelector('#jar-ui [data-act=' + k + ']');
+  function barraSync() { if (!T.cena || !T.cena.barra) return; for (const k of ['mute', 'deaf', 'cam', 'emo', 'look']) { const b = botaoBarra(k); if (!b) continue; const on = k === 'look' ? !$('camarim').hidden : b.classList.contains('on'), off = b.classList.contains('off'); T.cena.barra.estado(k, { on, off, risco: off || (k === 'cam' && !on) }); } }
   function sceneSync() {
     if (!T.cena) return;
     T.cena.mount($('cena'), $('cena-ui'));
     T.cena.onForget = () => sceneSync();
     T.cena.onPosto = (k) => { const b = { power: 'jar-power', look: 'jar-look', ant: 'jar-prev', prox: 'jar-next', nome: 'jar-name' }[k]; if (!b) return; if (k === 'nome') $(b).focus(); else $(b).click(); };
     { const n = $('jar-name'); T.cena.posto.nome({ nome: n.value, foco: document.activeElement === n, caret: n.value.length }); }
+    T.cena.onBarra = (k) => { const b = botaoBarra(k); if (b) b.click(); }; barraSync();
     T.cena.onAct = (act) => {
       if (!room) return;
       if (act.startsWith('sfx:')) sfx(act.slice(4)); else if (act === 'show') showToggle(); else if (act === 'break') { if (show.on) breakToggle(); else toast('O intervalo é para quando o programa está no ar.'); }
@@ -2091,6 +2096,8 @@
       for (const k in botao) { $(botao[k]).addEventListener('focus', () => T.cena && T.cena.posto && T.cena.posto.foca(k)); $(botao[k]).addEventListener('blur', () => T.cena && T.cena.posto && T.cena.posto.foca(null)); }
       const encaixa = () => { if (room || document.hidden || !T.cena || !T.cena.posto || document.body.classList.contains('camarim')) return; const r = T.cena.posto.rect(); if (!r) return; const b = nome.getBoundingClientRect(); nome.style.width = r.width.toFixed(0) + 'px'; nome.style.height = r.height.toFixed(0) + 'px'; nome.style.left = (parseFloat(nome.style.left || 0) + r.left - b.left).toFixed(1) + 'px'; nome.style.top = (parseFloat(nome.style.top || 0) + r.top - b.top).toFixed(1) + 'px'; };
       setInterval(encaixa, 250); conta(); }
+    new MutationObserver(barraSync).observe($('jar-ui'), { attributes: true, attributeFilter: ['class'], subtree: true });
+    for (const k of ['mute', 'deaf', 'cam', 'emo', 'look', 'power']) { const b = botaoBarra(k); b.addEventListener('focus', () => { if (T.cena && b.matches(':focus-visible')) T.cena.barra.foca(k); }); b.addEventListener('blur', () => T.cena && T.cena.barra.foca(null)); }
     $('jar-prev').addEventListener('click', () => turn(-1));
     $('jar-next').addEventListener('click', () => turn(1));
     $('main').append($('status'));
@@ -2103,8 +2110,8 @@
     addEventListener('mousemove', (e) => { if (show.on && e.clientY > innerHeight - 130) mostraMesa(2200); }); addEventListener('touchstart', (e) => { const t = e.touches[0]; if (show.on && t && t.clientY > innerHeight * 0.72) mostraMesa(5000); }, { passive: true });
     $('mesa-ui').addEventListener('focusin', () => mostraMesa(6000)); T.mostraMesa = mostraMesa;
     let barTimer = 0;
-    addEventListener('touchstart', (e) => { const t = e.touches[0]; if (!t || t.clientY < innerHeight - 44) return; document.body.classList.add('barra'); clearTimeout(barTimer); barTimer = setTimeout(() => document.body.classList.remove('barra'), 5000); }, { passive: true });
-    addEventListener('mousemove', (e) => { if (e.clientY < innerHeight - 110) return; document.body.classList.add('barra'); clearTimeout(barTimer); barTimer = setTimeout(() => document.body.classList.remove('barra'), 2500); });
+    addEventListener('touchstart', (e) => { const t = e.touches[0]; if (!t || t.clientY < innerHeight - 30) return; document.body.classList.add('barra'); clearTimeout(barTimer); barTimer = setTimeout(() => document.body.classList.remove('barra'), 5000); }, { passive: true });
+    addEventListener('mousemove', (e) => { if (e.clientY < innerHeight - (matchMedia('(hover: none)').matches ? 30 : 60)) return; document.body.classList.add('barra'); clearTimeout(barTimer); barTimer = setTimeout(() => document.body.classList.remove('barra'), 2500); });
     watchServer();
     addEventListener('pagehide', () => { if (presence) presence.stop(); });
     $('copy-link').addEventListener('click', copyInvite);

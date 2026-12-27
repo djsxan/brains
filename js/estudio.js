@@ -4,7 +4,7 @@
 // CD, equalizador e medidores de LED). A vida vem de pouca coisa: os LEDs e o alto-falante seguem a voz da sala, as fitas
 // giram com a música, o NO AR acende com o programa e o trânsito cruza a cidade.
 import * as THREE from '../vendor/three.module.js';
-import { criaCidade } from './cidade.js?v=0.44.0';
+import { criaCidade } from './cidade.js?v=0.45.0';
 import { RoundedBoxGeometry } from '../vendor/jsm/geometries/RoundedBoxGeometry.js';
 
 function canvasTex(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; }

@@ -6,13 +6,13 @@ import * as THREE from '../vendor/three.module.js';
 import { GLTFLoader } from '../vendor/jsm/loaders/GLTFLoader.js';
 import { RoundedBoxGeometry } from '../vendor/jsm/geometries/RoundedBoxGeometry.js';
 import { RoomEnvironment } from '../vendor/jsm/environments/RoomEnvironment.js';
-import { createBackdrop, createPost, jarKit, createNeon, createVines, createMotes, LOOKS, parseLook, makeLook, buildExtras, weatherAt, createLamp, createXmas } from './cenario.js?v=0.44.0';
-import { createStudio } from './estudio.js?v=0.44.0';
-import { sofa, praticavel, embarque } from './mobilia.js?v=0.44.0';
-import { createCaos } from './caos.js?v=0.44.0';
-import * as objetos from './objetos.js?v=0.44.0';
-import { USED, U, talhar, ouvir, calada, articular, Camera, daCamera, CAM, EMO, H, LIMITE, emotar as emote, sentir, molas, Mola, JEITO, silaba, daSilaba } from './rosto.js?v=0.44.0';
-import { canto } from './canto.js?v=0.44.0';
+import { createBackdrop, createPost, jarKit, createNeon, createVines, createMotes, LOOKS, parseLook, makeLook, buildExtras, weatherAt, createLamp, createXmas } from './cenario.js?v=0.45.0';
+import { createStudio } from './estudio.js?v=0.45.0';
+import { sofa, praticavel, embarque, regua } from './mobilia.js?v=0.45.0';
+import { createCaos } from './caos.js?v=0.45.0';
+import * as objetos from './objetos.js?v=0.45.0';
+import { USED, U, talhar, ouvir, calada, articular, Camera, daCamera, CAM, EMO, H, LIMITE, emotar as emote, sentir, molas, Mola, JEITO, silaba, daSilaba } from './rosto.js?v=0.45.0';
+import { canto } from './canto.js?v=0.45.0';
 
 const T = (window.Telepatia = window.Telepatia || {});
 const log = (text) => { if (T.log) T.log('cena', text); };
@@ -237,7 +237,7 @@ function loadModel(id) {
   if (!CAST[id]) id = 'capita';
   if (!models.has(id)) {
     models.set(id, new Promise((resolve, reject) => {
-      loader.load('avatars/' + id + '.glb?v=0.44.0', (gltf) => resolve(measureHead(gltf.scene)), undefined, () => { models.delete(id); reject(new Error('não carregou ' + id)); });
+      loader.load('avatars/' + id + '.glb?v=0.45.0', (gltf) => resolve(measureHead(gltf.scene)), undefined, () => { models.delete(id); reject(new Error('não carregou ' + id)); });
     }));
   }
   return models.get(id);
@@ -475,19 +475,40 @@ function pickPosto(e) {
   const r = host.getBoundingClientRect(); ptr.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1); ray.setFromCamera(ptr, camera);
   const hit = ray.intersectObject(posto.g, true)[0]; let o = hit && hit.object; while (o && !o.userData.act) o = o.parent; return o ? o.userData.act : null;
 }
+// A régua de comando da chamada: as minhas teclas. Vale quando está à vista; se a câmera sai de perto, a barra em HTML volta.
+const DICAS = { mute: ['Desligar o microfone', 'Ligar o microfone'], deaf: ['Parar de ouvir todo mundo', 'Voltar a ouvir'], cam: ['Ligar a câmera: ela move a sua cabeça', 'Desligar a câmera'], emo: ['Caretas', 'Fechar as caretas'], look: ['Camarim', 'Camarim'], power: ['Sair da chamada', 'Sair da chamada'] };
+function pickBarra(e) {
+  if (!barra || !barra.g.visible || focusOn || !renderer || !host || (e.target.closest && e.target.closest('button, input, textarea, select, a, video, .tile, #chat, #music, #settings, #controls, #caretas, [role=dialog]'))) return null;
+  const r = host.getBoundingClientRect(); ptr.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1); ray.setFromCamera(ptr, camera);
+  const hit = ray.intersectObject(barra.corpo, true).find((h) => h.object.parent.userData.act); return hit ? hit.object.parent.userData.act : null;
+}
+const ondeBarra = (act) => { const r = host.getBoundingClientRect(); barra.teclas[act].cap.getWorldPosition(pv3).project(camera); return [r.left + (pv3.x + 1) / 2 * r.width, r.top + (1 - pv3.y) / 2 * r.height]; };
+function dicaBarra(act) {
+  if (!barraDica) { barraDica = el('div', 'cena-dica barra-dica'); labels.append(barraDica); } if (!act) { barraDica.hidden = true; return; }
+  const b = barra.teclas[act], e = b.estado || {}, r = host.getBoundingClientRect(), [x, y] = ondeBarra(act); barraDica.textContent = DICAS[act][e.off || e.on ? 1 : 0]; barraDica.hidden = false; barraDica.style.left = clamp(x - r.left, 90, r.width - 90).toFixed(0) + 'px'; barraDica.style.top = (y - r.top - 34).toFixed(0) + 'px';
+}
+function andaBarra(now, dt) {
+  if (!barra) return; const vale = state.inCall && (!state.big || barraCabe); barra.g.visible = vale; let vista = false;
+  if (vale) { barra.anda(now, dt); barra.g.position.x = camera.aspect >= 0.8 ? frente * 0.42 : 0;      // o monitor do chat vem para a frente: a régua desliza para o lado
+    if (!focusOn) { const r = host.getBoundingClientRect(), a = ondeBarra('mute'), b = ondeBarra('power'), px = (b[0] - a[0]) / 5.4; vista = a[0] - r.left > px / 3 && b[0] - r.left < r.width - px / 2 && Math.min(a[1], b[1]) - r.top > 20 && Math.max(a[1], b[1]) - r.top < r.height - 14 && px > 24 && px < 120; } }
+  if (vista) barraFora = 0; else if (!barraFora) barraFora = now; const liga = vista || (vale && now - barraFora < 500);      // meio segundo de folga: a câmera pode só estar passando
+  if (document.body.classList.contains('barra-cena') !== liga) { document.body.classList.toggle('barra-cena', liga); if (!liga) dicaBarra(null); }
+}
+let barraSobre = null;
 addEventListener('mousemove', (e) => {
   mouse.tx = (e.clientX / innerWidth) * 2 - 1; mouse.ty = (e.clientY / innerHeight) * 2 - 1;
   const h = state.inCall ? pick(e) : null;
   if ((h && h.p) !== (hover && hover.p) || (h && h.part) !== (hover && hover.part)) { if (hover) hover.p.label.classList.remove('mostra'); hover = h; if (h) { h.p.label.firstChild.textContent = h.tip; h.p.label.classList.add('mostra'); } }
   const bp = noSaguao ? pickPosto(e) : null; if (posto) posto.sobre(bp);
-  document.documentElement.style.cursor = hover || bp ? 'pointer' : '';
+  const bb = state.inCall ? pickBarra(e) : null; if (bb !== barraSobre) { barraSobre = bb; if (barra) { barra.sobre(bb); if (matchMedia('(hover: hover)').matches) dicaBarra(bb); } }
+  document.documentElement.style.cursor = hover || bp || bb ? 'pointer' : '';
 });
-addEventListener('click', (e) => { const b = pickPosto(e); if (b) { posto.aperta(b); if (api.onPosto) api.onPosto(b); return; } const h = state.inCall ? pick(e) : null; if (!h) return; if (h.part) h.part.userData.press = performance.now(); if (api.onAct) api.onAct(h.act); });
+addEventListener('click', (e) => { const r = state.inCall ? pickBarra(e) : null; if (r) { barra.aperta(r); if (api.onBarra) api.onBarra(r); return; } const b = pickPosto(e); if (b) { posto.aperta(b); if (api.onPosto) api.onPosto(b); return; } const h = state.inCall ? pick(e) : null; if (!h) return; if (h.part) h.part.userData.press = performance.now(); if (api.onAct) api.onAct(h.act); });
 
 const plankMats = new Map();
 function sideMat(high) { const k = 'v' + Math.round(high * 4); if (!plankMats.has(k)) { const m = parts().wood.clone(); m.map = m.map.clone(); m.map.rotation = Math.PI / 2; m.map.repeat.set(high * 0.9, 1); m.map.needsUpdate = true; plankMats.set(k, m); } return plankMats.get(k); }
 function plankMat(wide) { if (studio) return parts().prancha || (parts().prancha = new THREE.MeshStandardMaterial({ color: 0x7a6a50, metalness: 0, roughness: 0.85, envMap: scene.environment, envMapIntensity: 0.2 })); const k = Math.round(wide * 4); if (!plankMats.has(k)) { const m = parts().wood.clone(); m.map = m.map.clone(); m.map.repeat.set(wide * 0.9, 1); m.map.needsUpdate = true; plankMats.set(k, m); } return plankMats.get(k); }
-let sun = null, desliza = null, bigAntes, ladosNow = false, estante = [], estanteSolta = [], vivoPainel = null, moveis = [], painelG = null, posto = null, noSaguao = false, saiuAt = -1e9, postoK = 0;
+let sun = null, desliza = null, bigAntes, ladosNow = false, estante = [], estanteSolta = [], vivoPainel = null, moveis = [], painelG = null, posto = null, barra = null, barraFora = 0, barraCabe = true, barraDica = null, noSaguao = false, saiuAt = -1e9, postoK = 0;
 const camAntes = { pos: new THREE.Vector3(), look: new THREE.Vector3() }, deslizaP = new THREE.Vector3(), deslizaL = new THREE.Vector3();
 // ---------- arrumação ----------
 // De cima para baixo: o letreiro e a viga de cima (ou a TV em close, quando há transmissão), as prateleiras
@@ -518,7 +539,7 @@ function arrange() {
   const tvBlock = state.big ? tvBig + 0.06 : 0, tvWide = state.big ? TV_W * (tvBig / TV_H) + 0.1 : 0, room = Math.min(0.12, 30 / h);
   // Com a TV em close não sobra altura para a bancada nem para o letreiro: os objetos sobem para as pontas da última prateleira.
   const tall2 = aspect < 0.8 && !state.big;             // tela em pé: os objetos se dividem em duas bancadas e o móvel pode ser mais estreito
-  const DK = 0.52, deskH = state.big ? 0 : tall2 ? DK * 2 + (saguao ? 0.5 : 0) : DK,      // em pé, as pílulas de entrar ficam penduradas embaixo da mesa
+  const DK = 0.52, deskH = state.big ? 0 : tall2 ? DK * 2 + (saguao ? 0.5 : 0.4) : DK + 0.1,      // em pé, as pílulas de entrar ficam penduradas embaixo da mesa
     rowWide = (c) => (state.big ? c * DX + (aspect < 0.8 ? 1.5 : 2.2) : Math.max(c * DX + (tall2 ? 0.62 : 0.78), tall2 ? 1.56 : 2.75));
   const headH = (wd) => (state.big ? 0 : 0.2 + 0.37 * Math.min(1, wd / 2.6));
   // Entre uma prateleira e a de baixo precisa caber a plaquinha com os botões: o vão é medido em pixels,
@@ -556,7 +577,7 @@ function arrange() {
     if (lados) { const esq = i < nE, j = esq ? i : i - nE, m = esq ? nE : n - nE, rr = Math.floor(j / cs), nr = Math.ceil(m / cs), na = rr === nr - 1 ? m - rr * cs : cs, cc = j - rr * cs; p.x = (esq ? -1 : 1) * (tvW / 2 + 0.18 + ladoW / 2) + (cc - (na - 1) / 2) * DX; p.y = tvMeio + 0.1 + ((nr - 1) / 2 - rr) * rowH; }
     p.vai = [p.x, p.y, 0, 1];
   });
-  const deskY = lados ? -total / 2 + 0.19 : state.big ? top - (rows - 1) * rowH - 0.5825 : top - rows * rowH - (DK - 0.14), deskY2 = deskY - DK;
+  const deskY = lados ? -total / 2 + 0.19 : state.big ? top - (rows - 1) * rowH - 0.5825 : top - rows * rowH - (DK - 0.14) - (tall2 ? 0 : 0.1), deskY2 = deskY - DK;
   const edge = wideRow / 2, beamY = top + 0.085;
   if (changed) {
     layoutSig = sig; for (const p of people.values()) p.side = undefined;
@@ -647,6 +668,10 @@ function arrange() {
   }
   if (neon && mE && !deitada && !state.big) neon.group.visible = false;
   if (saguao !== noSaguao) { noSaguao = saguao; saiuAt = saguao ? -1e9 : performance.now(); }
+  if (barra) {      // na frente do degrau do sofá; com a tela no meio, em pé entre os pés da TV; no celular, pendurada embaixo da mesa ou, com a TV, presa na parede embaixo dela
+    barraCabe = lados || aspect < 0.8; const porPx = 2 * dist * tan / h, k = lados ? clamp(44 * porPx / 0.148, 0.8, 1.25)   : aspect < 0.8 ? Math.min(50 * porPx / 0.148, (w - 24) * porPx / barra.L) : clamp(42 * porPx / 0.148, 0.85, 1.1); barra.g.scale.setScalar(k);
+    if (lados) { barra.prende(0); barra.g.position.set(0, tvPe + barra.A * k / 2 + 0.004, 0.22); } else if (state.big) { barra.prende(0); barra.g.position.set(0, wide.look.y - (h / 2 - 82) * porPx, 0); } else if (tall2) { barra.prende(0.1); barra.g.position.set(0, deskY2 - 0.04 - (0.1 + barra.A / 2) * k, 0.34); } else { barra.prende(0.022); barra.g.position.set(0, top - (rows - 1) * rowH - 0.885 - (0.022 + barra.A / 2) * k, 0.33); }
+  }
   if (posto && !state.big) {
     if (saguao) { const k = tall2 ? 1.6 : deitada ? 0.98 : 1.2, meia = 0.4 * k, xp = deitada ? Math.max(xE, -visHalf + meia + 0.04) : 0; posto.g.position.set(xp, deitada ? yPe : tall2 ? deskY2 - 0.03 : deskY - 0.03, deitada ? -0.1 : 0.3); posto.console.scale.setScalar(k); }      // penduradas: na estante, ou embaixo da mesa
   }
@@ -1408,6 +1433,7 @@ function desenhar(now, dt, t, kit) {
     const q1 = noSaguao || now - saiuAt < 700 ? 1 : 0; postoK += (q1 - postoK) * Math.min(1, dt * 7); if (Math.abs(q1 - postoK) < 0.004) postoK = q1;
     posto.g.visible = postoK > 0.01 && !state.big; posto.g.scale.y = Math.max(0.001, postoK); if (posto.g.visible) posto.anda(now, t);
   }
+  andaBarra(now, dt);
   if (caos) caos.update(now, dt, show, intro, shot, !!(floor && floor.online && (floor.jaw || 0) > 0.12));
   if (directing()) direct(now);
   else {
@@ -1537,7 +1563,7 @@ function mount(box, uiBox) {
   debug.luz = () => lights; lights = { hemi, key: sun, fill, rim, air, a: refletor(0xffdfb4, -2.2, 0.3), b: refletor(0xd6e4ff, 2.2, 0.3), canhao: refletor(0xfff1dc, 0.3, 0.085), fachos, k: 0, g: new THREE.Vector3(), q: new THREE.Vector3(), raio: 1 };
   neon = createNeon(); scene.add(neon.group);
   studio = createStudio(); scene.add(studio.group);
-  posto = embarque(scene.environment); scene.add(posto.g); postoK = 0;
+  posto = embarque(scene.environment); scene.add(posto.g); postoK = 0; barra = regua(scene.environment); barra.g.visible = false; scene.add(barra.g);
   caos = createCaos({ scene, studio: () => studio, props: () => props, neon: () => neon && neon.group, people: () => people, som: (k) => { if (api.onCaosSom) api.onCaosSom(k); }, treme: (ms, amp) => { shakeUntil = performance.now() + ms; shakeAmp = amp * 500 / ms; }, flash: (r, g, b, a) => flash.set(r, g, b, a), emote: (p, kind, amp, delay, dur, auto) => emote(p, kind, amp, delay, dur, auto),
     close: (p) => { if (directing() && !intro && !palco.on) { cut('close', p, null, performance.now(), 3500, { push: 0.2 }); shot.speaker = p; } }, encara: (p) => { if (directing() && !intro && !palco.on) { cut('olhos', p, null, performance.now(), 6500, { push: 0.3 }); shot.speaker = null; } } }); backdrop.mesh.visible = false;      // a sala cobre o fundo todo: a floresta não é mais desenhada
   motes = createMotes(); scene.add(motes.points);
@@ -1561,7 +1587,7 @@ function unmount() {
   if (renderer) { renderer.dispose(); renderer = null; }
   if (labels) labels.remove();
   if (host) { host.replaceChildren(); host.hidden = true; }
-  scene = camera = canvas = labels = host = null; sun = null; shared = null; plankMats.clear(); lights = neon = motes = xmas = studio = caos = posto = null; vines = []; lamps = []; layoutSig = '';
+  scene = camera = canvas = labels = host = null; sun = null; shared = null; plankMats.clear(); lights = neon = motes = xmas = studio = caos = posto = barra = barraDica = null; vines = []; lamps = []; layoutSig = '';
 }
 
 // ---------- câmera: só mede o rosto, nada sai daqui além dos números ----------
@@ -1613,6 +1639,6 @@ const api = { abre, get abrindo() { return !!intro; }, canto, silaba, daSilaba, 
     const now = performance.now();
     if (directing() && !palco.on && shot && shot.subj !== p && shot.kind !== 'abertura' && now - shot.at > 2500) { const sp = shot.speaker; cut('close', p, null, now, Math.min(3200, EMO[kind].dur + 800), { move: 'push' }); shot.speaker = sp; }
   },
-  LOOKS, lookOf, cleanLook, makeLook, focus: (on) => { focusOn = !!on; }, debug, get quality() { return quality; }, setQuality: (q) => setQuality(q, true), slot, clockSlot, setProps, setShow, onShot: null, onAct: null, onPosto: null, posto: { onde: (act) => { let m = null; posto.g.traverse((o) => { if (o.userData.act === act) m = o; }); const r = host.getBoundingClientRect(); m.getWorldPosition(pv3).project(camera); return [r.left + (pv3.x + 1) / 2 * r.width, r.top + (1 - pv3.y) / 2 * r.height]; }, rect: () => (posto && noSaguao && renderer ? retangulo(posto.g, posto.placa, posto.meia[0], posto.meia[1]) : null), nome: (o) => { if (posto) Object.assign(posto.estado, o); }, foca: (a) => { if (posto) posto.foca(a); }, aperta: (a) => { if (posto) posto.aperta(a); }, erro: () => { if (posto) posto.estado.erro = performance.now() + 1400; } }, onCaosSom: null, get caosDebug() { return caos; }, caos: (tipo, id) => { if (caos) caos.sabota(tipo, id ? people.get(id) : null); }, quemFala: () => (floor && floor.online ? floor.id : ''), onLayout: null, onPalco: null, onPlateia: null, onQuality: null, dicas(ms) { for (const k in props) props[k].label.classList.add('guia'); setTimeout(() => { for (const k in props) props[k].label.classList.remove('guia'); }, ms); }, balao, tecla: () => { tecla = performance.now(); }, get palco() { return palco.on ? palco.mode : ''; }, get tvRect() { return tvRect; }, get termRect() { return termRect; }, get rola() { return state.rola; }, pause: () => { cancelAnimationFrame(raf); raf = 0; }, step: (now) => draw(now), get pose() { return mine; }, shot: (now) => { draw(now === undefined ? performance.now() : now); return canvas.toDataURL('image/jpeg', 0.88); }, CAST, mount, unmount, sync, merge, forget, onForget: null, shelf: shelfList, watch, unwatch, onPose: null, get mounted() { return !!renderer; }, get people() { return people; } };
+  LOOKS, lookOf, cleanLook, makeLook, focus: (on) => { focusOn = !!on; }, debug, get quality() { return quality; }, setQuality: (q) => setQuality(q, true), slot, clockSlot, setProps, setShow, onShot: null, onAct: null, onPosto: null, onBarra: null, barra: { onde: (a) => ondeBarra(a), estado: (a, e) => { if (barra) barra.estado(a, e); }, foca: (a) => { if (barra) { barra.foca(a); if (state.inCall) dicaBarra(a); } }, get g() { return barra && barra.g; } }, posto: { onde: (act) => { let m = null; posto.g.traverse((o) => { if (o.userData.act === act) m = o; }); const r = host.getBoundingClientRect(); m.getWorldPosition(pv3).project(camera); return [r.left + (pv3.x + 1) / 2 * r.width, r.top + (1 - pv3.y) / 2 * r.height]; }, rect: () => (posto && noSaguao && renderer ? retangulo(posto.g, posto.placa, posto.meia[0], posto.meia[1]) : null), nome: (o) => { if (posto) Object.assign(posto.estado, o); }, foca: (a) => { if (posto) posto.foca(a); }, aperta: (a) => { if (posto) posto.aperta(a); }, erro: () => { if (posto) posto.estado.erro = performance.now() + 1400; } }, onCaosSom: null, get caosDebug() { return caos; }, caos: (tipo, id) => { if (caos) caos.sabota(tipo, id ? people.get(id) : null); }, quemFala: () => (floor && floor.online ? floor.id : ''), onLayout: null, onPalco: null, onPlateia: null, onQuality: null, dicas(ms) { for (const k in props) props[k].label.classList.add('guia'); setTimeout(() => { for (const k in props) props[k].label.classList.remove('guia'); }, ms); }, balao, tecla: () => { tecla = performance.now(); }, get palco() { return palco.on ? palco.mode : ''; }, get tvRect() { return tvRect; }, get termRect() { return termRect; }, get rola() { return state.rola; }, pause: () => { cancelAnimationFrame(raf); raf = 0; }, step: (now) => draw(now), get pose() { return mine; }, shot: (now) => { draw(now === undefined ? performance.now() : now); return canvas.toDataURL('image/jpeg', 0.88); }, CAST, mount, unmount, sync, merge, forget, onForget: null, shelf: shelfList, watch, unwatch, onPose: null, get mounted() { return !!renderer; }, get people() { return people; } };
 T.cena = api;
 window.dispatchEvent(new Event('brains-cena'));
