@@ -6,13 +6,13 @@ import * as THREE from '../vendor/three.module.js';
 import { GLTFLoader } from '../vendor/jsm/loaders/GLTFLoader.js';
 import { RoundedBoxGeometry } from '../vendor/jsm/geometries/RoundedBoxGeometry.js';
 import { RoomEnvironment } from '../vendor/jsm/environments/RoomEnvironment.js';
-import { createBackdrop, createPost, jarKit, createNeon, createVines, createMotes, LOOKS, parseLook, makeLook, buildExtras, weatherAt, createLamp, createXmas } from './cenario.js?v=0.43.0';
-import { createStudio } from './estudio.js?v=0.43.0';
-import { sofa, praticavel, embarque } from './mobilia.js?v=0.43.0';
-import { createCaos } from './caos.js?v=0.43.0';
-import * as objetos from './objetos.js?v=0.43.0';
-import { USED, U, talhar, ouvir, calada, articular, Camera, daCamera, CAM, EMO, H, LIMITE, emotar as emote, sentir, molas, Mola, JEITO, silaba, daSilaba } from './rosto.js?v=0.43.0';
-import { canto } from './canto.js?v=0.43.0';
+import { createBackdrop, createPost, jarKit, createNeon, createVines, createMotes, LOOKS, parseLook, makeLook, buildExtras, weatherAt, createLamp, createXmas } from './cenario.js?v=0.44.0';
+import { createStudio } from './estudio.js?v=0.44.0';
+import { sofa, praticavel, embarque } from './mobilia.js?v=0.44.0';
+import { createCaos } from './caos.js?v=0.44.0';
+import * as objetos from './objetos.js?v=0.44.0';
+import { USED, U, talhar, ouvir, calada, articular, Camera, daCamera, CAM, EMO, H, LIMITE, emotar as emote, sentir, molas, Mola, JEITO, silaba, daSilaba } from './rosto.js?v=0.44.0';
+import { canto } from './canto.js?v=0.44.0';
 
 const T = (window.Telepatia = window.Telepatia || {});
 const log = (text) => { if (T.log) T.log('cena', text); };
@@ -124,7 +124,7 @@ function parts() {
     shineMat: std({ color: 0xffffff, metalness: 1, roughness: 0.04, transparent: true, opacity: 0.11, blending: THREE.AdditiveBlending, depthWrite: false, envMapIntensity: 3 }),
     bubbleMat: std({ color: 0xffffff, metalness: 1, roughness: 0.1, transparent: true, opacity: 0.3, blending: THREE.AdditiveBlending, depthWrite: false, envMapIntensity: 2 }),
     wood: std({ map: objetos.woodTexture('#5c3b23', '26,13,6', 1024), roughness: 0.62, metalness: 0.05 }),
-    post: std({ color: 0x1b2422, metalness: 0.8, roughness: 0.45 }),
+    post: std({ color: 0x33271c, metalness: 0.3, roughness: 0.6 }),
     dust: dustTexture(),
   };
   shared.dust.repeat.set(3, 1.5);
@@ -237,7 +237,7 @@ function loadModel(id) {
   if (!CAST[id]) id = 'capita';
   if (!models.has(id)) {
     models.set(id, new Promise((resolve, reject) => {
-      loader.load('avatars/' + id + '.glb?v=0.43.0', (gltf) => resolve(measureHead(gltf.scene)), undefined, () => { models.delete(id); reject(new Error('não carregou ' + id)); });
+      loader.load('avatars/' + id + '.glb?v=0.44.0', (gltf) => resolve(measureHead(gltf.scene)), undefined, () => { models.delete(id); reject(new Error('não carregou ' + id)); });
     }));
   }
   return models.get(id);
@@ -486,7 +486,7 @@ addEventListener('click', (e) => { const b = pickPosto(e); if (b) { posto.aperta
 
 const plankMats = new Map();
 function sideMat(high) { const k = 'v' + Math.round(high * 4); if (!plankMats.has(k)) { const m = parts().wood.clone(); m.map = m.map.clone(); m.map.rotation = Math.PI / 2; m.map.repeat.set(high * 0.9, 1); m.map.needsUpdate = true; plankMats.set(k, m); } return plankMats.get(k); }
-function plankMat(wide) { if (studio) return parts().prancha || (parts().prancha = new THREE.MeshStandardMaterial({ color: 0x2d343c, metalness: 0.85, roughness: 0.4, envMap: scene.environment, envMapIntensity: 0.5 })); const k = Math.round(wide * 4); if (!plankMats.has(k)) { const m = parts().wood.clone(); m.map = m.map.clone(); m.map.repeat.set(wide * 0.9, 1); m.map.needsUpdate = true; plankMats.set(k, m); } return plankMats.get(k); }
+function plankMat(wide) { if (studio) return parts().prancha || (parts().prancha = new THREE.MeshStandardMaterial({ color: 0x7a6a50, metalness: 0, roughness: 0.85, envMap: scene.environment, envMapIntensity: 0.2 })); const k = Math.round(wide * 4); if (!plankMats.has(k)) { const m = parts().wood.clone(); m.map = m.map.clone(); m.map.repeat.set(wide * 0.9, 1); m.map.needsUpdate = true; plankMats.set(k, m); } return plankMats.get(k); }
 let sun = null, desliza = null, bigAntes, ladosNow = false, estante = [], estanteSolta = [], vivoPainel = null, moveis = [], painelG = null, posto = null, noSaguao = false, saiuAt = -1e9, postoK = 0;
 const camAntes = { pos: new THREE.Vector3(), look: new THREE.Vector3() }, deslizaP = new THREE.Vector3(), deslizaL = new THREE.Vector3();
 // ---------- arrumação ----------
@@ -583,18 +583,19 @@ function arrange() {
       if (r < rows - 1 || !state.big) lit(y - 0.026, wideRow);
     }
     // bancada dos objetos
-    if (!state.big) for (const y of tall2 ? [deskY, deskY2] : [deskY]) { put(new RoundedBoxGeometry(wideRow + 0.1, 0.035, 0.74, 2, 0.012), parts().tampo || (parts().tampo = new THREE.MeshStandardMaterial({ color: 0x060709, metalness: 0, roughness: 0.95, envMap: scene.environment, envMapIntensity: 0.08 })), 0, y - 0.0175, 0.06, true); put(new RoundedBoxGeometry(wideRow + 0.11, 0.008, 0.75, 2, 0.004), parts().filete || (parts().filete = new THREE.MeshStandardMaterial({ color: 0x7a5c2c, metalness: 1, roughness: 0.5, envMap: scene.environment, envMapIntensity: 0.3 })), 0, y - 0.039, 0.06); for (const sx of [-1, 1]) for (const z of [-0.22, 0.36]) put(new THREE.CylinderGeometry(0.022, 0.014, 0.4, 16), parts().tampo, sx * (wideRow / 2 - 0.06), y - 0.24, z, true);
-      if (!tall2) { const i0 = shelves.length, j0 = estanteSolta.length;                                     // painel de nave decopunk: corpo de laca preta em degraus, frisos e rebites de latão, manômetros e válvulas acesas nas pontas
-        const W = CONSOLE_W + 0.2, laca = parts().laca || (parts().laca = new THREE.MeshStandardMaterial({ color: 0x0c0e12, roughness: 0.6, metalness: 0.1, envMap: scene.environment, envMapIntensity: 0.25 })), ouro = brass(), cobre = parts().cobre || (parts().cobre = new THREE.MeshStandardMaterial({ color: 0xb86a3c, metalness: 1, roughness: 0.3, envMap: scene.environment }));
+    if (!state.big) for (const y of tall2 ? [deskY, deskY2] : [deskY]) { put(new RoundedBoxGeometry(wideRow + 0.1, 0.035, 0.74, 2, 0.012), parts().tampo || (parts().tampo = new THREE.MeshStandardMaterial({ color: 0x84735a, metalness: 0, roughness: 0.92, envMap: scene.environment, envMapIntensity: 0.12 })), 0, y - 0.0175, 0.06, true); put(new RoundedBoxGeometry(wideRow + 0.11, 0.008, 0.75, 2, 0.004), parts().filete || (parts().filete = new THREE.MeshStandardMaterial({ color: 0x7a5c2c, metalness: 1, roughness: 0.5, envMap: scene.environment, envMapIntensity: 0.3 })), 0, y - 0.039, 0.06); for (const sx of [-1, 1]) for (const z of [-0.22, 0.36]) put(new THREE.CylinderGeometry(0.022, 0.014, 0.4, 16), parts().tampo, sx * (wideRow / 2 - 0.06), y - 0.24, z, true);
+      if (!tall2) { const i0 = shelves.length, j0 = estanteSolta.length;                                     // painel de nave decopunk: corpo creme em degraus, frisos e rebites de latão, manômetros e válvulas acesas nas pontas
+        const W = CONSOLE_W + 0.2, laca = parts().laca || (parts().laca = new THREE.MeshStandardMaterial({ color: 0x9a8868, roughness: 0.68, metalness: 0, envMap: scene.environment, envMapIntensity: 0.2 })), rodape = parts().rodape || (parts().rodape = new THREE.MeshStandardMaterial({ color: 0x3a2a1c, roughness: 0.7, metalness: 0 })), ouro = brass(), cobre = parts().cobre || (parts().cobre = new THREE.MeshStandardMaterial({ color: 0xb86a3c, metalness: 1, roughness: 0.3, envMap: scene.environment }));
         const centro = CONSOLE[1][1] + CONSOLE[2][1] + CONSOLE[3][1] + 0.18, cx = -CONSOLE_W / 2 + CONSOLE[0][1] + 0.05 + (centro - 0.08) / 2 - 0.05;
         put(new RoundedBoxGeometry(W, 0.05, 0.48, 3, 0.022), laca, 0, y + 0.025, 0.07, true); put(new THREE.BoxGeometry(W - 0.04, 0.006, 0.006), ouro, 0, y + 0.05, 0.303);
         put(new RoundedBoxGeometry(W, 0.14, 0.07, 3, 0.03), laca, 0, y + 0.07, -0.135, true); put(new THREE.BoxGeometry(W - 0.1, 0.006, 0.006), ouro, 0, y + 0.141, -0.104);
         put(new RoundedBoxGeometry(centro, 0.23, 0.08, 3, 0.035), laca, cx, y + 0.115, -0.15, true); put(new THREE.BoxGeometry(centro - 0.1, 0.006, 0.006), ouro, cx, y + 0.231, -0.113);
         for (const k of [-1, 0, 1]) put(new THREE.BoxGeometry(0.008, 0.05 - Math.abs(k) * 0.014, 0.006), ouro, cx + k * 0.022, y + 0.262 - Math.abs(k) * 0.007, -0.15);      // três frisos em leque no alto, à moda art déco
-        const lip = put(new RoundedBoxGeometry(W, 0.075, 0.02, 2, 0.008), laca, 0, y + 0.022, 0.318, true); lip.rotation.x = -0.75;
+        const lip = put(new RoundedBoxGeometry(W, 0.075, 0.02, 2, 0.008), rodape, 0, y + 0.022, 0.318, true); lip.rotation.x = -0.75;
         const nR = Math.round(W / 0.085), reb = new THREE.InstancedMesh(new THREE.SphereGeometry(0.0055, 10, 8), ouro, nR), m4 = new THREE.Matrix4(); for (let i = 0; i < nR; i++) { m4.makeTranslation((i - (nR - 1) / 2) * (W - 0.06) / (nR - 1), y + 0.004, 0.347); reb.setMatrixAt(i, m4); } scene.add(reb); shelves.push(reb);
         const cv = document.createElement('canvas'); cv.width = 2048; cv.height = 56; const g2 = cv.getContext('2d'); g2.fillStyle = '#e8c680'; g2.textAlign = 'center'; g2.textBaseline = 'middle'; g2.font = '700 34px "Brainshow Caps", "Bebas Neue", Impact, "Arial Narrow", sans-serif'; if ('letterSpacing' in g2) g2.letterSpacing = '9px';
-        let x0 = -CONSOLE_W / 2; CONSOLE.forEach(([, larg, nome], i) => { const px = (x0 + larg / 2 + W / 2) / W * 2048; g2.fillText(nome, px, 30); if (i < 5) { const d = (x0 + larg + 0.025 + W / 2) / W * 2048; g2.save(); g2.translate(d, 28); g2.rotate(Math.PI / 4); g2.fillRect(-6, -6, 12, 12); g2.restore(); } x0 += larg + 0.05; });
+        let x0 = -CONSOLE_W / 2; CONSOLE.forEach(([, larg, nome], i) => { const px = (x0 + larg / 2 + W / 2) / W * 2048; { const lw = g2.measureText(nome).width + 34; g2.fillStyle = '#c9b78f'; g2.beginPath(); g2.roundRect(px - lw / 2, 6, lw, 44, 10); g2.fill(); g2.strokeStyle = '#8a4a1c'; g2.lineWidth = 3; g2.beginPath(); g2.roundRect(px - lw / 2 + 5, 11, lw - 10, 34, 6); g2.stroke(); g2.fillStyle = '#33190a'; g2.fillText(nome, px + 4, 30); }      // plaquinha de máquina
+          x0 += larg + 0.05; });
         const tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 8; const letras = put(new THREE.PlaneGeometry(W, W * 56 / 2048), new THREE.MeshBasicMaterial({ map: tx, transparent: true, toneMapped: false, depthWrite: false }), 0, y + 0.03, 0.326); letras.rotation.x = -0.75;
         // pontas: um casulo de cada lado, com manômetro na frente e válvula acesa em cima; um cano de cobre liga os dois por trás
         vivoPainel = { agulhas: [], valvulas: [] };

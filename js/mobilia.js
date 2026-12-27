@@ -22,8 +22,8 @@ function materiais(env) {
   return (mats = {
     veludo, liso: new THREE.MeshStandardMaterial({ color: 0x0a4543, roughness: 0.8 }),
     ouro: new THREE.MeshStandardMaterial({ color: 0x8f6e38, metalness: 1, roughness: 0.52, envMap: env, envMapIntensity: 0.35 }),
-    laca: new THREE.MeshStandardMaterial({ color: 0x0d0f13, metalness: 0.15, roughness: 0.6, envMap: env, envMapIntensity: 0.3 }),
-    palco: new THREE.MeshStandardMaterial({ color: 0x0b0c0f, metalness: 0, roughness: 1 }),
+    laca: new THREE.MeshStandardMaterial({ color: 0x2e2118, metalness: 0.1, roughness: 0.6, envMap: env, envMapIntensity: 0.3 }),
+    palco: new THREE.MeshStandardMaterial({ color: 0x7a6a50, metalness: 0, roughness: 0.92 }), saia: new THREE.MeshStandardMaterial({ color: 0x55290f, metalness: 0, roughness: 0.85 }),
   });
 }
 
@@ -102,11 +102,12 @@ export function sofa(nr, passo, env, pes = true) {
   if (pes) for (const s of [-1, 1]) for (const z of [-0.24, 0.25]) { const p = poe(new THREE.CylinderGeometry(0.026, 0.018, 0.036, 18), M.laca, s * (meio + 0.05), -0.245, z); p.rotation.z = s * 0.12; poe(new THREE.CylinderGeometry(0.019, 0.018, 0.012, 18), M.ouro, s * (meio + 0.052), -0.265, z); }
   return g;
 }
-// O praticável onde o sofá pisa: um degrau de laca com borda de latão, e a parede de trás que desce até o chão.
+// O praticável onde o sofá pisa: um degrau creme com borda de latão, e a parede de trás, canelada à moda art déco, que desce até o chão.
 export function praticavel(larg, env, alto) {
   const M = materiais(env), g = new THREE.Group(), poe = (geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = m.receiveShadow = true; g.add(m); return m; };
   poe(new RoundedBoxGeometry(larg, 0.03, 0.96, 2, 0.01), M.palco, 0, -0.015, -0.14); poe(new THREE.BoxGeometry(larg - 0.02, 0.006, 0.006), M.ouro, 0, -0.012, 0.341);
-  if (alto) poe(new THREE.BoxGeometry(larg - 0.12, alto, 0.05), M.palco, 0, -0.05 - alto / 2, -0.42);
+  if (alto) poe(new THREE.BoxGeometry(larg - 0.12, alto, 0.05), M.saia, 0, -0.05 - alto / 2, -0.42);
+  if (alto) { const L = larg - 0.16, n = Math.round(L / 0.072), gomo = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.5, 0.5, 1, 14, 1, true, -Math.PI / 2, Math.PI), M.saia, n), m4 = new THREE.Matrix4(); for (let i = 0; i < n; i++) gomo.setMatrixAt(i, m4.makeScale(L / n, alto, 0.03).setPosition((i - (n - 1) / 2) * L / n, -0.05 - alto / 2, -0.395)); gomo.receiveShadow = true; gomo.frustumCulled = false; g.add(gomo); }
   return g;
 }
 

@@ -61,10 +61,11 @@ function sheen(g, w, h, r, x, y, z, k = 0.07) {
 export function materials(env, brushed) {
   const M = (o) => new THREE.MeshStandardMaterial(Object.assign({ envMap: env, envMapIntensity: 0.45 }, o)), L = (o) => new THREE.MeshPhysicalMaterial(Object.assign({ envMap: env, envMapIntensity: 0.4, clearcoat: 0.55, clearcoatRoughness: 0.22 }, o));
   return {
-    // painel de nave com toque decopunk: laca preta e grafite, com frisos e molduras de latão (os nomes dos materiais ficaram do tema antigo)
-    nogueira: L({ color: 0x17191d, roughness: 0.48, clearcoat: 0.4, clearcoatRoughness: 0.35 }), ebano: L({ color: 0x0b0c0e, roughness: 0.5 }),
-    grafite: M({ color: 0x3b4543, metalness: 1, roughness: 0.52, roughnessMap: brushed, envMapIntensity: 0.7 }), latao: M({ color: 0x93713a, metalness: 1, roughness: 0.54, envMapIntensity: 0.4 }), aco: M({ color: 0xc6d0cc, metalness: 1, roughness: 0.2, envMapIntensity: 0.65 }),
-    marfim: L({ color: 0x24282d, roughness: 0.55, clearcoat: 0.3, clearcoatRoughness: 0.4 }), marfim2: L({ color: 0x15181b, roughness: 0.6, clearcoat: 0.2 }), preto: L({ color: 0x0e1110, roughness: 0.45, clearcoat: 0.6 }), borracha: M({ color: 0x232a2b, roughness: 0.75, envMapIntensity: 0.2 }),
+    // uma família só: plástico pintado e usado em creme, laranja e mostarda, com molduras de latão (alguns nomes ficaram do tema antigo)
+    laranja: L({ color: 0xa8481a, roughness: 0.5, clearcoat: 0.35, clearcoatRoughness: 0.4 }), mostarda: L({ color: 0xab781e, roughness: 0.5, clearcoat: 0.35, clearcoatRoughness: 0.4 }),
+    nogueira: L({ color: 0xa8481a, roughness: 0.5, clearcoat: 0.35, clearcoatRoughness: 0.35 }), ebano: L({ color: 0x2e2118, roughness: 0.5 }),
+    grafite: M({ color: 0x5a4d3e, metalness: 1, roughness: 0.52, roughnessMap: brushed, envMapIntensity: 0.7 }), latao: M({ color: 0x93713a, metalness: 1, roughness: 0.54, envMapIntensity: 0.4 }), aco: M({ color: 0xc6d0cc, metalness: 1, roughness: 0.2, envMapIntensity: 0.65 }),
+    marfim: L({ color: 0x9a8a6b, roughness: 0.55, clearcoat: 0.3, clearcoatRoughness: 0.4 }), marfim2: L({ color: 0x75654b, roughness: 0.6, clearcoat: 0.2 }), preto: L({ color: 0x1c1510, roughness: 0.45, clearcoat: 0.6 }), borracha: M({ color: 0x2c241d, roughness: 0.75, envMapIntensity: 0.2 }),
     esmalte: L({ color: 0x1b2026, roughness: 0.35, metalness: 0.2, clearcoat: 1, clearcoatRoughness: 0.08, envMapIntensity: 0.7 }), rosa: L({ color: 0xd8568f, roughness: 0.5 }), agua: L({ color: 0x4fc7b3, roughness: 0.5 }), vermelho: L({ color: 0xc7261c, roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.1 }), ambar: L({ color: 0xe0a13c, roughness: 0.4, clearcoat: 0.8 }),
   };
 }
@@ -82,7 +83,7 @@ export function terminal(g, m) {
   out.led = at(new THREE.Mesh(new THREE.CircleGeometry(0.0036, 20), new THREE.MeshBasicMaterial({ color: 0x143322, toneMapped: false })), head, 0.19, -0.1135, 0.1014);
   for (let i = 0; i < 13; i++) rbox(head, 0.013, 0.003, 0.062, m.preto, -0.144 + i * 0.024, 0.1235, 0.03, 0.0014);
   const kb = new THREE.Group(); kb.position.set(0, 0.014, 0.205); kb.rotation.x = 0.12; g.add(kb);
-  shell(kb, 0.316, 0.104, 0.02, 0.016, 0.005, m.marfim, 0, 0, 0).rotation.x = -Math.PI / 2;
+  shell(kb, 0.316, 0.104, 0.02, 0.016, 0.005, m.laranja, 0, 0, 0).rotation.x = -Math.PI / 2;
   const key = new RoundedBoxGeometry(0.0192, 0.0095, 0.0172, 3, 0.0032), mats = [m.marfim, m.marfim2, m.agua, m.rosa], sets = [[], [], [], []];
   for (let r = 0; r < 4; r++) for (let c = 0; c < 13; c++) sets[r === 0 && c === 0 ? 3 : c === 12 && r === 2 ? 2 : c === 0 || c === 12 || r === 0 ? 1 : 0].push([-0.132 + c * 0.022, 0.013 + (r === 0 ? 0.001 : 0), -0.033 + r * 0.0195, 1]);
   sets[0].push([0, 0.013, 0.045, 6.2]); sets[1].push([-0.1, 0.013, 0.045, 2.4], [0.1, 0.013, 0.045, 2.4]);
@@ -107,9 +108,9 @@ export function tv(g, m) {
   out.idle = canvasTex(768, 432); out.screen = panel(g, TV.sw, TV.sh, 0.005, new THREE.MeshBasicMaterial({ map: out.idle.t, toneMapped: false }), 0, sy, 0.1062); out.glass = sheen(g, TV.sw, TV.sh, 0.005, 0, sy, 0.1066, 0.06);
   // rodapé: alto-falante, marca, botões e luz
   const by = cy - 0.1238, dots = new THREE.InstancedMesh(new THREE.CircleGeometry(0.0013, 10), m.preto, 66), m4 = new THREE.Matrix4(); for (let i = 0; i < 66; i++) dots.setMatrixAt(i, m4.makeTranslation(-0.058 + (i % 22) * 0.0055, by - 0.0055 + Math.floor(i / 22) * 0.0055, 0.1053)); dots.frustumCulled = false; g.add(dots);
-  const mark = canvasTex(256, 48); mark.g.font = '600 38px "Segoe UI", system-ui, sans-serif'; mark.g.fillStyle = '#aab6bf'; mark.g.textBaseline = 'middle'; mark.g.fillText('brains', 2, 25); mark.t.needsUpdate = true;
+  const mark = canvasTex(256, 48); mark.g.font = '600 38px "Segoe UI", system-ui, sans-serif'; mark.g.fillStyle = '#f6e6c2'; mark.g.textBaseline = 'middle'; mark.g.fillText('brains', 2, 25); mark.t.needsUpdate = true;
   at(new THREE.Mesh(new THREE.PlaneGeometry(0.064, 0.012), new THREE.MeshBasicMaterial({ map: mark.t, transparent: true })), g, -0.176, by, 0.1056);
-  out.knobs = [0.168, 0.192].map((x) => knob(g, 0.0074, m.grafite, m.latao, x, by, 0.104, 0.009));
+  out.knobs = [0.168, 0.192].map((x) => knob(g, 0.0088, m.marfim, m.latao, x, by, 0.104, 0.009));
   out.led = at(new THREE.Mesh(new THREE.CircleGeometry(0.0028, 18), new THREE.MeshBasicMaterial({ color: 0x551111, toneMapped: false })), g, 0.146, by, 0.1057);
   at(new THREE.Mesh(new THREE.SphereGeometry(0.022, 28, 12, 0, Math.PI * 2, 0, Math.PI / 2), m.grafite), stand, 0, 0.304, 0, true);
   for (const s of [-1, 1]) { const a = new THREE.Group(); a.position.set(s * 0.008, 0.318, 0); a.rotation.z = -s * 0.52; stand.add(a); cyl(a, 0.0022, 0.0024, 0.1, m.latao, 0, 0.05, 0, 10); cyl(a, 0.0013, 0.0014, 0.12, m.aco, 0, 0.155, 0, 10); at(new THREE.Mesh(new THREE.SphereGeometry(0.0045, 14, 10), m.latao), a, 0, 0.216, 0); }
@@ -151,10 +152,11 @@ export function mesa(g, m, fxs, trace) {
 }
 
 // ---------- despertador ----------
-// Relógio de válvulas: quatro tubos de vidro com algarismos alaranjados acesos lá dentro, sobre uma base de laca e latão.
+// Relógio de válvulas: quatro tubos de vidro com algarismos alaranjados acesos lá dentro, sobre uma base de plástico creme e latão.
 export function clock(g, m) {
   const out = {}, vidro = new THREE.MeshPhysicalMaterial({ color: 0xffd9b0, transparent: true, opacity: 0.2, roughness: 0.05, metalness: 0.2, depthWrite: false });
-  shell(g, 0.25, 0.04, 0.1, 0.016, 0.006, m.nogueira, 0, 0.02, 0); rbox(g, 0.236, 0.006, 0.088, m.latao, 0, 0.042, 0, 0.002);
+  shell(g, 0.25, 0.04, 0.1, 0.016, 0.006, m.marfim, 0, 0.02, 0); rbox(g, 0.236, 0.006, 0.088, m.latao, 0, 0.042, 0, 0.002);
+  shell(g, 0.236, 0.108, 0.014, 0.03, 0.004, m.preto, 0, 0.096, -0.034); frame(g, 0.24, 0.112, 0.03, 0.224, 0.096, 0.024, 0.002, 0.0015, m.latao, 0, 0.096, -0.028);      // encosto escuro, para os algarismos acenderem
   const v = out.visor = canvasTex(512, 200), face = at(new THREE.Mesh(new THREE.PlaneGeometry(0.2, 0.078), new THREE.MeshBasicMaterial({ map: v.t, toneMapped: false, transparent: true })), g, 0, 0.09, 0.0);
   face.renderOrder = 1;
   for (const x of [-0.074, -0.03, 0.03, 0.074]) { at(new THREE.Mesh(new THREE.CapsuleGeometry(0.019, 0.05, 6, 18), vidro), g, x, 0.092, 0).castShadow = false; cyl(g, 0.021, 0.023, 0.014, m.latao, x, 0.051, 0, 20); at(new THREE.Mesh(new THREE.SphereGeometry(0.004, 10, 8), m.latao), g, x, 0.138, 0); }
@@ -174,7 +176,7 @@ export function clock(g, m) {
 // ---------- rádio ----------
 export function radio(g, m) {
   const out = {}, cy = 0.118;
-  shell(g, 0.37, 0.196, 0.125, 0.03, 0.007, m.nogueira, 0, cy, 0);
+  shell(g, 0.37, 0.196, 0.125, 0.03, 0.007, m.mostarda, 0, cy, 0);
   for (const x of [-0.13, 0.13]) for (const z of [-0.036, 0.036]) cyl(g, 0.011, 0.009, 0.02, m.latao, x, 0.01, z, 24);
   frame(g, 0.35, 0.176, 0.022, 0.342, 0.168, 0.019, 0.0016, 0.0012, m.latao, 0, cy, 0.0622); panel(g, 0.344, 0.17, 0.019, m.marfim, 0, cy, 0.0632);
   // alto-falante de furinhos em círculos; tocando, uma onda de luz âmbar corre do centro para fora
@@ -187,7 +189,7 @@ export function radio(g, m) {
   for (let k = 0; k <= 40; k++) { const x = 40 + k * 14, big = k % 8 === 0; c.fillRect(x - (big ? 2.5 : 1), big ? 88 : 98, big ? 5 : 2, big ? 34 : 18); if (big) c.fillText(String(88 + k / 2), x, 70); } c.font = '600 24px "Segoe UI", system-ui, sans-serif'; c.fillStyle = '#9a5a2a'; c.fillText('FM', 48, 190); c.fillText('MHz', 582, 190); d.t.needsUpdate = true;
   frame(g, 0.146, 0.056, 0.009, 0.138, 0.048, 0.006, 0.0016, 0.0012, m.latao, 0.085, cy + 0.042, 0.0636); out.dial = panel(g, 0.139, 0.049, 0.006, new THREE.MeshStandardMaterial({ map: d.t, emissive: 0xffc574, emissiveMap: d.t, emissiveIntensity: 0, roughness: 0.6 }), 0.085, cy + 0.042, 0.0642);
   out.needle = at(new THREE.Mesh(new THREE.PlaneGeometry(0.002, 0.042), new THREE.MeshBasicMaterial({ color: 0xd8342a })), g, 0.085, cy + 0.042, 0.0648); sheen(g, 0.139, 0.049, 0.006, 0.085, cy + 0.042, 0.0654, 0.12);
-  out.knobs = [0.046, 0.124].map((x) => knob(g, 0.0195, m.grafite, m.latao, x, cy - 0.036, 0.0632, 0.018));
+  out.knobs = [0.046, 0.124].map((x) => knob(g, 0.0215, m.laranja, m.latao, x, cy - 0.036, 0.0632, 0.018));
   for (let i = 0; i < 11; i++) for (const x of [0.046, 0.124]) { const a = -2.3 + i * 0.46; at(new THREE.Mesh(new THREE.CircleGeometry(0.0011, 8), m.preto), g, x + Math.sin(a) * 0.027, cy - 0.036 + Math.cos(a) * 0.027, 0.0636); }
   // alça em arco baixo, de latão com pega de madeira
   const path = new THREE.CatmullRomCurve3([[-0.135, 0], [-0.132, 0.026], [-0.115, 0.041], [-0.08, 0.045], [0.08, 0.045], [0.115, 0.041], [0.132, 0.026], [0.135, 0]].map(([x, y]) => new THREE.Vector3(x, y, 0)), false, 'catmullrom', 0.5);
@@ -196,17 +198,17 @@ export function radio(g, m) {
   return out;
 }
 
-// Caixa de papelão dos arquivos: enche de pastas conforme a turma manda coisas; o dossiê rosa salta quando chega algo novo.
+// Caixote dos arquivos: enche de pastas conforme a turma manda coisas; o dossiê rosa salta quando chega algo novo.
 export function caixa(g, m) {
   const out = {}, W = 0.22, A = 0.135, D = 0.17, e = 0.005;
-  const t = canvasTex(1024, 640), c = t.g; c.fillStyle = '#17342f'; c.fillRect(0, 0, 1024, 640);
+  const t = canvasTex(1024, 640), c = t.g; c.fillStyle = '#a87a26'; c.fillRect(0, 0, 1024, 640);
   for (let x = 0; x < 1024; x += 7) { c.fillStyle = `rgba(8, 10, 14, ${0.05 + Math.random() * 0.07})`; c.fillRect(x, 0, 2, 640); }
   for (let i = 0; i < 900; i++) { c.fillStyle = `rgba(${Math.random() < 0.5 ? '200,220,240' : '6,8,12'}, ${Math.random() * 0.1})`; c.fillRect(Math.random() * 1024, Math.random() * 640, 2 + Math.random() * 5, 1 + Math.random() * 2); }
-  c.fillStyle = 'rgba(210, 165, 88, .95)'; c.fillRect(452, 0, 120, 150); c.fillStyle = 'rgba(255, 255, 255, .18)'; c.fillRect(452, 0, 120, 10);                           // fita
-  c.save(); c.translate(512, 380); c.rotate(-0.04); c.strokeStyle = c.fillStyle = 'rgba(226, 190, 120, .95)'; c.lineWidth = 12; c.beginPath(); c.roundRect(-400, -112, 800, 224, 20); c.stroke();
+  c.fillStyle = 'rgba(196, 178, 146, .95)'; c.fillRect(452, 0, 120, 150); c.fillStyle = 'rgba(255, 255, 255, .18)'; c.fillRect(452, 0, 120, 10);                           // fita
+  c.save(); c.translate(512, 380); c.rotate(-0.04); c.strokeStyle = c.fillStyle = 'rgba(48, 26, 12, .92)'; c.lineWidth = 12; c.beginPath(); c.roundRect(-400, -112, 800, 224, 20); c.stroke();
   c.font = '800 150px "Segoe UI", system-ui, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; if ('letterSpacing' in c) c.letterSpacing = '10px'; c.fillText('ARQUIVOS', 6, 8); c.restore();
-  c.fillStyle = 'rgba(226, 190, 120, .6)'; c.font = '700 56px "Segoe UI", system-ui, sans-serif'; c.textAlign = 'left'; c.fillText('▲▲', 60, 160); c.textAlign = 'right'; c.fillText('FRÁGIL', 964, 160); t.t.needsUpdate = true;
-  const liso = new THREE.MeshStandardMaterial({ color: 0x15302b, roughness: 0.45, metalness: 0.3 }), frente = new THREE.MeshStandardMaterial({ map: t.t, roughness: 0.92 }), fundo = new THREE.MeshStandardMaterial({ color: 0x101317, roughness: 1 });
+  c.fillStyle = 'rgba(48, 26, 12, .7)'; c.font = '700 56px "Segoe UI", system-ui, sans-serif'; c.textAlign = 'left'; c.fillText('▲▲', 60, 160); c.textAlign = 'right'; c.fillText('FRÁGIL', 964, 160); t.t.needsUpdate = true;
+  const liso = new THREE.MeshStandardMaterial({ color: 0x8f671f, roughness: 0.7, metalness: 0 }), frente = new THREE.MeshStandardMaterial({ map: t.t, roughness: 0.92 }), fundo = new THREE.MeshStandardMaterial({ color: 0x2a1e12, roughness: 1 });
   const cx = (w, h, d, mat) => new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
   at(cx(W, A, e, [liso, liso, liso, liso, frente, fundo]), g, 0, A / 2, D / 2, true); at(cx(W, A, e, [liso, liso, liso, liso, fundo, liso]), g, 0, A / 2, -D / 2, true);
   at(cx(e, A, D, [liso, fundo, liso, liso, liso, liso]), g, W / 2, A / 2, 0, true); at(cx(e, A, D, [fundo, liso, liso, liso, liso, liso]), g, -W / 2, A / 2, 0, true); at(cx(W, e, D, fundo), g, 0, e / 2, 0, true);
