@@ -106,7 +106,11 @@ export function sofa(nr, passo, env, pes = true) {
 export function praticavel(larg, env, alto) {
   const M = materiais(env), g = new THREE.Group(), poe = (geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = m.receiveShadow = true; g.add(m); return m; };
   poe(new RoundedBoxGeometry(larg, 0.03, 0.96, 2, 0.01), M.palco, 0, -0.015, -0.14); poe(new THREE.BoxGeometry(larg - 0.02, 0.006, 0.006), M.ouro, 0, -0.012, 0.341);
-  if (alto) poe(new THREE.BoxGeometry(larg - 0.12, alto, 0.05), M.saia, 0, -0.05 - alto / 2, -0.42);
+  if (alto && !M.fita) {      // fita de luz escondida embaixo do degrau: lambe os gomos de cima para baixo
+    const c = document.createElement('canvas'); c.width = 32; c.height = 256; const q = c.getContext('2d'), v = q.createLinearGradient(0, 0, 0, 256); v.addColorStop(0, '#fff'); v.addColorStop(0.1, '#b9b9b9'); v.addColorStop(0.28, '#4c4c4c'); v.addColorStop(0.5, '#141414'); v.addColorStop(0.75, '#000'); q.fillStyle = v; q.fillRect(0, 0, 32, 256); const h = q.createLinearGradient(0, 0, 32, 0); h.addColorStop(0, 'rgba(0,0,0,.75)'); h.addColorStop(0.5, 'rgba(0,0,0,0)'); h.addColorStop(1, 'rgba(0,0,0,.75)'); q.fillStyle = h; q.fillRect(0, 0, 32, 256);
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; M.saia.emissiveMap = t; M.saia.emissive.setRGB(0.62, 0.23, 0.07); M.saia.needsUpdate = true; M.fita = true;
+  }
+  if (alto) poe(new THREE.BoxGeometry(larg - 0.12, alto, 0.05), M.palco, 0, -0.05 - alto / 2, -0.42);
   if (alto) { const L = larg - 0.16, n = Math.round(L / 0.072), gomo = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.5, 0.5, 1, 14, 1, true, -Math.PI / 2, Math.PI), M.saia, n), m4 = new THREE.Matrix4(); for (let i = 0; i < n; i++) gomo.setMatrixAt(i, m4.makeScale(L / n, alto, 0.03).setPosition((i - (n - 1) / 2) * L / n, -0.05 - alto / 2, -0.395)); gomo.receiveShadow = true; gomo.frustumCulled = false; g.add(gomo); }
   return g;
 }

@@ -4,7 +4,7 @@
 // CD, equalizador e medidores de LED). A vida vem de pouca coisa: os LEDs e o alto-falante seguem a voz da sala, as fitas
 // giram com a música, o NO AR acende com o programa e o trânsito cruza a cidade.
 import * as THREE from '../vendor/three.module.js';
-import { criaCidade } from './cidade.js?v=0.46.0';
+import { criaCidade } from './cidade.js?v=0.47.0';
 import { RoundedBoxGeometry } from '../vendor/jsm/geometries/RoundedBoxGeometry.js';
 
 function canvasTex(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; }
@@ -39,13 +39,20 @@ function espuma() {
 function parede() {
   const g = new THREE.Group(), Z = -0.95, tt = chapa(); tt.repeat.set(14 / 2.7, 11 / 2.7);
   const muro = new THREE.Mesh(new THREE.PlaneGeometry(14, 11), std({ map: tt, roughness: 0.62, metalness: 0.1, color: 0xa6a6a6 })); muro.position.set(0, -1, Z); muro.receiveShadow = true; g.add(muro);
+  const lt = canvasTex(1024, 804), lc = lt.image.getContext('2d'); lt.channel = 0; lc.fillStyle = '#000'; lc.fillRect(0, 0, 1024, 804); muro.material.lightMap = lt;
   // tubulação na parte de baixo
   const flange = std({ color: 0x8f6e38, metalness: 1, roughness: 0.5 });
   const cano = (y, raio, cor, z) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(raio, raio, 14, 14), std({ color: cor, metalness: 0.15, roughness: 0.5 })); m.rotation.z = Math.PI / 2; m.position.set(0, y, Z + z); m.castShadow = m.receiveShadow = true; g.add(m); for (let i = -6; i <= 6; i++) { const f = new THREE.Mesh(new THREE.CylinderGeometry(raio * 1.35, raio * 1.35, 0.035, 14), flange); f.rotation.z = Math.PI / 2; f.position.set(i * 1.07 + raio * 6, y, Z + z); g.add(f); } };
   cano(-0.66, 0.03, 0xa84a18, 0.06); cano(-0.9, 0.018, 0x6d5a36, 0.04);
   const st = canvasTex(256, 256), sc = st.image.getContext('2d'), gr = sc.createRadialGradient(128, 140, 30, 128, 140, 190); gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(0.55, 'rgba(3,9,12,.14)'); gr.addColorStop(1, 'rgba(3,9,12,.55)'); sc.fillStyle = gr; sc.fillRect(0, 0, 256, 256);
   const sombra = new THREE.Mesh(new THREE.PlaneGeometry(9.5, 6.5), new THREE.MeshBasicMaterial({ map: st, transparent: true, depthWrite: false })); sombra.position.set(0, 0.6, Z + 0.1); sombra.renderOrder = -2; g.add(sombra);
-  return { g, tinta: muro.material.color };
+  // poças de luz: [x, y, raio x, raio y, força, cor] em medidas da sala
+  function ilumina(pocas) {
+    lc.globalCompositeOperation = 'source-over'; lc.fillStyle = '#000'; lc.fillRect(0, 0, 1024, 804); lc.globalCompositeOperation = 'lighter'; const e = 1024 / 14;
+    for (const [x, y, rx, ry, f, c] of pocas) { lc.save(); lc.translate((x + 7) * e, (4.5 - (y - g.position.y)) * e); lc.scale(rx * e / 100, ry * e / 100); const r = lc.createRadialGradient(0, -30, 0, 0, 0, 100); for (const [p, a] of [[0, 1], [0.3, 0.62], [0.6, 0.24], [0.85, 0.05], [1, 0]]) r.addColorStop(p, `rgba(${c[0]},${c[1]},${c[2]},${a * f})`); lc.fillStyle = r; lc.fillRect(-100, -100, 200, 200); lc.restore(); }
+    lt.needsUpdate = true;
+  }
+  return { g, tinta: muro.material.color, ilumina, luz: (k) => { muro.material.lightMapIntensity = k; } };
 }
 
 // Parede de vidro atrás de tudo, com a cidade (cidade.js) e um caixilho déco: montantes de aço com friso de latão, uma
@@ -174,6 +181,32 @@ function bracoMecanico() {
     } };
 }
 
+// Duas arandelas déco na parede, embaixo da janela: leque em degraus de latão com a luz saindo por baixo e por cima.
+function arandela() {
+  const g = new THREE.Group(), latao = std({ color: 0x8f6e38, metalness: 1, roughness: 0.45 }), brasa = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.65, 0.62, 0.17), toneMapped: false });
+  for (let i = 0; i < 3; i++) { const m = new THREE.Mesh(new THREE.CylinderGeometry(0.075 - i * 0.018, 0.06 - i * 0.018, 0.034, 24, 1, false, -Math.PI / 2, Math.PI), latao); m.position.set(0, -0.034 * i, 0); m.castShadow = true; g.add(m); }
+  for (let i = -2; i <= 2; i++) { const h = 0.12 - Math.abs(i) * 0.026, v = new THREE.Mesh(new THREE.BoxGeometry(0.024, h, 0.012), brasa); v.position.set(i * 0.028, 0.02 + h / 2, 0.03 - Math.abs(i) * 0.008); g.add(v); }      // leque de vidro aceso
+  for (const [y, r] of [[0.0185, 0.066], [-0.0865, 0.02]]) { const b = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 0.004, 24, 1, false, -Math.PI / 2, Math.PI), brasa); b.position.y = y; g.add(b); }
+  return { g, brasa };
+}
+// Fachos de sol que entram pela janela e cruzam a sala na diagonal. Uma chapa só, bem de leve, com poeira andando dentro.
+function fachosDeSol() {
+  const u = { uT: { value: 0 }, uA: { value: 0 }, uCor: { value: new THREE.Color(1, 0.72, 0.42) }, uAsp: { value: 2 } };
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: /* glsl */`
+      varying vec2 vUv; uniform float uT, uA, uAsp; uniform vec3 uCor;
+      float h(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+      float n(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
+      float faixa(float x, float c, float l) { return smoothstep(l, l * .6, abs(x - c)); }
+      void main() {
+        float x = vUv.x * uAsp + (vUv.y - 1.) * .95;                                    // coluna do facho: desce para a direita
+        float f = faixa(x, uAsp * .08, .13) * .8 + faixa(x, uAsp * .30, .17) + faixa(x, uAsp * .52, .10) * .7;
+        f *= .72 + .28 * n(vec2(x * 7. + uT * .02, vUv.y * .7)); f *= .8 + .2 * n(vUv * vec2(uAsp * 6., 6.) + vec2(uT * .05, uT * .03));
+        f *= smoothstep(0., .5, vUv.y) * smoothstep(0., .12, vUv.x) * smoothstep(1., .85, vUv.x) * smoothstep(1., .96, vUv.y);
+        gl_FragColor = vec4(uCor * f * uA, 1.);
+      }` })); m.renderOrder = -1; m.frustumCulled = false; return { m, u };
+}
+
 export function createStudio() {
   const group = new THREE.Group(), muro = parede(); group.add(muro.g);
   const vidro = janela(); group.add(vidro.g);
@@ -181,16 +214,22 @@ export function createStudio() {
   const freq = frequencia(); group.add(freq.g);
   const mic = microfone(); group.add(mic.g);
   const rack = bastidor(); group.add(rack.g);
+  const luzes = [arandela(), arandela()]; for (const a of luzes) group.add(a.g);
+  const sol = fachosDeSol(); group.add(sol.m); let forca = 1;
   const eq = espectro(); group.add(eq.g); eq.g.visible = false;      // o analisador saiu de cena: piscava demais em cima das cabeças
   const arm = bracoMecanico(); group.add(arm.g);
   return {
     group, braco: (dt, alvo) => arm.anda(dt, alvo), pecas: { noAr: noAr.g, freq: freq.g, mic: mic.g, rack: rack.g, janela: vidro.g, muro: muro.g },
     // edge: meia largura do móvel; top: topo da primeira fileira; beamY: testeira; bottom: pé do móvel; chao: a prateleira mais baixa dos potes; slack: sobra de tela ao lado do móvel
-    layout({ edge, top, beamY, bottom, chao, slack, dist, big, wideRow, estante, trilho = 0.62 }) {
+    layout({ edge, top, beamY, bottom, chao, slack, dist, big, wideRow, estante, saguao = false, retrato = false, trilho = 0.62 }) {
       arm.g.visible = !big; arm.alto = beamY + trilho; arm.g.position.set(0, arm.alto, 0.02); arm.casa = -(edge + 0.12 + Math.max(0.3, slack) * 0.5);
       muro.g.position.y = bottom + 0.9; muro.tinta.setHex(big ? 0x5c5c5c : 0xa6a6a6);      // com a tela no meio a parede recua, para sobrar a tela e as cabeças
       const base = chao - 0.34, alto = Math.max(0.5, beamY + 0.95 - base), larg = Math.max(wideRow + 1.2, 2 * (edge + 0.12 + Math.max(0, slack)) * (1 + 1 / Math.max(2, dist)) + 0.6);
       vidro.g.visible = !big; vidro.g.position.set(0, base + alto / 2, -0.9); vidro.medida(larg, alto, beamY + 0.02 - base - alto / 2);
+      // arandelas e a luz delas pintada na parede (mapa de luz: não custa nada por quadro); com a tela no meio, um halo atrás da TV
+      const ax = edge + 0.17, ay = base - 0.2; luzes.forEach((a, i) => { a.g.visible = !big && !(saguao && !retrato && !i); a.g.position.set((i ? 1 : -1) * ax, ay, -0.93); });
+      muro.ilumina(big ? [[0, (top + chao) / 2 - 0.1, 3.1, 1.9, 1, [255, 160, 92]]] : [-1, 1].filter((s) => s > 0 || !saguao || retrato).flatMap((s) => [[s * ax, ay - 0.3, 0.8, 0.85, retrato ? 0.28 : 0.6, [255, 140, 70]], [s * ax, ay + 0.02, 0.34, 0.42, retrato ? 0.4 : 0.9, [255, 176, 100]]]));
+      sol.m.visible = !big; sol.m.scale.set(larg, alto + 0.5, 1); sol.m.position.set(0, base + alto / 2 - 0.25, -0.62); sol.u.uAsp.value = larg / (alto + 0.5);
       const folga = !big && wideRow > 2.3;
       noAr.g.visible = folga; noAr.g.position.set(-(edge - 0.3), beamY + 0.3, -0.9);
       freq.g.visible = false;      // saiu: informação demais no fundo
@@ -202,7 +241,7 @@ export function createStudio() {
     // nivel: a voz mais alta da sala (0..1); musica: rádio tocando; ar: programa no ar; chamada: há gente na sala; hora: 0 a 24
     update(t, dt, { nivel = 0, musica = false, ar = false, chamada = false, hora = 12, olho = 0 }) {
       noAr.k += ((ar ? 1 : 0) - noAr.k) * Math.min(1, dt * 6); const e = noAr.k * (ar ? 0.93 + 0.07 * Math.sin(t * 31) : 1); noAr.mat.color.setRGB(0.2 + 2.3 * e, 0.035 + 0.5 * e, 0.03 + 0.34 * e);
-      vidro.anda(t, dt, hora, olho, ar ? 0.55 : 1);
+      vidro.anda(t, dt, hora, olho, ar ? 0.46 : 0.66); forca += ((ar ? 0.35 : 1) - forca) * Math.min(1, dt * 2); sol.u.uT.value = t; sol.u.uA.value = 0.2 * forca; muro.luz(34 * (0.35 + 0.65 * forca)); for (const a of luzes) a.brasa.color.setRGB(1.65, 0.62, 0.17).multiplyScalar(0.35 + 0.65 * forca);
       const som = chamada ? Math.min(1, nivel * 1.25 + (musica ? 0.22 + Math.abs(Math.sin(t * 5.1)) * 0.2 : 0)) : 0;
       // espectro: cada coluna sobe depressa e cai devagar; parado, uma onda baixa passeia
       for (let c = 0; c < eq.COL; c++) {

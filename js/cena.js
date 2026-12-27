@@ -6,13 +6,13 @@ import * as THREE from '../vendor/three.module.js';
 import { GLTFLoader } from '../vendor/jsm/loaders/GLTFLoader.js';
 import { RoundedBoxGeometry } from '../vendor/jsm/geometries/RoundedBoxGeometry.js';
 import { RoomEnvironment } from '../vendor/jsm/environments/RoomEnvironment.js';
-import { createBackdrop, createPost, jarKit, createNeon, createVines, createMotes, LOOKS, parseLook, makeLook, buildExtras, weatherAt, createLamp, createXmas } from './cenario.js?v=0.46.0';
-import { createStudio } from './estudio.js?v=0.46.0';
-import { sofa, praticavel, embarque, regua } from './mobilia.js?v=0.46.0';
-import { createCaos } from './caos.js?v=0.46.0';
-import * as objetos from './objetos.js?v=0.46.0';
-import { USED, U, talhar, ouvir, calada, articular, Camera, daCamera, CAM, EMO, H, LIMITE, emotar as emote, sentir, molas, Mola, JEITO, silaba, daSilaba } from './rosto.js?v=0.46.0';
-import { canto } from './canto.js?v=0.46.0';
+import { createBackdrop, createPost, jarKit, createNeon, createVines, createMotes, LOOKS, parseLook, makeLook, buildExtras, weatherAt, createLamp, createXmas } from './cenario.js?v=0.47.0';
+import { createStudio } from './estudio.js?v=0.47.0';
+import { sofa, praticavel, embarque, regua } from './mobilia.js?v=0.47.0';
+import { createCaos } from './caos.js?v=0.47.0';
+import * as objetos from './objetos.js?v=0.47.0';
+import { USED, U, talhar, ouvir, calada, articular, Camera, daCamera, CAM, EMO, H, LIMITE, emotar as emote, sentir, molas, Mola, JEITO, silaba, daSilaba } from './rosto.js?v=0.47.0';
+import { canto } from './canto.js?v=0.47.0';
 
 const T = (window.Telepatia = window.Telepatia || {});
 const log = (text) => { if (T.log) T.log('cena', text); };
@@ -237,7 +237,7 @@ function loadModel(id) {
   if (!CAST[id]) id = 'capita';
   if (!models.has(id)) {
     models.set(id, new Promise((resolve, reject) => {
-      loader.load('avatars/' + id + '.glb?v=0.46.0', (gltf) => resolve(measureHead(gltf.scene)), undefined, () => { models.delete(id); reject(new Error('não carregou ' + id)); });
+      loader.load('avatars/' + id + '.glb?v=0.47.0', (gltf) => resolve(measureHead(gltf.scene)), undefined, () => { models.delete(id); reject(new Error('não carregou ' + id)); });
     }));
   }
   return models.get(id);
@@ -476,6 +476,14 @@ function pickPosto(e) {
   const hit = ray.intersectObject(posto.g, true)[0]; let o = hit && hit.object; while (o && !o.userData.act) o = o.parent; return o ? o.userData.act : null;
 }
 // A régua de comando da chamada: as minhas teclas. Vale quando está à vista; se a câmera sai de perto, a barra em HTML volta.
+// O recorte da luz do sol: três vidros da janela, com a borda do caixilho macia. No programa o refletor é liso.
+const luzV = new THREE.Vector3(); let cookieT = null;
+function cookies() {
+  if (cookieT) return cookieT; const faz = (fn) => { const c = document.createElement('canvas'); c.width = c.height = 512; const q = c.getContext('2d'); fn(q); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; };
+  return (cookieT = { liso: faz((q) => { q.fillStyle = '#fff'; q.fillRect(0, 0, 512, 512); }), janela: faz((q) => {
+    q.fillStyle = '#fff'; q.fillRect(0, 0, 512, 512); q.translate(256, 256); q.rotate(-0.3); const barra = (x, y, w, h, f) => { const g = w < h ? q.createLinearGradient(x, 0, x + w, 0) : q.createLinearGradient(0, y, 0, y + h); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(0.35, `rgba(0,0,0,${f})`); g.addColorStop(0.65, `rgba(0,0,0,${f})`); g.addColorStop(1, 'rgba(0,0,0,0)'); q.fillStyle = g; q.fillRect(x, y, w, h); };
+    for (const x of [-190, -64, 64, 190]) barra(x - 15, -400, 30, 800, 0.88); barra(-400, 70, 800, 34, 0.9); barra(-400, 170, 800, 30, 0.9); }) });
+}
 const DICAS = { mute: ['Desligar o microfone', 'Ligar o microfone'], deaf: ['Parar de ouvir todo mundo', 'Voltar a ouvir'], cam: ['Ligar a câmera: ela move a sua cabeça', 'Desligar a câmera'], emo: ['Caretas', 'Fechar as caretas'], look: ['Camarim', 'Camarim'], power: ['Sair da chamada', 'Sair da chamada'] };
 function pickBarra(e) {
   if (!barra || !barra.g.visible || focusOn || !renderer || !host || (e.target.closest && e.target.closest('button, input, textarea, select, a, video, .tile, #chat, #music, #settings, #controls, #caretas, [role=dialog]'))) return null;
@@ -682,7 +690,7 @@ function arrange() {
       const braco = (q.posto[3] < 0.9) !== (v[3] < 0.9) && agora - startedAt > 3000;      // mudou de lugar entre a estante e o sofá: o braço mecânico leva
       const t0 = braco ? livreEm : agora; if (braco) livreEm += 2950;
       q.mv = { t0, dur: braco ? 2800 : 700, de: [q.jar.position.x, q.jar.position.y, q.jar.position.z, q.jar.scale.x], para: v, braco }; q.posto = v; } }
-  if (studio) { studio.layout({ trilho: !deitada && mE ? 1.02 : 0.62, estante: mE > 0 && deitada, edge, top, beamY, chao: top - (rows - 1) * rowH - 0.6025, bottom: (lados ? deskY : state.big ? top - (rows - 1) * rowH - 0.6 : tall2 ? deskY2 : deskY) - 0.12, slack, dist, big: state.big, wideRow }); for (const l of lamps) l.group.visible = false; }
+  if (studio) { studio.layout({ saguao: !!saguao, retrato: !deitada, trilho: !deitada && mE ? 1.02 : 0.62, estante: mE > 0 && deitada, edge, top, beamY, chao: top - (rows - 1) * rowH - 0.6025, bottom: (lados ? deskY : state.big ? top - (rows - 1) * rowH - 0.6 : tall2 ? deskY2 : deskY) - 0.12, slack, dist, big: state.big, wideRow }); for (const l of lamps) l.group.visible = false; }
   const place = (k, x, y, size) => { const p = props[k]; p.g.userData.bx = x; p.g.userData.bz = state.big && !lados && k !== 'tv' ? 0 : 0.05; p.size = size; p.baseY = y; p.g.userData.grow = size; p.g.position.set(x, y, state.big && !lados && k !== 'tv' ? 0 : 0.05); };
   if (tall2) { place('chat', -edge + 0.25, deskY, MIUDO); place('tv', edge - 0.25, deskY, MIUDO); place('mesa', -edge + 0.27, deskY2, MIUDO); place('clock', 0.13, deskY2, MIUDO); place('radio', edge - 0.2, deskY2, MIUDO); place('caixa', 0, deskY, MIUDO); }
   else if (lados) { place('chat', -edge * 0.8, deskY, MIUDO); place('mesa', -edge * 0.4, deskY, MIUDO); place('caixa', 0.02, deskY, MIUDO); place('clock', edge * 0.38, deskY, MIUDO); place('radio', edge * 0.76, deskY, MIUDO); place('tv', 0, tvPe, tvBig / TV_H); }
@@ -1468,19 +1476,25 @@ function desenhar(now, dt, t, kit) {
   if (post.finish) post.finish.uniforms.uFade.value = clamp((now - startedAt - 250) / 1400);      // a cena abre saindo do escuro
   const sky = backdrop.sky, live = show.on && !show.brk, L = lights;
   // A luz da sala segue a hora: de dia entra claridade pela janela; à noite sobram a luz dos potes e o neon.
-  L.hemi.intensity = sky.amb * (show.brk ? 0.6 : 1); L.hemi.color.setRGB(0.93, 0.96, 1); L.hemi.groundColor.setRGB(0.09, 0.085, 0.085);
+  // Jogo de luz: o geral fica baixo e quem desenha a cena são fontes com lugar certo. L.a é o sol que entra pela janela (com a
+  // sombra do caixilho), L.b a luminária da mesa, L.canhao acompanha de leve quem fala, e o contraluz recorta as cabeças.
+  const baixo = quality ? 0.24 : 0.85;
+  L.hemi.intensity = sky.amb * baixo * (show.brk ? 0.6 : 1); L.hemi.color.setRGB(0.93, 0.96, 1); L.hemi.groundColor.setRGB(0.09, 0.085, 0.085);
   const closeUp = clamp(1.6 / Math.max(0.8, camera.position.z) - 0.15);                 // 0 no plano aberto, 1 no close
-  L.key.intensity = 1.9 * sky.key * (live ? 1.08 : show.brk ? 0.4 : 1) * (1 - 0.38 * closeUp);   // de perto a mesma luz estouraria a pele
-  L.rim.color.setRGB(1, 0.82, 0.58); L.rim.intensity = sky.rimI * 0.9;
-  L.fill.intensity = 0.28 + sky.amb * 0.3;
+  L.key.intensity = 1.9 * (quality ? 0.17 : 0.8) * sky.key * (live ? 1.08 : show.brk ? 0.4 : 1) * (1 - 0.38 * closeUp);   // de perto a mesma luz estouraria a pele
+  L.rim.color.setRGB(1, 0.82, 0.58); L.rim.intensity = sky.rimI * (quality ? 2.6 : 1.4);
+  L.fill.intensity = (0.28 + sky.amb * 0.3) * baixo;
   // Programa no ar: o cenário escurece e a luz se concentra em quem está na conversa.
   { const k = L.k += ((live ? 1 : 0) - L.k) * Math.min(1, dt * 2.2), on = [...people.values()].filter((p) => p.online && p.x !== undefined);
     if (on.length) { const xs = on.map((p) => p.x), yy = on.map((p) => p.y), gx = (Math.max(...xs) + Math.min(...xs)) / 2, gy = (Math.max(...yy) + Math.min(...yy)) / 2 - 0.12, r = Math.hypot(Math.max(...xs) - Math.min(...xs), Math.max(...yy) - Math.min(...yy)) / 2 + 0.38; if (L.k < 0.02) { L.g.set(gx, gy, 0); L.raio = r; } else { L.g.x += (gx - L.g.x) * Math.min(1, dt * 3); L.g.y += (gy - L.g.y) * Math.min(1, dt * 3); L.raio += (r - L.raio) * Math.min(1, dt * 3); } }
     const quem = floor && floor.online && floor.x !== undefined ? floor : null; L.q.x += ((quem ? quem.x : L.g.x) - L.q.x) * Math.min(1, dt * 4); L.q.y += ((quem ? quem.y - 0.1 : L.g.y) - L.q.y) * Math.min(1, dt * 4);
-    L.hemi.intensity *= 1 - (quality ? 0.55 : 0.35) * k; L.key.intensity *= 1 - (quality ? 0.62 : 0.25) * k; L.fill.intensity *= 1 - 0.45 * k; L.rim.intensity *= 1 + 1.1 * k;
+    L.hemi.intensity *= 1 + (quality ? 0.9 : -0.35) * k; L.key.intensity *= 1 + (quality ? 1.2 : -0.25) * k; L.fill.intensity *= 1 + 1.2 * k; L.rim.intensity *= 1 - 0.27 * k;      // no programa valem as medidas de antes
     for (const s of [L.a, L.b]) { s.position.set(L.g.x + Math.sign(s.position.x - L.g.x || 1) * 2.2, L.g.y + 2.5, 3.4); s.target.position.copy(L.g); s.angle = Math.min(0.6, Math.atan(L.raio / 4.6) + 0.035); s.intensity = (s === L.a ? 62 : 34) * k * (1 - 0.42 * closeUp); }
-    L.canhao.position.set(L.g.x * 0.5 + 0.3, L.g.y + 2.2, 3.6); L.canhao.target.position.copy(L.q); L.canhao.intensity += ((quem ? 46 * k * (1 - 0.55 * closeUp) : 0) - L.canhao.intensity) * Math.min(1, dt * 5);
-    if (post.finish) post.finish.uniforms.uVignette.value = 0.5 + 0.3 * k;
+    { const f = 1 - k, a = L.a, b = L.b, m = quality ? 1 : 0;
+      a.position.lerp(luzV.set(L.g.x - 3.5, L.g.y + 2.1, 2.5), f); a.target.position.lerp(luzV.set(L.g.x + 0.1, L.g.y - 0.22, 0), f); a.angle += (Math.min(0.5, Math.atan((L.raio + 0.12) / 4.8)) - a.angle) * f; a.color.setRGB(1, 0.875 - 0.12 * f, 0.7 - 0.24 * f); a.intensity += 125 * f * m * (1 - 0.5 * closeUp) * (show.brk ? 0.3 : 1); a.map = k > 0.5 ? cookies().liso : cookies().janela;
+      const my = props.radio ? props.radio.g.position.y : L.g.y - 1; b.position.lerp(luzV.set(0.5, my + 1.7, 2.1), f); b.target.position.lerp(luzV.set(0, my, 0.05), f); b.angle += (0.5 - b.angle) * f; b.color.setRGB(0.84 + 0.16 * f, 0.9 - 0.12 * f, 1 - 0.5 * f); b.intensity += (state.big ? 5 : 8) * f * m; }
+    L.canhao.position.set(L.g.x * 0.5 + 0.3, L.g.y + 2.2, 3.6); L.canhao.target.position.copy(L.q); L.canhao.angle = 0.085 + 0.02 * (1 - k); L.canhao.intensity += ((quem ? (46 * k + 42 * (1 - k)) * (1 - 0.55 * closeUp) : 0) - L.canhao.intensity) * Math.min(1, dt * 5);
+    if (post.finish) post.finish.uniforms.uVignette.value = 0.62 + 0.18 * k;
     for (const f of L.fachos) { f.visible = k > 0.02 && !calm && quality === 2; if (!f.visible) continue; const u = f.userData; f.position.set(L.g.x + u.lado * (L.raio + 0.55), L.g.y + 0.92, -0.42); f.rotation.z = -u.lado * 0.6 + Math.sin(t * 0.33 + u.i * 1.9) * 0.16; f.material.uniforms.uA.value = k * (0.7 - 0.42 * closeUp) * (0.8 + 0.2 * Math.sin(t * 0.9 + u.i)); } }
   L.air.intensity += ((live ? 1.6 + Math.sin(t * 2.1) * 0.25 : 0) - L.air.intensity) * 0.1;
   if (props.mesa) L.air.position.set(props.mesa.g.position.x - 0.1, props.mesa.g.position.y + 0.3, 0.35);
@@ -1506,7 +1520,7 @@ function setQuality(q, keep) {
   if (lights && lights.a) for (const s of [lights.a, lights.b, lights.canhao]) s.visible = quality > 0;      // no modo leve o programa só escurece o cenário, sem refletores
   if (keep) { try { localStorage.setItem('brains-qualidade', String(quality)); } catch (_) { /* sem armazenamento */ } }
   if (!renderer) return;
-  post.setLevel(quality); renderer.shadowMap.enabled = quality > 0; if (sun) sun.castShadow = quality > 0;
+  post.setLevel(quality); renderer.shadowMap.enabled = quality > 0; if (lights) lights.a.castShadow = quality > 0;
   scene.traverse((o) => { if (o.material && !Array.isArray(o.material)) o.material.needsUpdate = true; });
   layoutSig = ''; arrange();
   log('qualidade da imagem: ' + ['leve', 'média', 'alta'][quality]);
@@ -1548,7 +1562,7 @@ function mount(box, uiBox) {
   // que faz as sombras; um preenchimento esverdeado; e o contraluz que vem da janela, da cor do céu daquela hora.
   const pmrem = new THREE.PMREMGenerator(renderer); scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture; scene.environmentIntensity = 0.2; pmrem.dispose();
   const hemi = new THREE.HemisphereLight(0xbfe9e0, 0x07110e, 0.4); scene.add(hemi);
-  sun = new THREE.DirectionalLight(0xfff2e2, 2.1); sun.position.set(-2.6, 3.6, 5.2); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.012; sun.shadow.radius = 6; scene.add(sun);
+  sun = new THREE.DirectionalLight(0xfff2e2, 2.1); sun.position.set(-2.6, 3.6, 5.2); sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.012; sun.shadow.radius = 6; scene.add(sun);
   const fill = new THREE.DirectionalLight(0xdce8ff, 0.4); fill.position.set(3, 0.6, 4); scene.add(fill);
   const rim = new THREE.DirectionalLight(0x9fd0ff, 1.2); rim.position.set(2.4, 2.2, -4); scene.add(rim);
   const air = new THREE.PointLight(0xff2a1f, 0, 2.4, 1.8); scene.add(air);          // o vermelho do NO AR
@@ -1561,6 +1575,7 @@ function mount(box, uiBox) {
       fragmentShader: 'uniform vec3 uCor; uniform float uA; varying vec2 vUv; varying float vF; void main() { float a = pow(vUv.y, 0.7) * smoothstep(0.0, 0.3, vUv.y) * pow(vF, 1.6) * uA; gl_FragColor = vec4(uCor * a, a); }' }));
     m.userData = { lado, i }; m.visible = false; m.frustumCulled = false; m.renderOrder = -1; scene.add(m); return m; });
   debug.luz = () => lights; lights = { hemi, key: sun, fill, rim, air, a: refletor(0xffdfb4, -2.2, 0.3), b: refletor(0xd6e4ff, 2.2, 0.3), canhao: refletor(0xfff1dc, 0.3, 0.085), fachos, k: 0, g: new THREE.Vector3(), q: new THREE.Vector3(), raio: 1 };
+  { const a = lights.a; a.castShadow = true; a.shadow.mapSize.set(2048, 2048); a.shadow.bias = -0.0004; a.shadow.normalBias = 0.018; a.shadow.radius = 5; a.shadow.camera.near = 1; a.map = cookies().janela; }
   neon = createNeon(); scene.add(neon.group);
   studio = createStudio(); scene.add(studio.group);
   posto = embarque(scene.environment); scene.add(posto.g); postoK = 0; barra = regua(scene.environment); barra.g.visible = false; scene.add(barra.g);
