@@ -6,14 +6,15 @@ import * as THREE from '../vendor/three.module.js';
 import { GLTFLoader } from '../vendor/jsm/loaders/GLTFLoader.js';
 import { RoundedBoxGeometry } from '../vendor/jsm/geometries/RoundedBoxGeometry.js';
 import { RoomEnvironment } from '../vendor/jsm/environments/RoomEnvironment.js';
-import { createBackdrop, createPost, criaReflexo, jarKit, createNeon, createVines, createMotes, LOOKS, parseLook, makeLook, buildExtras, weatherAt, createLamp, createXmas } from './cenario.js?v=0.50.1';
-import { createStudio } from './estudio.js?v=0.50.1';
-import { balcao, embarque, regua } from './mobilia.js?v=0.50.1';
-import { painel as criaPainel } from './painel.js?v=0.50.1';
-import { createCaos } from './caos.js?v=0.50.1';
-import * as objetos from './objetos.js?v=0.50.1';
-import { USED, U, talhar, ouvir, calada, articular, Camera, daCamera, CAM, EMO, H, LIMITE, emotar as emote, sentir, molas, Mola, JEITO, silaba, daSilaba } from './rosto.js?v=0.50.1';
-import { canto } from './canto.js?v=0.50.1';
+import { createBackdrop, createPost, criaReflexo, jarKit, createNeon, createVines, createMotes, LOOKS, parseLook, makeLook, buildExtras, weatherAt, createLamp, createXmas } from './cenario.js?v=0.51.0';
+import { createStudio } from './estudio.js?v=0.51.0';
+import { balcao, embarque, regua } from './mobilia.js?v=0.51.0';
+import { veste, gasta, afina, madeira, ESPELHO } from './materia.js?v=0.51.0';
+import { painel as criaPainel } from './painel.js?v=0.51.0';
+import { createCaos } from './caos.js?v=0.51.0';
+import * as objetos from './objetos.js?v=0.51.0';
+import { USED, U, talhar, ouvir, calada, articular, Camera, daCamera, CAM, EMO, H, LIMITE, emotar as emote, sentir, molas, Mola, JEITO, silaba, daSilaba } from './rosto.js?v=0.51.0';
+import { canto } from './canto.js?v=0.51.0';
 
 const T = (window.Telepatia = window.Telepatia || {});
 const log = (text) => { if (T.log) T.log('cena', text); };
@@ -239,7 +240,7 @@ function loadModel(id) {
   if (!CAST[id]) id = 'capita';
   if (!models.has(id)) {
     models.set(id, new Promise((resolve, reject) => {
-      loader.load('avatars/' + id + '.glb?v=0.50.1', (gltf) => resolve(measureHead(gltf.scene)), undefined, () => { models.delete(id); reject(new Error('não carregou ' + id)); });
+      loader.load('avatars/' + id + '.glb?v=0.51.0', (gltf) => resolve(measureHead(gltf.scene)), undefined, () => { models.delete(id); reject(new Error('não carregou ' + id)); });
     }));
   }
   return models.get(id);
@@ -526,7 +527,7 @@ addEventListener('click', (e) => { const r = state.inCall ? pickBarra(e) : null;
 
 const plankMats = new Map();
 function sideMat(high) { const k = 'v' + Math.round(high * 4); if (!plankMats.has(k)) { const m = parts().wood.clone(); m.map = m.map.clone(); m.map.rotation = Math.PI / 2; m.map.repeat.set(high * 0.9, 1); m.map.needsUpdate = true; plankMats.set(k, m); } return plankMats.get(k); }
-function plankMat(wide) { if (studio) return parts().prancha || (parts().prancha = new THREE.MeshStandardMaterial({ color: 0x50392a, metalness: 0, roughness: 0.75, envMap: scene.environment, envMapIntensity: 0.2 })); const k = Math.round(wide * 4); if (!plankMats.has(k)) { const m = parts().wood.clone(); m.map = m.map.clone(); m.map.repeat.set(wide * 0.9, 1); m.map.needsUpdate = true; plankMats.set(k, m); } return plankMats.get(k); }
+function plankMat(wide) { if (studio) return parts().prancha || (parts().prancha = madeira(reflexo, [0.5, 0.35], { cor: 0xb09a8a, rug: 0.42 })); const k = Math.round(wide * 4); if (!plankMats.has(k)) { const m = parts().wood.clone(); m.map = m.map.clone(); m.map.repeat.set(wide * 0.9, 1); m.map.needsUpdate = true; plankMats.set(k, m); } return plankMats.get(k); }
 let sun = null, desliza = null, bigAntes, ladosNow = false, estante = [], estanteSolta = [], moveis = [], painel = null, painelTipo = '', posto = null, barra = null, barraFora = 0, barraCabe = true, barraDica = null, noSaguao = false, saiuAt = -1e9, postoK = 0;
 const camAntes = { pos: new THREE.Vector3(), look: new THREE.Vector3() }, deslizaP = new THREE.Vector3(), deslizaL = new THREE.Vector3();
 // ---------- arrumação ----------
@@ -534,7 +535,7 @@ const camAntes = { pos: new THREE.Vector3(), look: new THREE.Vector3() }, desliz
 // de potes e a bancada dos objetos. O móvel só é refeito quando a arrumação muda de verdade.
 const DESK = 0.47, MIUDO = 0.8, TV_BIG = 2.8, TV_W = objetos.TV.w, TV_H = objetos.TV.h;
 const strip = () => parts().strip || (parts().strip = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.5, 0.98, 0.5), toneMapped: false }));
-const brass = () => parts().brass || (parts().brass = new THREE.MeshStandardMaterial({ color: 0x8f6e38, metalness: 1, roughness: 0.52, envMap: scene.environment, envMapIntensity: 0.35 }));
+const brass = () => parts().brass || (parts().brass = gasta(new THREE.MeshStandardMaterial({ color: 0xa67c3e, metalness: 1, roughness: 0.34, envMap: reflexo, envMapIntensity: 0.8 })));
 function etiqueta(p) { if (p.et) return; const c = document.createElement('canvas'); c.width = 512; c.height = Math.round(512 * 0.15 / (DX * 0.94)); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; p.et = { c, t, key: '', mat: new THREE.MeshBasicMaterial({ map: t, transparent: true, toneMapped: false }) }; }
 function pintaEtiqueta(p, tempo) {
   const e = p.et, H = e.c.height, nome = (p.me ? (p.name && p.name !== '?' ? p.name : 'você') : p.name || '').toUpperCase(), key = nome + '|' + tempo + '|' + fonteOk; if (e.key === key) return; e.key = key;
@@ -548,7 +549,7 @@ function arrange() {
   const w = host.clientWidth || 1, h = host.clientHeight || 1;
   // Só quem está na chamada vai para o cenário principal (sofás). Quem está fora, dormindo ou só olhando o site, fica na estante.
   const ativos = order.filter((id) => { const p = people.get(id); return p && p.online; }), eu = people.get('me'), saguao = !!(eu && eu.lobby && !eu.online && !state.big), parados = order.filter((id) => people.has(id) && !ativos.includes(id)), n = Math.max(1, ativos.length);
-  const ratio = Math.min(window.devicePixelRatio || 1, quality === 2 ? 1.5 : quality === 1 ? 1.25 : 1);
+  const ratio = Math.min(window.devicePixelRatio || 1, [1, 1.25, 1.5, 2][quality]);
   renderer.setPixelRatio(ratio);
   renderer.setSize(w, h, false);
   if (post) post.setSize(w, h, ratio);
@@ -611,10 +612,10 @@ function arrange() {
     if (lados) {
       for (const s of [-1, 1]) { const m = s < 0 ? nE : n - nE, nr = Math.ceil(m / cs), cx = s * (tvW / 2 + 0.18 + ladoW / 2); for (let r = 0; r < nr; r++) { const y = tvMeio + 0.1 + ((nr - 1) / 2 - r) * rowH - 0.4025; put(new RoundedBoxGeometry(ladoW, 0.04, 0.54, 2, 0.008), plankMat(ladoW), cx, y, 0, true); put(new RoundedBoxGeometry(ladoW, 0.01, 0.008, 1, 0.003), brass(), cx, y + 0.012, 0.272); for (const e of [-1, 1]) put(new RoundedBoxGeometry(0.022, 0.022, 0.5, 1, 0.004), parts().post, cx + e * (ladoW / 2 - 0.011), y - 0.03, 0); }
         if (m) put(new RoundedBoxGeometry(0.03, total - 0.2, 0.03, 1, 0.006), parts().post, s * (tvW / 2 + 0.09), deskY - 0.12 + (total - 0.2) / 2, -0.265, true); }
-      { const b = balcao(wideRow, scene.environment, 0.9); b.position.set(0, tvPe, 0); scene.add(b); moveis.push(b); }
+      { const b = balcao(wideRow, reflexo, 0.9); b.position.set(0, tvPe, 0); scene.add(b); moveis.push(b); }
     }
     else if (!state.big) for (let r = 0; r < rows; r++) {      // a última fileira fica no balcão; as de cima, em degraus atrás dele
-      const y = top - r * rowH - 0.585, ultima = r === rows - 1, nr = ultima ? n - r * cols : cols, lb = ultima ? wideRow : nr * DX + 0.26, b = balcao(lb, scene.environment, ultima ? (tall2 ? 3.4 : 1.7) : 0);
+      const y = top - r * rowH - 0.585, ultima = r === rows - 1, nr = ultima ? n - r * cols : cols, lb = ultima ? wideRow : nr * DX + 0.26, b = balcao(lb, reflexo, ultima ? (tall2 ? 3.4 : 1.7) : 0);
       b.position.set(0, y, 0); scene.add(b); moveis.push(b);
       if (!ultima) for (const s of [-1, 1]) put(new THREE.CylinderGeometry(0.012, 0.012, rowH, 14), brass(), s * (lb / 2 - 0.02), y - rowH / 2 - 0.03, -0.3, true);
     }
@@ -643,22 +644,29 @@ function arrange() {
   // todos, perto das pílulas de entrar; depois de mim têm prioridade os que estão no site e os que saíram há menos tempo.
   for (const s of estante) { scene.remove(s); s.geometry.dispose(); } estante = [];
   const deitada = aspect >= 1.2 && slack > 0.2, peso = (id) => { const p = people.get(id); return p.me ? 2 : p.lobby ? 1 : 0; }, naEstante = parados.slice().sort((a, b) => peso(b) - peso(a)).slice(0, deitada ? 8 : 5), mE = state.big ? 0 : naEstante.length;
-  const PASSO = 0.87, TEST = 0.15, y0 = top + (aspect >= 1.2 && slack > 0.2 ? 0.27 : 0.13), livre = y0 - (piso + (saguao ? 0.3 : 0.15)), sofaM = (Math.min(n, cols) * DX) / 2 + 0.3, vaoX = visHalf + 0.06 - sofaM; let cE = 1, sE = 0.1, yPe = y0;
+  const PASSO = 0.87, TEST = 0.15, y0 = top + (aspect >= 1.2 && slack > 0.2 ? 0.27 : 0.13), livre = y0 - (piso + (saguao ? 0.37 : 0.15)), sofaM = (Math.min(n, cols) * DX) / 2 + 0.3, vaoX = visHalf + 0.06 - sofaM; let cE = 1, sE = 0.1, yPe = y0;
   if (deitada) for (let q = 1; q <= (mE > 6 ? 3 : 2); q++) { const s = Math.min(0.64, (Math.min(vaoX, 0.95) - 0.06) / (q * DX), livre / Math.ceil(Math.max(1, mE) / q) / PASSO); if (s > sE + 1e-4) { sE = s; cE = q; } } else sE = Math.min(0.54, (wideRow - 0.1) / Math.max(1, mE) / DX);
   const xE = -(visHalf + 0.03) + (cE * DX * sE + 0.05) / 2;
   for (const id of parados) { const p = people.get(id); if (state.big || !naEstante.includes(id)) { p.x = 0; p.y = 99; } }
   if (mE) {
     const pe = (geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = m.receiveShadow = true; scene.add(m); estante.push(m); return m; }, lista = deitada ? naEstante.slice().reverse() : naEstante, nL = deitada ? Math.ceil(mE / cE) : 1, col = deitada ? cE : mE, lw = col * DX * sE + 0.05, x0 = deitada ? xE : 0, folga = nL * col - mE;
     lista.forEach((id, i) => { const p = people.get(id), k = deitada ? i + folga : i, l = Math.floor(k / col), nesta = deitada && l === 0 ? col - folga : col, cc = deitada && l === 0 ? i : k % col, pisoY = deitada ? y0 - (l * PASSO + 0.68) * sE : beamY + 0.2; p.x = x0 + (cc - (nesta - 1) / 2) * DX * sE; p.y = pisoY + 0.385 * sE; p.vai = [p.x, p.y, -0.2, sE];
-      etiqueta(p); pe(new THREE.PlaneGeometry(DX * sE * 0.94, TEST * sE), p.et.mat, p.x, pisoY - 0.006 - TEST * sE / 2, -0.0405).castShadow = false; });
-    for (let l = 0; l < nL; l++) { const pisoY = deitada ? y0 - (l * PASSO + 0.68) * sE : beamY + 0.2; pe(new RoundedBoxGeometry(lw, 0.016, 0.31, 1, 0.005), plankMat(1), x0, pisoY - 0.008, -0.2); pe(new RoundedBoxGeometry(lw, TEST * sE + 0.012, 0.012, 2, 0.004), parts().post, x0, pisoY - 0.006 - TEST * sE / 2, -0.048); pe(new THREE.BoxGeometry(lw - 0.01, 0.003, 0.004), brass(), x0, pisoY - 0.002, -0.042); yPe = pisoY - 0.012 - TEST * sE; }
-    if (deitada) { for (const s of [-1, 1]) for (const z of [-0.34, -0.06]) pe(new RoundedBoxGeometry(0.014, y0 - yPe + 0.05, 0.014, 1, 0.004), parts().post, x0 + s * (lw / 2 + 0.002), (y0 + yPe) / 2 + 0.025, z); pe(new RoundedBoxGeometry(lw + 0.02, 0.014, 0.31, 1, 0.005), parts().post, x0, y0 + 0.05, -0.2); }
+      etiqueta(p); pe(new THREE.PlaneGeometry(DX * sE * 0.94, TEST * sE), p.et.mat, p.x, pisoY - 0.008 - TEST * sE / 2, -0.0418).castShadow = false; });
+    const laca = parts().lacaPreta || (parts().lacaPreta = gasta(new THREE.MeshPhysicalMaterial({ color: 0x140d09, roughness: 0.42, clearcoat: 1, clearcoatRoughness: 0.08, envMap: reflexo, envMapIntensity: 0.55 }), 0.7)), lamp = parts().fitaQuente || (parts().fitaQuente = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.5, 0.82, 0.36), toneMapped: false }));
+    for (let l = 0; l < nL; l++) {
+      const pisoY = deitada ? y0 - (l * PASSO + 0.68) * sE : beamY + 0.2, ht = TEST * sE; pe(new RoundedBoxGeometry(lw, 0.016, 0.31, 2, 0.005), plankMat(1), x0, pisoY - 0.008, -0.2); pe(new RoundedBoxGeometry(lw + 0.012, ht + 0.008, 0.014, 3, 0.005), laca, x0, pisoY - 0.008 - ht / 2, -0.05);
+      for (const y of [pisoY - 0.003, pisoY - 0.013 - ht]) pe(new RoundedBoxGeometry(lw + 0.018, 0.0065, 0.02, 3, 0.003), brass(), x0, y, -0.048); yPe = pisoY - 0.016 - ht;
+    }
+    if (deitada) {
+      const alto = y0 + 0.05; for (const s of [-1, 1]) for (const z of [-0.34, -0.052]) { const x = x0 + s * (lw / 2 + 0.006); pe(new THREE.CylinderGeometry(0.0062, 0.0062, alto - yPe, 18), brass(), x, (alto + yPe) / 2, z); for (const y of [yPe - 0.004, alto + 0.02]) pe(new THREE.SphereGeometry(0.0105, 18, 12), brass(), x, y, z); }
+      pe(new RoundedBoxGeometry(lw + 0.03, 0.016, 0.32, 2, 0.006), laca, x0, alto, -0.196); pe(new RoundedBoxGeometry(lw + 0.038, 0.007, 0.022, 3, 0.003), brass(), x0, alto + 0.0085, -0.045); pe(new THREE.BoxGeometry(lw - 0.05, 0.004, 0.012), lamp, x0, alto - 0.0105, -0.07).castShadow = false;
+    }
   }
   if (neon && mE && !deitada && !state.big) neon.group.visible = false;
   if (saguao !== noSaguao) { noSaguao = saguao; saiuAt = saguao ? -1e9 : performance.now(); }
   // O painel de comando: um para a sala deitada, um mais alto para a tela em pé e um baixo para quando a TV toma o meio.
   { const tipo = state.big ? (lados ? 'tv' : '') : tall2 ? 'retrato' : 'sala';
-    if (tipo !== painelTipo) { if (painel) { scene.remove(painel.g); painel.g.traverse((o) => { if (o.geometry) o.geometry.dispose(); }); painel = null; } painelTipo = tipo; if (tipo) { painel = criaPainel(reflexo, (T.sons ? T.sons.lista : []).slice(0, 10), { retrato: tipo === 'retrato', regua: tipo === 'sala' }); painel.usaTv(props.tv.idle.t); scene.add(painel.g); } }
+    if (tipo !== painelTipo) { if (painel) { scene.remove(painel.g); painel.g.traverse((o) => { if (o.geometry) o.geometry.dispose(); }); painel = null; } painelTipo = tipo; if (tipo) { painel = criaPainel(reflexo, (T.sons ? T.sons.lista : []).slice(0, 10), { retrato: tipo === 'retrato', regua: tipo === 'sala' }); painel.usaTv(props.tv.idle.t); veste(painel.g, reflexo); afina(painel.g, quality); scene.add(painel.g); } }
     if (painel) { painel.g.position.set(0, piso - (lados ? 0.055 : 0.03), 0.27); painel.g.rotation.x = tall2 ? -0.16 : -0.3; painel.g.scale.setScalar(lados ? 1.32 : tipo === 'sala' ? 0.86 * (saguao ? 1 : clamp((piso + drop + dist * tan) * 0.8 / 0.46, 1, Math.max(1, Math.min(1.35, wideRow / 2.05)))) : 1); painel.g.updateMatrixWorld(true); } }
   if (barra) {      // encaixada no pé do painel; com a tela no meio, em pé entre os pés da TV; no celular, pendurada embaixo do painel ou, com a TV, presa na parede embaixo dela
     barraCabe = lados || aspect < 0.8; const porPx = 2 * dist * tan / h, k = lados ? clamp(44 * porPx / 0.148, 0.8, 1.25)   : aspect < 0.8 ? Math.min(50 * porPx / 0.148, (w - 24) * porPx / barra.L) : 0.7 * painel.g.scale.x; barra.g.scale.setScalar(k); barra.g.rotation.x = 0;
@@ -666,7 +674,7 @@ function arrange() {
     solto = null;
   }
   if (posto && !state.big) {
-    if (saguao) { const k = tall2 ? 1.6 : deitada ? 0.98 : 1.2, meia = 0.4 * k, xp = deitada ? Math.max(xE, -visHalf + meia + 0.04) : 0; posto.g.position.set(xp, deitada ? yPe : tall2 ? deskY2 - 0.03 : piso - 0.66, deitada ? -0.1 : 0.46); posto.console.scale.setScalar(k); }      // penduradas: na estante, ou embaixo da mesa
+    if (saguao) { const k = tall2 ? 1.45 : deitada ? 0.92 : 1.1, meia = 0.415 * k, xp = deitada ? Math.max(xE, -visHalf + meia + 0.04) : 0; posto.g.position.set(xp, deitada ? yPe : tall2 ? deskY2 - 0.03 : piso - 0.66, deitada ? -0.1 : 0.46); posto.console.scale.setScalar(k); }      // penduradas: na estante, ou embaixo da mesa
   }
   { const agora = performance.now(); let livreEm = agora; for (const q of people.values()) if (q.mv && q.mv.braco) livreEm = Math.max(livreEm, q.mv.t0 + q.mv.dur + 150);      // o braço é um só: quem chega espera a vez
     for (const q of people.values()) { const v = q.vai; q.jar.visible = !!v; if (!v) { q.posto = null; q.mv = null; continue; }
@@ -1437,7 +1445,7 @@ function desenhar(now, dt, t, kit) {
   else {
     // Fora do programa a câmera respira de leve e acompanha um pouco o mouse: dá profundidade entre o móvel e a floresta.
     mouse.x += (mouse.tx - mouse.x) * Math.min(1, dt * 2.5); mouse.y += (mouse.ty - mouse.y) * Math.min(1, dt * 2.5);
-    const k = calm ? 0 : 1, sx = (Math.sin(t * 0.11) * 0.03 + mouse.x * 0.11) * k, sy = (Math.sin(t * 0.14 + 1) * 0.016 - mouse.y * 0.05) * k;
+    const k = calm ? 0 : 1, sx = mouse.x * 0.11 * k, sy = -mouse.y * 0.05 * k;      // só o mouse move a câmera: um balanço sozinho, de menos de um pixel por quadro, fazia toda borda fina cintilar
     let wp = wide.pos, wl = wide.look;
     if (desliza) {                                      // a TV vem para o meio (ou volta) e os potes abrem espaço: tudo escorrega junto, câmera inclusive
       const u = Math.min(1, (now - desliza.t0) / 950), e = u * u * (3 - 2 * u);
@@ -1462,7 +1470,7 @@ function desenhar(now, dt, t, kit) {
   const d = new Date(), relogio = debug.hour !== undefined ? debug.hour : d.getHours() + d.getMinutes() / 60, hour = relogio > 5.5 && relogio < 16.4 ? Math.max(6.8, relogio) : 16.8; horaAgora = relogio;      // na sala nunca anoitece: depois da tarde fica o dourado
   camera.updateMatrixWorld();
   const wantRain = debug.rain !== undefined ? debug.rain : weatherAt(d); rainNow += (wantRain - rainNow) * Math.min(1, dt * 0.25);     // a chuva chega e vai embora aos poucos
-  backdrop.update(now, hour, camera, show.brk ? 0.45 : 1 - 0.5 * (lights ? lights.k : 0), quality === 2 ? 0 : quality === 1 ? 2 : 3, rainNow);
+  backdrop.update(now, hour, camera, show.brk ? 0.45 : 1 - 0.5 * (lights ? lights.k : 0), quality >= 2 ? 0 : quality === 1 ? 2 : 3, rainNow);
   if (post.finish) post.finish.uniforms.uFade.value = clamp((now - startedAt - 250) / 1400);      // a cena abre saindo do escuro
   const sky = backdrop.sky, live = show.on && !show.brk, L = lights;
   // A luz da sala segue a hora: de dia entra claridade pela janela; à noite sobram a luz dos potes e o neon.
@@ -1485,7 +1493,7 @@ function desenhar(now, dt, t, kit) {
       const my = props.radio ? props.radio.g.position.y : L.g.y - 1; b.position.lerp(luzV.set(0.5, my + 1.7, 2.1), f); b.target.position.lerp(luzV.set(0, my, 0.05), f); b.angle += (0.5 - b.angle) * f; b.color.setRGB(0.84 + 0.16 * f, 0.9 - 0.12 * f, 1 - 0.5 * f); b.intensity += (state.big ? 2 : 1.6) * f * m; }
     L.canhao.position.set(L.g.x * 0.5 + 0.3, L.g.y + 2.2, 3.6); L.canhao.target.position.copy(L.q); L.canhao.angle = 0.085 + 0.02 * (1 - k); L.canhao.intensity += ((quem ? (46 * k + 42 * (1 - k)) * (1 - 0.55 * closeUp) : 0) - L.canhao.intensity) * Math.min(1, dt * 5);
     if (post.finish) post.finish.uniforms.uVignette.value = 0.62 + 0.18 * k;
-    for (const f of L.fachos) { f.visible = k > 0.02 && !calm && quality === 2; if (!f.visible) continue; const u = f.userData; f.position.set(L.g.x + u.lado * (L.raio + 0.55), L.g.y + 0.92, -0.42); f.rotation.z = -u.lado * 0.6 + Math.sin(t * 0.33 + u.i * 1.9) * 0.16; f.material.uniforms.uA.value = k * (0.7 - 0.42 * closeUp) * (0.8 + 0.2 * Math.sin(t * 0.9 + u.i)); } }
+    for (const f of L.fachos) { f.visible = k > 0.02 && !calm && quality >= 2; if (!f.visible) continue; const u = f.userData; f.position.set(L.g.x + u.lado * (L.raio + 0.55), L.g.y + 0.92, -0.42); f.rotation.z = -u.lado * 0.6 + Math.sin(t * 0.33 + u.i * 1.9) * 0.16; f.material.uniforms.uA.value = k * (0.7 - 0.42 * closeUp) * (0.8 + 0.2 * Math.sin(t * 0.9 + u.i)); } }
   L.air.intensity += ((live ? (painel ? 0.45 : 1.6) + Math.sin(t * 2.1) * (painel ? 0.1 : 0.25) : 0) - L.air.intensity) * 0.1;
   if (props.mesa) L.air.position.set(props.mesa.g.position.x - (painel ? 0 : 0.1), props.mesa.g.position.y + (painel ? -0.02 : 0.3), painel ? 0.72 : 0.35);
   kit.glassU.uRimCol.value.setRGB(1, 0.9, 0.74).multiplyScalar(sky.rimI * 0.24); kit.glassU.uEnv.value.copy(sky.fog).lerp(WHITE, 0.45).multiplyScalar(0.42 + sky.amb * 0.5);
@@ -1499,27 +1507,44 @@ function desenhar(now, dt, t, kit) {
   if (motes) { motes.u.uTime.value = t; motes.u.uColor.value.copy(sky.light).lerp(WHITE, 0.5); }
   if (debug.cam === undefined || !debug.cam) emCena(now, dt);
   if (caos && caos.ligado) { if (directing() && caos.inclina) camera.rotateZ(caos.inclina); document.body.classList.toggle('apagao', caos.apagao > 0); }
-  post.render(now);
+  espelha(); post.render(now);
 }
 // Qualidade: 2 é tudo ligado; 1 tira a suavização e desenha o fundo com metade da frequência; 0 tira brilho e sombras.
 // Se a máquina não dá conta (menos de uns 20 quadros por segundo por alguns segundos), desce um nível sozinha e lembra disso.
 let quality = 2, slow = 0, lastRaf = 0, startedAt = 0;
 // guardado: '0', '1' ou '2' é escolha da pessoa e não muda sozinha; 'a0' ou 'a1' foi o automático que baixou
 const QCHAVE = 'brains-cena-q'; let fixa = false;
-try { const q = localStorage.getItem(QCHAVE); fixa = /^[012]$/.test(q || ''); if (/^a?[012]$/.test(q || '')) quality = Number(q.slice(-1)); else if (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) quality = 1; } catch (_) { /* sem armazenamento */ }      // celular começa no nível médio
+try { const q = localStorage.getItem(QCHAVE); fixa = /^[0123]$/.test(q || ''); if (/^a?[012]$/.test(q || '')) quality = Number(q.slice(-1)); else if (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) quality = 1; } catch (_) { /* sem armazenamento */ }      // celular começa no nível médio
 function escolheQualidade(v) {
   fixa = v !== ''; try { if (fixa) localStorage.setItem(QCHAVE, v); else localStorage.removeItem(QCHAVE); } catch (_) { /* sem armazenamento */ }
   startedAt = Math.min(startedAt, performance.now() - 2000); setQuality(fixa ? Number(v) : window.matchMedia && window.matchMedia('(pointer: coarse)').matches ? 1 : 2);
 }
+// Opções finas: 'auto' segue a qualidade (sombra de contato a partir da Alta; reflexo no balcão, só na Ultra); ou ligada, ou desligada.
+const OPCAO = { contato: 2, reflexo: 3 }; let opcoes = {}; try { opcoes = JSON.parse(localStorage.getItem('brains-cena-op')) || {}; } catch (_) { /* sem armazenamento */ }
+const opcao = (k) => (opcoes[k] === 'sim' ? quality > 0 : opcoes[k] === 'nao' ? false : quality >= OPCAO[k]);
+function escolheOpcao(k, v) { if (!(k in OPCAO)) return; opcoes[k] = v; try { localStorage.setItem('brains-cena-op', JSON.stringify(opcoes)); } catch (_) { /* sem armazenamento */ } if (renderer) setQuality(quality); }
+// O reflexo do balcão: a sala desenhada de novo, de cabeça para baixo, só com os potes e a cidade, em meia resolução.
+let espRT = null, espCam = null; const espP = new THREE.Vector3(), espD = new THREE.Vector3(), espU = new THREE.Vector3(), espPlano = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+function espelha() {
+  const liga = opcao('reflexo') && !state.big && !palco.on && moveis.length > 0; ESPELHO.uEsp.value = liga ? 1 : 0; if (!liga) { if (espRT) { espRT.dispose(); espRT = null; } ESPELHO.tEsp.value = null; return; }
+  renderer.getDrawingBufferSize(espS); const w = Math.max(8, espS.x >> 1), h = Math.max(8, espS.y >> 1); if (!espRT) espRT = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, samples: 2 }); else if (espRT.width !== w || espRT.height !== h) espRT.setSize(w, h);
+  if (!espCam) espCam = new THREE.PerspectiveCamera(); const y = moveis[moveis.length - 1].position.y; camera.updateMatrixWorld(); camera.getWorldPosition(espP); camera.getWorldDirection(espD); espU.setFromMatrixColumn(camera.matrixWorld, 1);
+  espD.add(espP); espD.y = 2 * y - espD.y; espCam.position.set(espP.x, 2 * y - espP.y, espP.z); espCam.up.set(espU.x, -espU.y, espU.z); espCam.lookAt(espD); espCam.updateMatrixWorld(); espCam.projectionMatrix.copy(camera.projectionMatrix); espCam.projectionMatrixInverse.copy(camera.projectionMatrixInverse);
+  ESPELHO.uEspM.value.set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1).multiply(espCam.projectionMatrix).multiply(espCam.matrixWorldInverse);
+  const some = [...moveis, painel && painel.g, barra && barra.g, posto && posto.g, motes && motes.points].filter((o) => o && o.visible), sombra = renderer.shadowMap.autoUpdate, alvo = renderer.getRenderTarget(), corta = renderer.clippingPlanes; ESPELHO.uEsp.value = 0; ESPELHO.tEsp.value = null;
+  for (const o of some) o.visible = false; espPlano.constant = -y + 0.002; renderer.clippingPlanes = [espPlano]; renderer.shadowMap.autoUpdate = false; renderer.setRenderTarget(espRT); renderer.clear(); renderer.render(scene, espCam); renderer.setRenderTarget(alvo); renderer.shadowMap.autoUpdate = sombra; renderer.clippingPlanes = corta; for (const o of some) o.visible = true;
+  ESPELHO.tEsp.value = espRT.texture; ESPELHO.uEsp.value = 1;
+}
+const espS = new THREE.Vector2();
 function setQuality(q, keep) {
-  quality = Math.max(0, Math.min(2, q)); slow = 0;
+  quality = Math.max(0, Math.min(3, q)); slow = 0;
   if (lights && lights.a) for (const s of [lights.a, lights.b, lights.canhao]) s.visible = quality > 0;      // no modo leve o programa só escurece o cenário, sem refletores
   if (keep) { try { localStorage.setItem(QCHAVE, 'a' + quality); } catch (_) { /* sem armazenamento */ } }
   if (!renderer) return;
-  post.setLevel(quality); renderer.shadowMap.enabled = quality > 0; if (lights) lights.a.castShadow = quality > 0;
-  scene.traverse((o) => { if (o.material && !Array.isArray(o.material)) o.material.needsUpdate = true; });
-  layoutSig = ''; arrange();
-  log('qualidade da imagem: ' + ['leve', 'média', 'alta'][quality]);
+  post.setLevel(quality, opcao('contato')); renderer.shadowMap.enabled = quality > 0; if (lights) { lights.a.castShadow = quality > 0; const s = lights.a.shadow, lado = quality === 3 ? 4096 : 2048; if (s.mapSize.x !== lado) { s.mapSize.set(lado, lado); if (s.map) { s.map.dispose(); s.map = null; } } }
+  afina(scene, quality); scene.traverse((o) => { if (o.material && !Array.isArray(o.material)) o.material.needsUpdate = true; });
+  layoutSig = ''; arrange(); afina(scene, quality);
+  log('qualidade da imagem: ' + ['leve', 'média', 'alta', 'ultra'][quality]);
 }
 debug.draw = (now) => draw(now); debug.passo = (now, dt) => viver(now, dt); debug.floor = () => floor; debug.animate = (now, dt) => { for (const p of people.values()) animate(p, now, dt, floor); };      // para testes: quadro a quadro, no relógio que eu quiser
 function loop(now) {
@@ -1551,7 +1576,7 @@ function mount(box, uiBox) {
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0;
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   scene = new THREE.Scene();
-  camera = new THREE.PerspectiveCamera(24, 1, 0.05, 40);
+  camera = new THREE.PerspectiveCamera(24, 1, 0.12, 40);
   backdrop = createBackdrop(renderer); scene.add(backdrop.mesh);
   post = createPost(renderer, scene, camera);
   // Luz. Um ambiente de estúdio fraco só para os reflexos de metal; uma luz principal morna, de frente e de cima,
@@ -1570,11 +1595,11 @@ function mount(box, uiBox) {
       vertexShader: 'varying vec2 vUv; varying float vF; void main() { vUv = uv; vec4 mv = modelViewMatrix * vec4(position, 1.0); vF = abs(dot(normalize(normalMatrix * normal), normalize(-mv.xyz))); gl_Position = projectionMatrix * mv; }',
       fragmentShader: 'uniform vec3 uCor; uniform float uA; varying vec2 vUv; varying float vF; void main() { float a = pow(vUv.y, 0.7) * smoothstep(0.0, 0.3, vUv.y) * pow(vF, 1.6) * uA; gl_FragColor = vec4(uCor * a, a); }' }));
     m.userData = { lado, i }; m.visible = false; m.frustumCulled = false; m.renderOrder = -1; scene.add(m); return m; });
-  debug.luz = () => lights; debug.painel = () => painel; lights = { hemi, key: sun, fill, rim, air, a: refletor(0xffdfb4, -2.2, 0.3), b: refletor(0xd6e4ff, 2.2, 0.3), canhao: refletor(0xfff1dc, 0.3, 0.085), fachos, k: 0, g: new THREE.Vector3(), q: new THREE.Vector3(), raio: 1 };
+  debug.cru = () => ({ THREE, renderer, scene, camera }); debug.luz = () => lights; debug.painel = () => painel; lights = { hemi, key: sun, fill, rim, air, a: refletor(0xffdfb4, -2.2, 0.3), b: refletor(0xd6e4ff, 2.2, 0.3), canhao: refletor(0xfff1dc, 0.3, 0.085), fachos, k: 0, g: new THREE.Vector3(), q: new THREE.Vector3(), raio: 1 };
   { const a = lights.a; a.castShadow = true; a.shadow.mapSize.set(2048, 2048); a.shadow.bias = -0.0004; a.shadow.normalBias = 0.018; a.shadow.radius = 5; a.shadow.camera.near = 1; a.map = cookies().janela; }
   neon = createNeon(); scene.add(neon.group);
-  studio = createStudio(); scene.add(studio.group);
-  posto = embarque(scene.environment); scene.add(posto.g); postoK = 0; barra = regua(reflexo); barra.g.visible = false; scene.add(barra.g);
+  studio = createStudio(); veste(studio.group, reflexo); veste(neon.group, reflexo); scene.add(studio.group);
+  posto = embarque(reflexo); scene.add(posto.g); postoK = 0; barra = regua(reflexo); barra.g.visible = false; scene.add(barra.g);
   caos = createCaos({ scene, studio: () => studio, props: () => props, neon: () => neon && neon.group, people: () => people, som: (k) => { if (api.onCaosSom) api.onCaosSom(k); }, treme: (ms, amp) => { shakeUntil = performance.now() + ms; shakeAmp = amp * 500 / ms; }, flash: (r, g, b, a) => flash.set(r, g, b, a), emote: (p, kind, amp, delay, dur, auto) => emote(p, kind, amp, delay, dur, auto),
     close: (p) => { if (directing() && !intro && !palco.on) { cut('close', p, null, performance.now(), 3500, { push: 0.2 }); shot.speaker = p; } }, encara: (p) => { if (directing() && !intro && !palco.on) { cut('olhos', p, null, performance.now(), 6500, { push: 0.3 }); shot.speaker = null; } } }); backdrop.mesh.visible = false;      // a sala cobre o fundo todo: a floresta não é mais desenhada
   motes = createMotes(); scene.add(motes.points);
@@ -1583,7 +1608,7 @@ function mount(box, uiBox) {
   loader = loader || new GLTFLoader();
   resizer = new ResizeObserver(() => arrange()); resizer.observe(host);
   lastDraw = startedAt = performance.now();
-  if (quality < 2) setQuality(quality);
+  setQuality(quality);
   raf = requestAnimationFrame(loop);
 }
 function unmount() {
@@ -1650,6 +1675,6 @@ const api = { abre, get abrindo() { return !!intro; }, canto, silaba, daSilaba, 
     const now = performance.now();
     if (directing() && !palco.on && shot && shot.subj !== p && shot.kind !== 'abertura' && now - shot.at > 2500) { const sp = shot.speaker; cut('close', p, null, now, Math.min(3200, EMO[kind].dur + 800), { move: 'push' }); shot.speaker = sp; }
   },
-  LOOKS, lookOf, cleanLook, makeLook, focus: (on) => { focusOn = !!on; }, debug, get quality() { return quality; }, setQuality: (q) => setQuality(q, true), slot, clockSlot, setProps, setShow, onShot: null, onAct: null, onPosto: null, onBarra: null, escolheQualidade, get qualidadeFixa() { return fixa ? String(quality) : ''; }, barra: { onde: (a) => ondeBarra(a), estado: (a, e) => { if (barra) barra.estado(a, e); }, foca: (a) => { if (barra) { barra.foca(a); if (state.inCall) dicaBarra(a); } }, get g() { return barra && barra.g; } }, posto: { onde: (act) => { let m = null; posto.g.traverse((o) => { if (o.userData.act === act) m = o; }); const r = host.getBoundingClientRect(); m.getWorldPosition(pv3).project(camera); return [r.left + (pv3.x + 1) / 2 * r.width, r.top + (1 - pv3.y) / 2 * r.height]; }, rect: () => (posto && noSaguao && renderer ? retangulo(posto.g, posto.placa, posto.meia[0], posto.meia[1]) : null), nome: (o) => { if (posto) Object.assign(posto.estado, o); }, foca: (a) => { if (posto) posto.foca(a); }, aperta: (a) => { if (posto) posto.aperta(a); }, erro: () => { if (posto) posto.estado.erro = performance.now() + 1400; } }, onCaosSom: null, get caosDebug() { return caos; }, caos: (tipo, id) => { if (caos) caos.sabota(tipo, id ? people.get(id) : null); }, quemFala: () => (floor && floor.online ? floor.id : ''), onLayout: null, onPalco: null, onPlateia: null, onQuality: null, dicas(ms) { for (const k in props) props[k].label.classList.add('guia'); setTimeout(() => { for (const k in props) props[k].label.classList.remove('guia'); }, ms); }, balao, tecla: () => { tecla = performance.now(); }, get palco() { return palco.on ? palco.mode : ''; }, get tvRect() { return tvRect; }, get termRect() { return termRect; }, get rola() { return state.rola; }, pause: () => { cancelAnimationFrame(raf); raf = 0; }, step: (now) => draw(now), get pose() { return mine; }, shot: (now) => { draw(now === undefined ? performance.now() : now); return canvas.toDataURL('image/jpeg', 0.88); }, CAST, mount, unmount, sync, merge, forget, onForget: null, shelf: shelfList, watch, unwatch, onPose: null, get mounted() { return !!renderer; }, get people() { return people; } };
+  LOOKS, lookOf, cleanLook, makeLook, focus: (on) => { focusOn = !!on; }, debug, get quality() { return quality; }, setQuality: (q) => setQuality(q, true), slot, clockSlot, setProps, setShow, onShot: null, onAct: null, onPosto: null, onBarra: null, escolheQualidade, escolheOpcao, get opcoes() { return opcoes; }, get qualidadeFixa() { return fixa ? String(quality) : ''; }, barra: { onde: (a) => ondeBarra(a), estado: (a, e) => { if (barra) barra.estado(a, e); }, foca: (a) => { if (barra) { barra.foca(a); if (state.inCall) dicaBarra(a); } }, get g() { return barra && barra.g; } }, posto: { onde: (act) => { let m = null; posto.g.traverse((o) => { if (o.userData.act === act) m = o; }); const r = host.getBoundingClientRect(); m.getWorldPosition(pv3).project(camera); return [r.left + (pv3.x + 1) / 2 * r.width, r.top + (1 - pv3.y) / 2 * r.height]; }, rect: () => (posto && noSaguao && renderer ? retangulo(posto.g, posto.placa, posto.meia[0], posto.meia[1]) : null), nome: (o) => { if (posto) Object.assign(posto.estado, o); }, foca: (a) => { if (posto) posto.foca(a); }, aperta: (a) => { if (posto) posto.aperta(a); }, erro: () => { if (posto) posto.estado.erro = performance.now() + 1400; } }, onCaosSom: null, get caosDebug() { return caos; }, caos: (tipo, id) => { if (caos) caos.sabota(tipo, id ? people.get(id) : null); }, quemFala: () => (floor && floor.online ? floor.id : ''), onLayout: null, onPalco: null, onPlateia: null, onQuality: null, dicas(ms) { for (const k in props) props[k].label.classList.add('guia'); setTimeout(() => { for (const k in props) props[k].label.classList.remove('guia'); }, ms); }, balao, tecla: () => { tecla = performance.now(); }, get palco() { return palco.on ? palco.mode : ''; }, get tvRect() { return tvRect; }, get termRect() { return termRect; }, get rola() { return state.rola; }, pause: () => { cancelAnimationFrame(raf); raf = 0; }, step: (now) => draw(now), get pose() { return mine; }, shot: (now) => { draw(now === undefined ? performance.now() : now); return canvas.toDataURL('image/jpeg', 0.88); }, CAST, mount, unmount, sync, merge, forget, onForget: null, shelf: shelfList, watch, unwatch, onPose: null, get mounted() { return !!renderer; }, get people() { return people; } };
 T.cena = api;
 window.dispatchEvent(new Event('brains-cena'));

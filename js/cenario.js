@@ -4,6 +4,7 @@
 // A hora do dia segue o relógio de quem assiste: névoa clara de dia, luz dourada ao entardecer, lua e vaga-lumes à noite.
 import * as THREE from '../vendor/three.module.js';
 import { EffectComposer } from '../vendor/jsm/postprocessing/EffectComposer.js';
+import { Pass, FullScreenQuad } from '../vendor/jsm/postprocessing/Pass.js';
 import { RenderPass } from '../vendor/jsm/postprocessing/RenderPass.js';
 import { ShaderPass } from '../vendor/jsm/postprocessing/ShaderPass.js';
 import { UnrealBloomPass } from '../vendor/jsm/postprocessing/UnrealBloomPass.js';
@@ -378,6 +379,40 @@ const FINISH = {
       gl_FragColor = vec4(max(col, 0.0) * uFade, 1.0);
     }`,
 };
+// Sombra de contato: onde duas peças se encostam a luz do ambiente entra menos. Sai da profundidade da imagem, em meia resolução,
+// com doze pontos em espiral por pixel e um desfoque que respeita as bordas.
+class Contato extends Pass {
+  constructor(camera) {
+    super(); this.camera = camera; const vs = 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }', prof = `
+      uniform sampler2D tProf; uniform vec2 uNF; uniform vec2 uTan; varying vec2 vUv;
+      float zv(vec2 u) { float d = texture2D(tProf, u).r; return uNF.x * uNF.y / (uNF.y - d * (uNF.y - uNF.x)); }
+      vec3 pv(vec2 u) { float z = zv(u); return vec3((u * 2. - 1.) * uTan * z, -z); }`;
+    this.rt = new THREE.WebGLRenderTarget(4, 4, { depthBuffer: false }); const comum = { tProf: { value: null }, uNF: { value: new THREE.Vector2() }, uTan: { value: new THREE.Vector2() } };
+    this.a = new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, uniforms: Object.assign({ uPx: { value: new THREE.Vector2() } }, comum), vertexShader: vs, fragmentShader: prof + `
+      uniform vec2 uPx;
+      void main() {
+        vec3 p = pv(vUv); if (-p.z > 12.) { gl_FragColor = vec4(1.); return; }
+        vec2 e = uPx; vec3 dx1 = pv(vUv + vec2(e.x, 0.)) - p, dx2 = p - pv(vUv - vec2(e.x, 0.)), dy1 = pv(vUv + vec2(0., e.y)) - p, dy2 = p - pv(vUv - vec2(0., e.y));
+        vec3 n = normalize(cross(abs(dx1.z) < abs(dx2.z) ? dx1 : dx2, abs(dy1.z) < abs(dy2.z) ? dy1 : dy2));
+        float g = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))) * 6.2832, s = 0.; const float R = .13; vec2 r = R / (-p.z * uTan) * .5;
+        for (int i = 0; i < 12; i++) { float k = (float(i) + .5) / 12., an = g + float(i) * 2.39996; vec3 v = pv(vUv + vec2(cos(an), sin(an)) * r * k) - p; float l = length(v) + 1e-4; s += max(0., dot(v, n) / l - .12) * smoothstep(R, R * .25, l); }
+        gl_FragColor = vec4(vec3(clamp(1. - s / 12. * 2.3, 0., 1.)), 1.);
+      }` });
+    this.b = new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, uniforms: Object.assign({ tDiffuse: { value: null }, tAo: { value: null }, uPx: { value: new THREE.Vector2() } }, comum), vertexShader: vs, fragmentShader: prof + `
+      uniform sampler2D tDiffuse, tAo; uniform vec2 uPx;
+      void main() {
+        float z = zv(vUv), s = 0., w = 0.; for (int y = -1; y <= 2; y++) for (int x = -1; x <= 2; x++) { vec2 u = vUv + (vec2(float(x), float(y)) - .5) * uPx; float p = max(1e-3, 1. - abs(zv(u) - z) * 28.); s += texture2D(tAo, u).r * p; w += p; }
+        vec4 c = texture2D(tDiffuse, vUv); float a = mix(1., s / w, .85), l = dot(c.rgb, vec3(.2126, .7152, .0722)); a = mix(a, 1., smoothstep(.55, 1.6, l));      // o que tem luz própria não escurece
+        gl_FragColor = vec4(c.rgb * mix(vec3(1.), vec3(a, pow(a, .97), pow(a, .93)), 1.), c.a);
+      }` }); this.fa = new FullScreenQuad(this.a); this.fb = new FullScreenQuad(this.b);
+  }
+  setSize(w, h) { this.rt.setSize(Math.ceil(w / 2), Math.ceil(h / 2)); this.a.uniforms.uPx.value.set(2 / w, 2 / h); this.b.uniforms.uPx.value.set(2 / w, 2 / h); }
+  render(r, write, read) {
+    const c = this.camera, t = Math.tan(c.fov * Math.PI / 360) / (c.zoom || 1), u = this.a.uniforms; u.uNF.value.set(c.near, c.far); u.uTan.value.set(t * c.aspect, t); u.tProf.value = read.depthTexture; this.b.uniforms.tDiffuse.value = read.texture; this.b.uniforms.tAo.value = this.rt.texture;
+    r.setRenderTarget(this.rt); this.fa.render(r); r.setRenderTarget(this.renderToScreen ? null : write); this.fb.render(r);
+  }
+  dispose() { this.rt.dispose(); this.a.dispose(); this.b.dispose(); this.fa.dispose(); this.fb.dispose(); }
+}
 // O que o latão, o esmalte e o vidro refletem: uma sala escura com a janela, duas luminárias compridas no teto e lâmpadas
 // quentes. Metal só parece metal quando o reflexo tem claro e escuro; uma sala branca por igual vira tinta amarela.
 export function criaReflexo(renderer) {
@@ -391,15 +426,15 @@ export function criaReflexo(renderer) {
 }
 export function createPost(renderer, scene, camera) {
   const size = renderer.getDrawingBufferSize(new THREE.Vector2());
-  const make = (samples) => new THREE.WebGLRenderTarget(size.x, size.y, { type: THREE.HalfFloatType, samples });
-  let composer = null, bloom = null, finish = null, level = -1;
-  // nível 2: tudo; 1: suavização menor; 0: sem acabamento nem suavização (é o nível das máquinas fracas)
+  const make = (samples, prof) => { const t = new THREE.WebGLRenderTarget(size.x, size.y, { type: THREE.HalfFloatType, samples }); if (prof) t.depthTexture = new THREE.DepthTexture(size.x, size.y, THREE.UnsignedIntType); return t; };
+  let composer = null, bloom = null, finish = null, level = -1, contato = false;
+  // nível 3 e 2: suavização cheia (a sombra de contato é opção à parte); 1: suavização menor; 0: sem acabamento nem suavização (é o nível das máquinas fracas)
   function build(q) {
     if (composer) { composer.dispose(); composer = null; }
     level = q;
     if (q === 0) return;
-    composer = new EffectComposer(renderer, make(q === 2 ? 4 : 2));
-    composer.addPass(new RenderPass(scene, camera));
+    composer = new EffectComposer(renderer, make(q >= 2 ? 4 : 2, contato));
+    composer.addPass(new RenderPass(scene, camera)); if (contato) composer.addPass(new Contato(camera));
     bloom = new UnrealBloomPass(new THREE.Vector2(size.x / 2, size.y / 2), 0.5, 0.7, 1.0); composer.addPass(bloom);
     // teto na entrada do brilho: um reflexo de um pixel no vidro pode valer milhares e, borrado, virava um clarão na tela toda
     bloom.materialHighPassFilter.fragmentShader = bloom.materialHighPassFilter.fragmentShader.replace('65504.0', '4.0');
@@ -408,7 +443,7 @@ export function createPost(renderer, scene, camera) {
   }
   build(2);
   return {
-    get level() { return level; }, setLevel: build,
+    get level() { return level; }, setLevel(q, c = false) { contato = c && q > 0; build(q); }, get contato() { return contato; },
     get finish() { return finish; }, get bloom() { return bloom; },
     setSize(w, h, ratio) { size.set(Math.round(w * ratio), Math.round(h * ratio)); if (composer) { composer.setPixelRatio(ratio); composer.setSize(w, h); } },
     render(now) { if (!composer) return renderer.render(scene, camera); finish.uniforms.uTime.value = now / 1000; composer.render(); },
@@ -555,7 +590,7 @@ export function createNeon() {
       let flick = d > 0 && d < 900 ? (Math.sin(d / 23) > 0.2 && d < 260) || (d > 520 && d < 600) ? 0.25 : 1 : 1;
       if (age < 1700) flick = age < 500 ? 0 : (age < 620 || (age > 800 && age < 860) || (age > 1050 && age < 1160) || age > 1400) ? 1 : 0.06;      // liga piscando
       level += (power * flick - level) * 0.5;
-      mat.color.setScalar(1.55 * level * (0.97 + 0.03 * Math.sin(now / 37))); light.intensity = 1.3 * level;
+      mat.color.setScalar(1.55 * level * (0.99 + 0.01 * Math.sin(now / 900))); light.intensity = 1.3 * level;
     },
   };
 }

@@ -43,7 +43,9 @@ A imagem se ajusta sozinha à máquina: se os quadros por segundo caem, a cena r
 
 O painel da mesa (`js/painel.js`) é uma casca curva única, com cordões de latão, vidros abaulados e as teclas da chamada embutidas. O metal e o esmalte refletem uma salinha escura só deles (`criaReflexo`, em `js/cenario.js`): com a sala clara genérica, o latão parecia tinta amarela.
 
-Ao publicar uma mudança, troque o valor `brains-0.50.1` no `index.html` e no `version.json` (e o `?v=` do `cenario.js` dentro de `js/cena.js`) para os navegadores buscarem os arquivos novos.
+Materiais e imagem: `js/materia.js` traz a nogueira (veio, poros e verniz) e o desgaste (marcas de dedo e riscos no brilho de metais, lacas e esmaltes), com três texturas pequenas em `texturas/`, geradas por programa. A cidade e os carros (`cidade/dia.webp`, `cidade/carros.webp`) são renders do Blender/Cycles feitos para este app; o fundo tem desfoque de lente. Em **Configurações > Imagem da sala** há quatro níveis (Leve, Média, Alta e Ultra) e duas opções à parte: a sombra de contato (`Contato`, em `js/cenario.js`; automática a partir da Alta) e o reflexo dos potes no balcão (`espelha`, em `js/cena.js`; automático só na Ultra, porque desenha a sala duas vezes). No Leve ficam desligados o verniz, o desgaste e o desfoque.
+
+Ao publicar uma mudança, troque o valor `brains-0.51.0` no `index.html` e no `version.json` (e o `?v=` do `cenario.js` dentro de `js/cena.js`) para os navegadores buscarem os arquivos novos.
 
 ## Créditos e licenças
 
