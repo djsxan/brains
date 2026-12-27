@@ -6,14 +6,14 @@ import * as THREE from '../vendor/three.module.js';
 import { GLTFLoader } from '../vendor/jsm/loaders/GLTFLoader.js';
 import { RoundedBoxGeometry } from '../vendor/jsm/geometries/RoundedBoxGeometry.js';
 import { RoomEnvironment } from '../vendor/jsm/environments/RoomEnvironment.js';
-import { createBackdrop, createPost, criaReflexo, jarKit, createNeon, createVines, createMotes, LOOKS, parseLook, makeLook, buildExtras, weatherAt, createLamp, createXmas } from './cenario.js?v=0.50.0';
-import { createStudio } from './estudio.js?v=0.50.0';
-import { balcao, encosto, embarque, regua } from './mobilia.js?v=0.50.0';
-import { painel as criaPainel } from './painel.js?v=0.50.0';
-import { createCaos } from './caos.js?v=0.50.0';
-import * as objetos from './objetos.js?v=0.50.0';
-import { USED, U, talhar, ouvir, calada, articular, Camera, daCamera, CAM, EMO, H, LIMITE, emotar as emote, sentir, molas, Mola, JEITO, silaba, daSilaba } from './rosto.js?v=0.50.0';
-import { canto } from './canto.js?v=0.50.0';
+import { createBackdrop, createPost, criaReflexo, jarKit, createNeon, createVines, createMotes, LOOKS, parseLook, makeLook, buildExtras, weatherAt, createLamp, createXmas } from './cenario.js?v=0.50.1';
+import { createStudio } from './estudio.js?v=0.50.1';
+import { balcao, embarque, regua } from './mobilia.js?v=0.50.1';
+import { painel as criaPainel } from './painel.js?v=0.50.1';
+import { createCaos } from './caos.js?v=0.50.1';
+import * as objetos from './objetos.js?v=0.50.1';
+import { USED, U, talhar, ouvir, calada, articular, Camera, daCamera, CAM, EMO, H, LIMITE, emotar as emote, sentir, molas, Mola, JEITO, silaba, daSilaba } from './rosto.js?v=0.50.1';
+import { canto } from './canto.js?v=0.50.1';
 
 const T = (window.Telepatia = window.Telepatia || {});
 const log = (text) => { if (T.log) T.log('cena', text); };
@@ -239,7 +239,7 @@ function loadModel(id) {
   if (!CAST[id]) id = 'capita';
   if (!models.has(id)) {
     models.set(id, new Promise((resolve, reject) => {
-      loader.load('avatars/' + id + '.glb?v=0.50.0', (gltf) => resolve(measureHead(gltf.scene)), undefined, () => { models.delete(id); reject(new Error('não carregou ' + id)); });
+      loader.load('avatars/' + id + '.glb?v=0.50.1', (gltf) => resolve(measureHead(gltf.scene)), undefined, () => { models.delete(id); reject(new Error('não carregou ' + id)); });
     }));
   }
   return models.get(id);
@@ -614,8 +614,8 @@ function arrange() {
       { const b = balcao(wideRow, scene.environment, 0.9); b.position.set(0, tvPe, 0); scene.add(b); moveis.push(b); }
     }
     else if (!state.big) for (let r = 0; r < rows; r++) {      // a última fileira fica no balcão; as de cima, em degraus atrás dele
-      const y = top - r * rowH - 0.585, ultima = r === rows - 1, nr = ultima ? n - r * cols : cols, lb = ultima ? wideRow : nr * DX + 0.26, b = balcao(lb, scene.environment, ultima ? (tall2 ? 3.4 : 1.7) : 0), e = encosto(nr * DX + 0.3, 0.52, scene.environment);
-      b.position.set(0, y, 0); e.position.set(0, y, -0.29); scene.add(b, e); moveis.push(b, e);
+      const y = top - r * rowH - 0.585, ultima = r === rows - 1, nr = ultima ? n - r * cols : cols, lb = ultima ? wideRow : nr * DX + 0.26, b = balcao(lb, scene.environment, ultima ? (tall2 ? 3.4 : 1.7) : 0);
+      b.position.set(0, y, 0); scene.add(b); moveis.push(b);
       if (!ultima) for (const s of [-1, 1]) put(new THREE.CylinderGeometry(0.012, 0.012, rowH, 14), brass(), s * (lb / 2 - 0.02), y - rowH / 2 - 0.03, -0.3, true);
     }
     else for (let r = 0; r < rows; r++) {

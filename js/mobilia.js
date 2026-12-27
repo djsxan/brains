@@ -1,4 +1,4 @@
-// Mobília do cenário principal: o balcão com o encosto, o posto de embarque (os botões de entrar) e a régua da chamada.
+// Mobília do cenário principal: o balcão, o posto de embarque (os botões de entrar) e a régua da chamada.
 import * as THREE from '../vendor/three.module.js';
 import { RoundedBoxGeometry } from '../vendor/jsm/geometries/RoundedBoxGeometry.js';
 
@@ -148,18 +148,12 @@ export function regua(env) {
 
 // ---------- balcão ----------
 // Os potes ficam direto no balcão: tampo de madeira com filete de latão e frente canelada, com uma fita de luz escondida
-// embaixo da borda. Atrás deles, um encosto baixo azul-petróleo separa os rostos da cidade.
+// embaixo da borda.
 function gomos(g, L, alto, mat, passo, fundo, y, z) { const n = Math.max(2, Math.round(L / passo)), im = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.5, 0.5, 1, 14, 1, true, -Math.PI / 2, Math.PI), mat, n), m4 = new THREE.Matrix4(); for (let i = 0; i < n; i++) im.setMatrixAt(i, m4.makeScale(L / n, alto, fundo).setPosition((i - (n - 1) / 2) * L / n, y, z)); im.receiveShadow = true; im.frustumCulled = false; g.add(im); return im; }
 export function balcao(larg, env, alto) {
   const M = materiais(env), g = new THREE.Group(), poe = (geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = m.receiveShadow = true; g.add(m); return m; };
   poe(new RoundedBoxGeometry(larg + 0.1, 0.034, 0.72, 3, 0.014), M.palco, 0, -0.017, -0.04); poe(new RoundedBoxGeometry(larg + 0.11, 0.01, 0.73, 2, 0.004), M.ouro, 0, -0.039, -0.04);
   if (alto) { fita(M); poe(new THREE.BoxGeometry(larg - 0.02, alto, 0.05), M.palco, 0, -0.044 - alto / 2, 0.2); gomos(g, larg - 0.04, alto, M.saia, 0.066, 0.034, -0.044 - alto / 2, 0.226); }
-  return g;
-}
-export function encosto(larg, alto, env) {
-  const M = materiais(env), g = new THREE.Group(), petroleo = M.petroleo || (M.petroleo = new THREE.MeshStandardMaterial({ color: 0x1d4b55, roughness: 0.6, metalness: 0.1, envMap: env, envMapIntensity: 0.25 }));
-  for (const [w, h, z] of [[larg, alto * 0.86, -0.004], [larg * 0.72, alto, -0.012]]) { const b = new THREE.Mesh(new RoundedBoxGeometry(w + 0.03, h + 0.03, 0.03, 4, 0.014), M.ouro); b.position.set(0, h / 2, z - 0.02); b.castShadow = true; g.add(b); const f = new THREE.Mesh(new RoundedBoxGeometry(w, h, 0.03, 4, 0.014), petroleo); f.position.set(0, h / 2, z - 0.012); f.receiveShadow = true; g.add(f); }
-  gomos(g, larg * 0.72 - 0.02, alto - 0.02, petroleo, 0.062, 0.03, alto / 2, 0); for (const s of [-1, 1]) { const w = larg * 0.14 - 0.012, x = s * (larg * 0.43 + 0.001), t = new THREE.Group(); t.position.x = x; g.add(t); gomos(t, w, alto * 0.86 - 0.02, petroleo, 0.062, 0.03, alto * 0.43, 0.006); }
   return g;
 }
 function fita(M) {

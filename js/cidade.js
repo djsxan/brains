@@ -26,9 +26,13 @@ export function criaCidade() {
 uniform sampler2D tDia; uniform vec3 uAlto, uBaixo, uSol; uniform float uPronta, uForca; uniform vec2 uPar; varying vec2 vU;
 void main() {
   vec2 u = uCorte.xy + vU * uCorte.zw, d0 = texture2D(tDados, u).rg; u += uPar * (1. - d0.r) * .5;
-  vec4 dia = texture2D(tDia, u, 1.3); float d = dist(u), z = mix(${Z0.toFixed(1)}, ${Z1.toFixed(1)}, texture2D(tDados, u).g), a = dia.a * uPronta;
+  vec4 dia = texture2D(tDia, u, 1.3); 
+  // a distância tem metade do detalhe da imagem: a média em volta tira o serrilhado das pontes e torres na neblina
+  vec2 e = vec2(1.6 / 1280., 1.6 / 535.); float dr = texture2D(tDados, u).r * .2 + (texture2D(tDados, u + e * vec2(.5, 1.)).r + texture2D(tDados, u + e * vec2(-1., .5)).r + texture2D(tDados, u + e * vec2(-.5, -1.)).r + texture2D(tDados, u + e * vec2(1., -.5)).r) * .2;
+  float d = ${Y0.toFixed(1)} * pow(${(Y1 / Y0).toFixed(4)}, dr), z = mix(${Z0.toFixed(1)}, ${Z1.toFixed(1)}, texture2D(tDados, u).g), a = dia.a * uPronta;
   float nuvem = ruido(vec2(u.x * 4. + uT * .004, u.y * 11.)) * .6 + ruido(vec2(u.x * 11. - uT * .006, u.y * 26.)) * .4;
   vec3 ceu = mix(uBaixo, uAlto, pow(clamp((u.y - .30) / .75, 0., 1.), .8)); ceu = mix(ceu, uBaixo * 1.12, smoothstep(.45, .85, nuvem) * .45);
+  ceu = mix(uNevoa, ceu, smoothstep(.30, .42, u.y));      // embaixo do horizonte não há céu: é o fim da avenida, na neblina
   vec3 c = dia.rgb * uSol; c = mix(c, vec3(dot(c, vec3(.3, .55, .15))), .12); c = mix(c, uNevoa, nevoa(d, z, u)); c = mix(ceu, c, a) * uForca;
   gl_FragColor = vec4(c, 1.);
   #include <colorspace_fragment>
@@ -76,7 +80,7 @@ void main() {
     g,
     medida(larg, alto) {
       W = larg; H = alto; quadro.scale.set(W, H, 1); carros.scale.set(W, H, 1);
-      // cobre a janela inteira sem esticar; o ponto de fuga fica no meio, atrás do sofá
+      // cobre a janela inteira sem esticar; o ponto de fuga fica no meio, atrás dos potes
       const q = W / H; let cw = 0.985, ch = cw * ASP / q; if (ch > 0.985) { ch = 0.985; cw = ch * q / ASP; } U.uCorte.value.set((1 - cw) / 2, Math.max(0.0075, Math.min(0.9925 - ch, 0.42 - ch * 0.42)), cw, ch);
     },
     // hora: 0 a 24; forca: 1 normal, menos quando o programa pede o fundo mais escuro

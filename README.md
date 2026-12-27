@@ -21,7 +21,7 @@ Quem sai continua na prateleira, dormindo. O pote junta poeira depois de 3 dias 
 - `js/presence.js`: quem está na chamada e quem está falando, para a prateleira aparecer também na tela de entrada.
 - `js/cena.js`: a cena. Potes, cabeças (a boca vem do som de cada pessoa, medido no próprio aparelho), objetos da bancada, arrumação das prateleiras, o diretor de cortes do programa e a leitura do rosto pela câmera (MediaPipe Face Landmarker).
 - Expressões (`js/rosto.js`): as formas seguem as combinações do FACS (raiva com o olho arregalado sob a sobrancelha baixa, medo com a sobrancelha erguida e franzida, tristeza com as sobrancelhas juntas); o sorriso espontâneo abre em cerca de meio segundo e desmancha devagar; reação involuntária sai simétrica e a de propósito, torta; antes de arregalar o olho pisca. Piscadas: mais frequentes em conversa, nas deixas de quem fala, junto das grandes mudanças de olhar, e lentas com aceno em fala comprida.
-- `js/mobilia.js`: o balcão com frente canelada, o encosto atrás dos potes e o posto de embarque: fora da chamada, os botões de entrar, trocar de cabeça e camarim e o nome são pílulas de vidro penduradas na estante dos ausentes, com letras em relevo. O HTML correspondente continua, invisível, para teclado e leitor de tela.
+- `js/mobilia.js`: o balcão com frente canelada e o posto de embarque: fora da chamada, os botões de entrar, trocar de cabeça e camarim e o nome são pílulas de vidro penduradas na estante dos ausentes, com letras em relevo. O HTML correspondente continua, invisível, para teclado e leitor de tela.
 - `js/caos.js`: o modo caos do programa (opcional, ligado na mesa de som). O cenário quebra e se conserta, a direção erra de propósito, há interrupções sem explicação, imagem de fita e sabotagens que o anfitrião dispara. As interrupções saem do relógio, para todos verem a mesma coisa.
 - `js/painel.js`: o painel de comando na frente do balcão. No centro, o mostrador do programa (relógio de verdade, botão vermelho, dez raios que são as teclas de efeito e um anel que segue a voz); dos lados, arquivos, chat, tela e música. Tem três formatos: sala deitada, tela em pé e um baixo para quando a TV toma o meio. Os objetos de `objetos.js` continuam para o chat ampliado e a TV grande.
 - `js/mobilia.js` (`regua`): a régua de comando da chamada, com as minhas teclas (microfone, som, câmera, caretas, camarim, sair) em 3D. Os botões em HTML continuam no documento para teclado e leitor de tela, e reaparecem se a régua sair de vista e durante o programa.
@@ -43,7 +43,7 @@ A imagem se ajusta sozinha à máquina: se os quadros por segundo caem, a cena r
 
 O painel da mesa (`js/painel.js`) é uma casca curva única, com cordões de latão, vidros abaulados e as teclas da chamada embutidas. O metal e o esmalte refletem uma salinha escura só deles (`criaReflexo`, em `js/cenario.js`): com a sala clara genérica, o latão parecia tinta amarela.
 
-Ao publicar uma mudança, troque o valor `brains-0.50.0` no `index.html` e no `version.json` (e o `?v=` do `cenario.js` dentro de `js/cena.js`) para os navegadores buscarem os arquivos novos.
+Ao publicar uma mudança, troque o valor `brains-0.50.1` no `index.html` e no `version.json` (e o `?v=` do `cenario.js` dentro de `js/cena.js`) para os navegadores buscarem os arquivos novos.
 
 ## Créditos e licenças
 
