@@ -6,13 +6,13 @@ import * as THREE from '../vendor/three.module.js';
 import { GLTFLoader } from '../vendor/jsm/loaders/GLTFLoader.js';
 import { RoundedBoxGeometry } from '../vendor/jsm/geometries/RoundedBoxGeometry.js';
 import { RoomEnvironment } from '../vendor/jsm/environments/RoomEnvironment.js';
-import { createBackdrop, createPost, jarKit, createNeon, createVines, createMotes, LOOKS, parseLook, makeLook, buildExtras, weatherAt, createLamp, createXmas } from './cenario.js?v=0.47.0';
-import { createStudio } from './estudio.js?v=0.47.0';
-import { sofa, praticavel, embarque, regua } from './mobilia.js?v=0.47.0';
-import { createCaos } from './caos.js?v=0.47.0';
-import * as objetos from './objetos.js?v=0.47.0';
-import { USED, U, talhar, ouvir, calada, articular, Camera, daCamera, CAM, EMO, H, LIMITE, emotar as emote, sentir, molas, Mola, JEITO, silaba, daSilaba } from './rosto.js?v=0.47.0';
-import { canto } from './canto.js?v=0.47.0';
+import { createBackdrop, createPost, jarKit, createNeon, createVines, createMotes, LOOKS, parseLook, makeLook, buildExtras, weatherAt, createLamp, createXmas } from './cenario.js?v=0.47.1';
+import { createStudio } from './estudio.js?v=0.47.1';
+import { sofa, praticavel, embarque, regua } from './mobilia.js?v=0.47.1';
+import { createCaos } from './caos.js?v=0.47.1';
+import * as objetos from './objetos.js?v=0.47.1';
+import { USED, U, talhar, ouvir, calada, articular, Camera, daCamera, CAM, EMO, H, LIMITE, emotar as emote, sentir, molas, Mola, JEITO, silaba, daSilaba } from './rosto.js?v=0.47.1';
+import { canto } from './canto.js?v=0.47.1';
 
 const T = (window.Telepatia = window.Telepatia || {});
 const log = (text) => { if (T.log) T.log('cena', text); };
@@ -237,7 +237,7 @@ function loadModel(id) {
   if (!CAST[id]) id = 'capita';
   if (!models.has(id)) {
     models.set(id, new Promise((resolve, reject) => {
-      loader.load('avatars/' + id + '.glb?v=0.47.0', (gltf) => resolve(measureHead(gltf.scene)), undefined, () => { models.delete(id); reject(new Error('não carregou ' + id)); });
+      loader.load('avatars/' + id + '.glb?v=0.47.1', (gltf) => resolve(measureHead(gltf.scene)), undefined, () => { models.delete(id); reject(new Error('não carregou ' + id)); });
     }));
   }
   return models.get(id);
@@ -1514,11 +1514,17 @@ function desenhar(now, dt, t, kit) {
 // Qualidade: 2 é tudo ligado; 1 tira a suavização e desenha o fundo com metade da frequência; 0 tira brilho e sombras.
 // Se a máquina não dá conta (menos de uns 20 quadros por segundo por alguns segundos), desce um nível sozinha e lembra disso.
 let quality = 2, slow = 0, lastRaf = 0, startedAt = 0;
-try { const q = localStorage.getItem('brains-qualidade'); if (q === '0' || q === '1') quality = Number(q); else if (q === null && window.matchMedia && window.matchMedia('(pointer: coarse)').matches) quality = 1; } catch (_) { /* sem armazenamento */ }      // celular começa no nível médio
+// guardado: '0', '1' ou '2' é escolha da pessoa e não muda sozinha; 'a0' ou 'a1' foi o automático que baixou
+const QCHAVE = 'brains-cena-q'; let fixa = false;
+try { const q = localStorage.getItem(QCHAVE); fixa = /^[012]$/.test(q || ''); if (/^a?[012]$/.test(q || '')) quality = Number(q.slice(-1)); else if (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) quality = 1; } catch (_) { /* sem armazenamento */ }      // celular começa no nível médio
+function escolheQualidade(v) {
+  fixa = v !== ''; try { if (fixa) localStorage.setItem(QCHAVE, v); else localStorage.removeItem(QCHAVE); } catch (_) { /* sem armazenamento */ }
+  startedAt = Math.min(startedAt, performance.now() - 2000); setQuality(fixa ? Number(v) : window.matchMedia && window.matchMedia('(pointer: coarse)').matches ? 1 : 2);
+}
 function setQuality(q, keep) {
   quality = Math.max(0, Math.min(2, q)); slow = 0;
   if (lights && lights.a) for (const s of [lights.a, lights.b, lights.canhao]) s.visible = quality > 0;      // no modo leve o programa só escurece o cenário, sem refletores
-  if (keep) { try { localStorage.setItem('brains-qualidade', String(quality)); } catch (_) { /* sem armazenamento */ } }
+  if (keep) { try { localStorage.setItem(QCHAVE, 'a' + quality); } catch (_) { /* sem armazenamento */ } }
   if (!renderer) return;
   post.setLevel(quality); renderer.shadowMap.enabled = quality > 0; if (lights) lights.a.castShadow = quality > 0;
   scene.traverse((o) => { if (o.material && !Array.isArray(o.material)) o.material.needsUpdate = true; });
@@ -1529,7 +1535,7 @@ debug.draw = (now) => draw(now); debug.passo = (now, dt) => viver(now, dt); debu
 function loop(now) {
   raf = requestAnimationFrame(loop);
   const gap = now - lastRaf; lastRaf = now;
-  if (!document.hidden && gap < 1000 && now - startedAt > 9000 && quality > 0) { slow = gap > 38 ? slow + gap : Math.max(0, slow - gap * 2); if (slow > 5000) { setQuality(quality - 1, true); if (api.onQuality) api.onQuality(quality); } }      // abaixo de uns 26 quadros por segundo durante cinco segundos: tira efeitos sozinho
+  if (!document.hidden && gap < 1000 && now - startedAt > 9000 && quality > 0 && !fixa) { slow = gap > 38 ? slow + gap : Math.max(0, slow - gap * 2); if (slow > 5000) { setQuality(quality - 1, true); if (api.onQuality) api.onQuality(quality); } }      // abaixo de uns 26 quadros por segundo durante cinco segundos: tira efeitos sozinho
   if (now - lastDraw < 30) return;                      // no máximo uns 30 quadros por segundo
   try { draw(now); } catch (err) { if (!loop.warned) { loop.warned = true; log('quadro falhou: ' + err.message); } }
 }
@@ -1654,6 +1660,6 @@ const api = { abre, get abrindo() { return !!intro; }, canto, silaba, daSilaba, 
     const now = performance.now();
     if (directing() && !palco.on && shot && shot.subj !== p && shot.kind !== 'abertura' && now - shot.at > 2500) { const sp = shot.speaker; cut('close', p, null, now, Math.min(3200, EMO[kind].dur + 800), { move: 'push' }); shot.speaker = sp; }
   },
-  LOOKS, lookOf, cleanLook, makeLook, focus: (on) => { focusOn = !!on; }, debug, get quality() { return quality; }, setQuality: (q) => setQuality(q, true), slot, clockSlot, setProps, setShow, onShot: null, onAct: null, onPosto: null, onBarra: null, barra: { onde: (a) => ondeBarra(a), estado: (a, e) => { if (barra) barra.estado(a, e); }, foca: (a) => { if (barra) { barra.foca(a); if (state.inCall) dicaBarra(a); } }, get g() { return barra && barra.g; } }, posto: { onde: (act) => { let m = null; posto.g.traverse((o) => { if (o.userData.act === act) m = o; }); const r = host.getBoundingClientRect(); m.getWorldPosition(pv3).project(camera); return [r.left + (pv3.x + 1) / 2 * r.width, r.top + (1 - pv3.y) / 2 * r.height]; }, rect: () => (posto && noSaguao && renderer ? retangulo(posto.g, posto.placa, posto.meia[0], posto.meia[1]) : null), nome: (o) => { if (posto) Object.assign(posto.estado, o); }, foca: (a) => { if (posto) posto.foca(a); }, aperta: (a) => { if (posto) posto.aperta(a); }, erro: () => { if (posto) posto.estado.erro = performance.now() + 1400; } }, onCaosSom: null, get caosDebug() { return caos; }, caos: (tipo, id) => { if (caos) caos.sabota(tipo, id ? people.get(id) : null); }, quemFala: () => (floor && floor.online ? floor.id : ''), onLayout: null, onPalco: null, onPlateia: null, onQuality: null, dicas(ms) { for (const k in props) props[k].label.classList.add('guia'); setTimeout(() => { for (const k in props) props[k].label.classList.remove('guia'); }, ms); }, balao, tecla: () => { tecla = performance.now(); }, get palco() { return palco.on ? palco.mode : ''; }, get tvRect() { return tvRect; }, get termRect() { return termRect; }, get rola() { return state.rola; }, pause: () => { cancelAnimationFrame(raf); raf = 0; }, step: (now) => draw(now), get pose() { return mine; }, shot: (now) => { draw(now === undefined ? performance.now() : now); return canvas.toDataURL('image/jpeg', 0.88); }, CAST, mount, unmount, sync, merge, forget, onForget: null, shelf: shelfList, watch, unwatch, onPose: null, get mounted() { return !!renderer; }, get people() { return people; } };
+  LOOKS, lookOf, cleanLook, makeLook, focus: (on) => { focusOn = !!on; }, debug, get quality() { return quality; }, setQuality: (q) => setQuality(q, true), slot, clockSlot, setProps, setShow, onShot: null, onAct: null, onPosto: null, onBarra: null, escolheQualidade, get qualidadeFixa() { return fixa ? String(quality) : ''; }, barra: { onde: (a) => ondeBarra(a), estado: (a, e) => { if (barra) barra.estado(a, e); }, foca: (a) => { if (barra) { barra.foca(a); if (state.inCall) dicaBarra(a); } }, get g() { return barra && barra.g; } }, posto: { onde: (act) => { let m = null; posto.g.traverse((o) => { if (o.userData.act === act) m = o; }); const r = host.getBoundingClientRect(); m.getWorldPosition(pv3).project(camera); return [r.left + (pv3.x + 1) / 2 * r.width, r.top + (1 - pv3.y) / 2 * r.height]; }, rect: () => (posto && noSaguao && renderer ? retangulo(posto.g, posto.placa, posto.meia[0], posto.meia[1]) : null), nome: (o) => { if (posto) Object.assign(posto.estado, o); }, foca: (a) => { if (posto) posto.foca(a); }, aperta: (a) => { if (posto) posto.aperta(a); }, erro: () => { if (posto) posto.estado.erro = performance.now() + 1400; } }, onCaosSom: null, get caosDebug() { return caos; }, caos: (tipo, id) => { if (caos) caos.sabota(tipo, id ? people.get(id) : null); }, quemFala: () => (floor && floor.online ? floor.id : ''), onLayout: null, onPalco: null, onPlateia: null, onQuality: null, dicas(ms) { for (const k in props) props[k].label.classList.add('guia'); setTimeout(() => { for (const k in props) props[k].label.classList.remove('guia'); }, ms); }, balao, tecla: () => { tecla = performance.now(); }, get palco() { return palco.on ? palco.mode : ''; }, get tvRect() { return tvRect; }, get termRect() { return termRect; }, get rola() { return state.rola; }, pause: () => { cancelAnimationFrame(raf); raf = 0; }, step: (now) => draw(now), get pose() { return mine; }, shot: (now) => { draw(now === undefined ? performance.now() : now); return canvas.toDataURL('image/jpeg', 0.88); }, CAST, mount, unmount, sync, merge, forget, onForget: null, shelf: shelfList, watch, unwatch, onPose: null, get mounted() { return !!renderer; }, get people() { return people; } };
 T.cena = api;
 window.dispatchEvent(new Event('brains-cena'));
