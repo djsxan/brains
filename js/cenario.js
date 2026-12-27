@@ -520,6 +520,9 @@ export function createNeon() {
   const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
   const group = new THREE.Group(), mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false });
   const sign = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 1.2 * 300 / 1024), mat); group.add(sign);
+  // chapa escura de cantos redondos atrás do tubo: a cidade é clara e o neon precisa de fundo para acender
+  const pilula = (w, h) => { const s = new THREE.Shape(), r = h / 2, m = w / 2 - r; s.moveTo(-m, -r); s.lineTo(m, -r); s.absarc(m, 0, r, -Math.PI / 2, Math.PI / 2, false); s.lineTo(-m, r); s.absarc(-m, 0, r, Math.PI / 2, Math.PI * 1.5, false); return new THREE.ExtrudeGeometry(s, { depth: 0.012, bevelEnabled: true, bevelSize: 0.004, bevelThickness: 0.004, bevelSegments: 2, curveSegments: 28 }); };
+  const chapa = new THREE.Mesh(pilula(1.08, 0.29), new THREE.MeshStandardMaterial({ color: 0x1b1014, metalness: 0.2, roughness: 0.7 })), aro = new THREE.Mesh(pilula(1.105, 0.315), new THREE.MeshStandardMaterial({ color: 0x8f6e38, metalness: 1, roughness: 0.5 })); chapa.position.z = -0.026; aro.position.z = -0.036; chapa.castShadow = true; group.add(aro, chapa);
   const rod = new THREE.MeshStandardMaterial({ color: 0x10100f, metalness: 0.8, roughness: 0.4 });
   // as hastes saem de baixo do letreiro e vão presas na travessa da janela, lá atrás
   const hastes = [], cima = new THREE.Vector3(0, 1, 0), dir = new THREE.Vector3();

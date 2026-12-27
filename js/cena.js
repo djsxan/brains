@@ -6,13 +6,13 @@ import * as THREE from '../vendor/three.module.js';
 import { GLTFLoader } from '../vendor/jsm/loaders/GLTFLoader.js';
 import { RoundedBoxGeometry } from '../vendor/jsm/geometries/RoundedBoxGeometry.js';
 import { RoomEnvironment } from '../vendor/jsm/environments/RoomEnvironment.js';
-import { createBackdrop, createPost, jarKit, createNeon, createVines, createMotes, LOOKS, parseLook, makeLook, buildExtras, weatherAt, createLamp, createXmas } from './cenario.js?v=0.42.0';
-import { createStudio } from './estudio.js?v=0.42.0';
-import { sofa, praticavel, embarque } from './mobilia.js?v=0.42.0';
-import { createCaos } from './caos.js?v=0.42.0';
-import * as objetos from './objetos.js?v=0.42.0';
-import { USED, U, talhar, ouvir, calada, articular, Camera, daCamera, CAM, EMO, H, LIMITE, emotar as emote, sentir, molas, Mola, JEITO, silaba, daSilaba } from './rosto.js?v=0.42.0';
-import { canto } from './canto.js?v=0.42.0';
+import { createBackdrop, createPost, jarKit, createNeon, createVines, createMotes, LOOKS, parseLook, makeLook, buildExtras, weatherAt, createLamp, createXmas } from './cenario.js?v=0.43.0';
+import { createStudio } from './estudio.js?v=0.43.0';
+import { sofa, praticavel, embarque } from './mobilia.js?v=0.43.0';
+import { createCaos } from './caos.js?v=0.43.0';
+import * as objetos from './objetos.js?v=0.43.0';
+import { USED, U, talhar, ouvir, calada, articular, Camera, daCamera, CAM, EMO, H, LIMITE, emotar as emote, sentir, molas, Mola, JEITO, silaba, daSilaba } from './rosto.js?v=0.43.0';
+import { canto } from './canto.js?v=0.43.0';
 
 const T = (window.Telepatia = window.Telepatia || {});
 const log = (text) => { if (T.log) T.log('cena', text); };
@@ -33,6 +33,7 @@ let audioCtx = null, shelves = [], shared = null;
 let backdrop = null, post = null, lights = null, neon = null, vines = [], motes = null, lamps = [], xmas = null, studio = null, caos = null, layoutSig = '';
 const upU = { value: new THREE.Vector3(0, 1, 0) }, mouse = { x: 0, y: 0, tx: 0, ty: 0 };
 const calm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+let horaAgora = 12;               // a hora do relógio, para a cidade da janela
 const debug = {};                  // para testes: debug.hour força a hora do dia
 const people = new Map();          // id -> pessoa na prateleira
 const models = new Map();          // personagem -> promessa do arquivo
@@ -236,7 +237,7 @@ function loadModel(id) {
   if (!CAST[id]) id = 'capita';
   if (!models.has(id)) {
     models.set(id, new Promise((resolve, reject) => {
-      loader.load('avatars/' + id + '.glb?v=0.42.0', (gltf) => resolve(measureHead(gltf.scene)), undefined, () => { models.delete(id); reject(new Error('não carregou ' + id)); });
+      loader.load('avatars/' + id + '.glb?v=0.43.0', (gltf) => resolve(measureHead(gltf.scene)), undefined, () => { models.delete(id); reject(new Error('não carregou ' + id)); });
     }));
   }
   return models.get(id);
@@ -442,7 +443,7 @@ function animateProps(now, dt) {
   props.chat.led.material.color.setHex(state.inCall ? 0x4dff9a : 0x143322);
   // medidores: a voz mais alta da sala; os dois ponteiros não andam colados
   let loud = 0; for (const p of people.values()) if (p.online) loud = Math.max(loud, p.jaw || 0);
-  if (studio) studio.update(t, dt, { nivel: loud, musica: on, ar: show.on && !show.brk, chamada: state.inCall, dia: backdrop && backdrop.sky && backdrop.sky.dim != null ? Math.min(1, Math.max(0, (1 - backdrop.sky.dim) * 2.2)) : 0.5, olho: camera ? camera.position.x * 1.6 : 0 });
+  if (studio) studio.update(t, dt, { nivel: loud, musica: on, ar: show.on && !show.brk, chamada: state.inCall, hora: horaAgora, olho: camera ? camera.position.x * 1.6 : 0 });
   if (vivoPainel) { vivoPainel.agulhas.forEach((e, i) => { const a = state.inCall ? clamp(loud * (i ? 0.85 : 1.1)) : 0; e.userData.a = (e.userData.a || 0) + (a - (e.userData.a || 0)) * Math.min(1, dt * 8); e.rotation.z = 1.1 - e.userData.a * 2.1 + Math.sin(t * 9 + i) * 0.02; }); vivoPainel.valvulas.forEach((v, i) => { const f = state.inCall ? 0.55 + 0.45 * clamp(loud * 1.4) + 0.05 * Math.sin(t * 8 + i * 2) : 0.12; v.material.color.setRGB(2.3 * f, 0.9 * f, 0.22 * f); }); }
   props.mesa.vu.forEach((v, i) => { const want = state.inCall ? clamp(loud * (i ? 0.92 : 1) + (on ? 0.25 + Math.abs(Math.sin(t * 5.4 + i)) * 0.25 : 0)) : 0; v.a += (want - v.a) * Math.min(1, dt * (want > v.a ? 14 : 5)); v.n.rotation.z = 0.8 - v.a * 1.55; v.face.material.color.setScalar(state.inCall ? 0.55 : 0.22); });
   props.tv.glass.visible = !state.tela;
@@ -1433,17 +1434,17 @@ function desenhar(now, dt, t, kit) {
   camera.updateMatrixWorld();
   upU.value.set(0, 1, 0).transformDirection(camera.matrixWorldInverse);
   // O fundo e a luz acompanham a hora de quem assiste.
-  const d = new Date(), hour = debug.hour !== undefined ? debug.hour : d.getHours() + d.getMinutes() / 60;
+  const d = new Date(), relogio = debug.hour !== undefined ? debug.hour : d.getHours() + d.getMinutes() / 60, hour = relogio > 5.5 && relogio < 16.4 ? Math.max(6.8, relogio) : 16.8; horaAgora = relogio;      // na sala nunca anoitece: depois da tarde fica o dourado
   camera.updateMatrixWorld();
   const wantRain = debug.rain !== undefined ? debug.rain : weatherAt(d); rainNow += (wantRain - rainNow) * Math.min(1, dt * 0.25);     // a chuva chega e vai embora aos poucos
   backdrop.update(now, hour, camera, show.brk ? 0.45 : 1 - 0.5 * (lights ? lights.k : 0), quality === 2 ? 0 : quality === 1 ? 2 : 3, rainNow);
   if (post.finish) post.finish.uniforms.uFade.value = clamp((now - startedAt - 250) / 1400);      // a cena abre saindo do escuro
   const sky = backdrop.sky, live = show.on && !show.brk, L = lights;
   // A luz da sala segue a hora: de dia entra claridade pela janela; à noite sobram a luz dos potes e o neon.
-  L.hemi.intensity = sky.amb * (show.brk ? 0.6 : 1); L.hemi.color.copy(sky.fog).lerp(WHITE, 0.35);
+  L.hemi.intensity = sky.amb * (show.brk ? 0.6 : 1); L.hemi.color.setRGB(1, 0.86, 0.68); L.hemi.groundColor.setRGB(0.16, 0.085, 0.04);
   const closeUp = clamp(1.6 / Math.max(0.8, camera.position.z) - 0.15);                 // 0 no plano aberto, 1 no close
   L.key.intensity = 1.9 * sky.key * (live ? 1.08 : show.brk ? 0.4 : 1) * (1 - 0.38 * closeUp);   // de perto a mesma luz estouraria a pele
-  L.rim.color.copy(sky.rim); L.rim.intensity = sky.rimI * 0.9;
+  L.rim.color.setRGB(1, 0.82, 0.58); L.rim.intensity = sky.rimI * 0.9;
   L.fill.intensity = 0.28 + sky.amb * 0.3;
   // Programa no ar: o cenário escurece e a luz se concentra em quem está na conversa.
   { const k = L.k += ((live ? 1 : 0) - L.k) * Math.min(1, dt * 2.2), on = [...people.values()].filter((p) => p.online && p.x !== undefined);
@@ -1456,7 +1457,7 @@ function desenhar(now, dt, t, kit) {
     for (const f of L.fachos) { f.visible = k > 0.02 && !calm && quality === 2; if (!f.visible) continue; const u = f.userData; f.position.set(L.g.x + u.lado * (L.raio + 0.55), L.g.y + 0.92, -0.42); f.rotation.z = -u.lado * 0.6 + Math.sin(t * 0.33 + u.i * 1.9) * 0.16; f.material.uniforms.uA.value = k * (0.7 - 0.42 * closeUp) * (0.8 + 0.2 * Math.sin(t * 0.9 + u.i)); } }
   L.air.intensity += ((live ? 1.6 + Math.sin(t * 2.1) * 0.25 : 0) - L.air.intensity) * 0.1;
   if (props.mesa) L.air.position.set(props.mesa.g.position.x - 0.1, props.mesa.g.position.y + 0.3, 0.35);
-  kit.glassU.uRimCol.value.copy(sky.rim).multiplyScalar(sky.rimI * 0.5); kit.glassU.uEnv.value.copy(sky.fog).lerp(WHITE, 0.45).multiplyScalar(0.55 + sky.amb);
+  kit.glassU.uRimCol.value.setRGB(1, 0.9, 0.74).multiplyScalar(sky.rimI * 0.24); kit.glassU.uEnv.value.copy(sky.fog).lerp(WHITE, 0.45).multiplyScalar(0.42 + sky.amb * 0.5);
   kit.glassU.uKeyCol.value.copy(L.key.color).multiplyScalar(0.6 + 0.5 * sky.key);
   strip().color.setRGB(1.5, 0.98, 0.5).multiplyScalar(show.brk ? 0.35 : 1);
   if (post.bloom) post.bloom.strength += ((0.5 - 0.3 * closeUp) - post.bloom.strength) * 0.2;   // de perto o halo ocuparia a tela toda
@@ -1521,7 +1522,7 @@ function mount(box, uiBox) {
   const pmrem = new THREE.PMREMGenerator(renderer); scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture; scene.environmentIntensity = 0.2; pmrem.dispose();
   const hemi = new THREE.HemisphereLight(0xbfe9e0, 0x07110e, 0.4); scene.add(hemi);
   sun = new THREE.DirectionalLight(0xffe4c4, 2.1); sun.position.set(-2.6, 3.6, 5.2); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.012; sun.shadow.radius = 6; scene.add(sun);
-  const fill = new THREE.DirectionalLight(0x7fe6d0, 0.4); fill.position.set(3, 0.6, 4); scene.add(fill);
+  const fill = new THREE.DirectionalLight(0xffd2a0, 0.4); fill.position.set(3, 0.6, 4); scene.add(fill);
   const rim = new THREE.DirectionalLight(0x9fd0ff, 1.2); rim.position.set(2.4, 2.2, -4); scene.add(rim);
   const air = new THREE.PointLight(0xff2a1f, 0, 2.4, 1.8); scene.add(air);          // o vermelho do NO AR
   // Luz de estúdio, só com o programa no ar: dois refletores cruzados no grupo, um canhão que segue quem fala, e fachos no ar atrás dos potes.
