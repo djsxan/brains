@@ -63,7 +63,7 @@ export function materials(env, brushed) {
   return {
     // painel de nave com toque decopunk: laca preta e grafite, com frisos e molduras de latão (os nomes dos materiais ficaram do tema antigo)
     nogueira: L({ color: 0x17191d, roughness: 0.48, clearcoat: 0.4, clearcoatRoughness: 0.35 }), ebano: L({ color: 0x0b0c0e, roughness: 0.5 }),
-    grafite: M({ color: 0x3b4543, metalness: 1, roughness: 0.52, roughnessMap: brushed, envMapIntensity: 0.7 }), latao: M({ color: 0xd2a558, metalness: 1, roughness: 0.27, envMapIntensity: 0.85 }), aco: M({ color: 0xc6d0cc, metalness: 1, roughness: 0.2, envMapIntensity: 0.65 }),
+    grafite: M({ color: 0x3b4543, metalness: 1, roughness: 0.52, roughnessMap: brushed, envMapIntensity: 0.7 }), latao: M({ color: 0x93713a, metalness: 1, roughness: 0.54, envMapIntensity: 0.4 }), aco: M({ color: 0xc6d0cc, metalness: 1, roughness: 0.2, envMapIntensity: 0.65 }),
     marfim: L({ color: 0x24282d, roughness: 0.55, clearcoat: 0.3, clearcoatRoughness: 0.4 }), marfim2: L({ color: 0x15181b, roughness: 0.6, clearcoat: 0.2 }), preto: L({ color: 0x0e1110, roughness: 0.45, clearcoat: 0.6 }), borracha: M({ color: 0x232a2b, roughness: 0.75, envMapIntensity: 0.2 }),
     esmalte: L({ color: 0x1b2026, roughness: 0.35, metalness: 0.2, clearcoat: 1, clearcoatRoughness: 0.08, envMapIntensity: 0.7 }), rosa: L({ color: 0xd8568f, roughness: 0.5 }), agua: L({ color: 0x4fc7b3, roughness: 0.5 }), vermelho: L({ color: 0xc7261c, roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.1 }), ambar: L({ color: 0xe0a13c, roughness: 0.4, clearcoat: 0.8 }),
   };
@@ -161,7 +161,7 @@ export function clock(g, m) {
   let ultimo = '';
   out.hora = (h, mi, pisca) => {
     const s = String(h).padStart(2, '0') + String(mi).padStart(2, '0') + (pisca ? ':' : ' '); if (s === ultimo) return; ultimo = s;
-    const c = v.g; c.clearRect(0, 0, 512, 200); c.textBaseline = 'middle'; c.textAlign = 'center'; c.font = '700 150px "Bebas Neue", Impact, "Arial Narrow", sans-serif';
+    const c = v.g; c.clearRect(0, 0, 512, 200); c.textBaseline = 'middle'; c.textAlign = 'center'; c.font = '700 150px "Brainshow Caps", "Bebas Neue", Impact, "Arial Narrow", sans-serif';
     [0.115, 0.34, 0.66, 0.885].forEach((x, i) => { c.shadowColor = '#ff7a1a'; c.shadowBlur = 26; c.fillStyle = '#ffb347'; c.fillText(s[i], x * 512, 104); c.shadowBlur = 0; c.fillStyle = '#fff1d0'; c.globalAlpha = 0.55; c.fillText(s[i], x * 512, 104); c.globalAlpha = 1; });
     if (pisca) { c.fillStyle = '#ffb347'; c.shadowColor = '#ff7a1a'; c.shadowBlur = 14; c.beginPath(); c.arc(256, 78, 8, 0, 7); c.arc(256, 130, 8, 0, 7); c.fill(); c.shadowBlur = 0; }
     v.t.needsUpdate = true;

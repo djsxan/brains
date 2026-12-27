@@ -1488,6 +1488,8 @@
     if (!T.cena) return;
     T.cena.mount($('cena'), $('cena-ui'));
     T.cena.onForget = () => sceneSync();
+    T.cena.onPosto = (k) => { const b = { power: 'jar-power', look: 'jar-look', ant: 'jar-prev', prox: 'jar-next', nome: 'jar-name' }[k]; if (!b) return; if (k === 'nome') $(b).focus(); else $(b).click(); };
+    { const n = $('jar-name'); T.cena.posto.nome({ nome: n.value, foco: document.activeElement === n, caret: n.value.length }); }
     T.cena.onAct = (act) => {
       if (!room) return;
       if (act.startsWith('sfx:')) sfx(act.slice(4)); else if (act === 'show') showToggle(); else if (act === 'break') { if (show.on) breakToggle(); else toast('O intervalo é para quando o programa está no ar.'); }
@@ -2046,7 +2048,7 @@
     const power = () => {
       if (room || online) return goOffline();
       const name = $('jar-name').value.trim();
-      if (!name) { $('jar-name').focus(); return toast('Escreva seu nome na plaquinha.'); }
+      if (!name) { $('jar-name').focus(); if (T.cena && T.cena.posto) T.cena.posto.erro(); return toast('Escreva seu nome na plaquinha.'); }
       mic.unlock(); goOnline(name); enterCall(CALLS[0].id);
     };
     $('jar-power').addEventListener('click', power);
@@ -2081,6 +2083,14 @@
     $('camarim-pronto').addEventListener('click', closeLook);
     $('camarim-sorte').addEventListener('click', () => { const L = T.cena.lookOf(cfg.avatar), r = (n) => Math.floor(Math.random() * n); L.base = WHO[r(WHO.length)][0]; for (const k in T.cena.LOOKS) L[k] = Math.random() < 0.6 ? r(T.cena.LOOKS[k].itens.length) : 0; setWho(T.cena.makeLook(L)); buildLook(); });
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('camarim').hidden) closeLook(); });
+    // Os botões de fora da chamada são peças da cena (posto de embarque). O HTML continua existindo, invisível, para o teclado
+    // do celular, a tecla Tab e os leitores de tela: o campo do nome fica exatamente em cima da plaquinha 3D.
+    { const nome = $('jar-name'), conta = () => { if (T.cena && T.cena.posto) T.cena.posto.nome({ nome: nome.value, foco: document.activeElement === nome, caret: nome.selectionStart || 0 }); };
+      for (const ev of ['input', 'focus', 'blur', 'keyup', 'click', 'select']) nome.addEventListener(ev, () => setTimeout(conta, 0));
+      const botao = { power: 'jar-power', look: 'jar-look', ant: 'jar-prev', prox: 'jar-next' };
+      for (const k in botao) { $(botao[k]).addEventListener('focus', () => T.cena && T.cena.posto && T.cena.posto.foca(k)); $(botao[k]).addEventListener('blur', () => T.cena && T.cena.posto && T.cena.posto.foca(null)); }
+      const encaixa = () => { if (room || document.hidden || !T.cena || !T.cena.posto || document.body.classList.contains('camarim')) return; const r = T.cena.posto.rect(); if (!r) return; const b = nome.getBoundingClientRect(); nome.style.width = r.width.toFixed(0) + 'px'; nome.style.height = r.height.toFixed(0) + 'px'; nome.style.left = (parseFloat(nome.style.left || 0) + r.left - b.left).toFixed(1) + 'px'; nome.style.top = (parseFloat(nome.style.top || 0) + r.top - b.top).toFixed(1) + 'px'; };
+      setInterval(encaixa, 250); conta(); }
     $('jar-prev').addEventListener('click', () => turn(-1));
     $('jar-next').addEventListener('click', () => turn(1));
     $('main').append($('status'));

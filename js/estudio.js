@@ -10,7 +10,7 @@ import { RoundedBoxGeometry } from '../vendor/jsm/geometries/RoundedBoxGeometry.
 function canvasTex(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; }
 const std = (o) => new THREE.MeshStandardMaterial(o);
 const luz = (r, g, b) => new THREE.MeshBasicMaterial({ color: new THREE.Color(r, g, b), toneMapped: false });
-const FONTE = '"Bebas Neue", Impact, "Arial Narrow", sans-serif';
+const FONTE = '"Brainshow Caps", "Bebas Neue", Impact, "Arial Narrow", sans-serif';
 const sorte = (s) => () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
 
 function chapa() {
@@ -108,7 +108,7 @@ function letreiro() {
   const g = new THREE.Group(), caixa = new THREE.Mesh(new RoundedBoxGeometry(0.5, 0.19, 0.07, 3, 0.02), std({ color: 0x15191a, metalness: 0.7, roughness: 0.45 })); caixa.castShadow = true; g.add(caixa);
   const t = canvasTex(512, 160), mat = new THREE.MeshBasicMaterial({ map: t, toneMapped: false });
   const pinta = () => { const c = t.image.getContext('2d'); c.fillStyle = '#3a0705'; c.fillRect(0, 0, 512, 160); c.fillStyle = '#fff'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = '700 128px ' + FONTE; if ('letterSpacing' in c) c.letterSpacing = '14px'; c.fillText('NO AR', 263, 88); t.needsUpdate = true; };
-  pinta(); if (document.fonts && document.fonts.load) document.fonts.load('700 128px "Bebas Neue"').then(pinta).catch(() => {});
+  pinta(); if (document.fonts && document.fonts.load) document.fonts.load('700 128px "Brainshow Caps"').then(pinta).catch(() => {});
   const face = new THREE.Mesh(new THREE.PlaneGeometry(0.44, 0.135), mat); face.position.z = 0.036; g.add(face);
   const aro = new THREE.Mesh(new RoundedBoxGeometry(0.47, 0.16, 0.012, 2, 0.006), std({ color: 0x8d99a3, metalness: 1, roughness: 0.3 })); aro.position.z = 0.028; g.add(aro);
   return { g, mat, k: 0 };
@@ -119,7 +119,7 @@ function frequencia() {
   const g = new THREE.Group(), caixa = new THREE.Mesh(new RoundedBoxGeometry(0.56, 0.19, 0.07, 3, 0.02), std({ color: 0x15191a, metalness: 0.7, roughness: 0.45 })); caixa.castShadow = true; g.add(caixa);
   const t = canvasTex(512, 160), mat = new THREE.MeshBasicMaterial({ map: t, toneMapped: false });
   const pinta = () => { const c = t.image.getContext('2d'); c.fillStyle = '#04120c'; c.fillRect(0, 0, 512, 160); c.textBaseline = 'middle'; c.textAlign = 'left'; c.font = '700 120px ' + FONTE; if ('letterSpacing' in c) c.letterSpacing = '8px'; c.fillStyle = 'rgba(60,255,150,.09)'; c.fillText('888.8', 26, 88); c.fillStyle = '#4dff9a'; c.fillText('107.9', 26, 88); c.font = '700 40px ' + FONTE; if ('letterSpacing' in c) c.letterSpacing = '3px'; c.fillText('FM', 372, 56); c.fillStyle = '#ffb040'; c.font = '700 30px ' + FONTE; c.fillText('STEREO', 372, 108); t.needsUpdate = true; };
-  pinta(); if (document.fonts && document.fonts.load) document.fonts.load('700 120px "Bebas Neue"').then(pinta).catch(() => {});
+  pinta(); if (document.fonts && document.fonts.load) document.fonts.load('700 120px "Brainshow Caps"').then(pinta).catch(() => {});
   const face = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.135), mat); face.position.z = 0.036; g.add(face);
   return { g, mat };
 }
