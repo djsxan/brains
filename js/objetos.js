@@ -222,4 +222,4 @@ export function caixa(g, m) {
   out.nivel = (n, novos) => { const velhas = Math.max(0, n - (novos ? 1 : 0)); pastas.forEach((q, i) => { q.pv.visible = i < Math.min(5, velhas); }); d.pv.visible = novos > 0; };
   return out;
 }
-export { frame, panel, sheen, lathe };
+export { frame, panel, lathe };

@@ -6,14 +6,14 @@ import * as THREE from '../vendor/three.module.js';
 import { GLTFLoader } from '../vendor/jsm/loaders/GLTFLoader.js';
 import { RoundedBoxGeometry } from '../vendor/jsm/geometries/RoundedBoxGeometry.js';
 import { RoomEnvironment } from '../vendor/jsm/environments/RoomEnvironment.js';
-import { createBackdrop, createPost, jarKit, createNeon, createVines, createMotes, LOOKS, parseLook, makeLook, buildExtras, weatherAt, createLamp, createXmas } from './cenario.js?v=0.48.0';
-import { createStudio } from './estudio.js?v=0.48.0';
-import { balcao, encosto, embarque, regua } from './mobilia.js?v=0.48.0';
-import { painel as criaPainel } from './painel.js?v=0.48.0';
-import { createCaos } from './caos.js?v=0.48.0';
-import * as objetos from './objetos.js?v=0.48.0';
-import { USED, U, talhar, ouvir, calada, articular, Camera, daCamera, CAM, EMO, H, LIMITE, emotar as emote, sentir, molas, Mola, JEITO, silaba, daSilaba } from './rosto.js?v=0.48.0';
-import { canto } from './canto.js?v=0.48.0';
+import { createBackdrop, createPost, criaReflexo, jarKit, createNeon, createVines, createMotes, LOOKS, parseLook, makeLook, buildExtras, weatherAt, createLamp, createXmas } from './cenario.js?v=0.49.0';
+import { createStudio } from './estudio.js?v=0.49.0';
+import { balcao, encosto, embarque, regua } from './mobilia.js?v=0.49.0';
+import { painel as criaPainel } from './painel.js?v=0.49.0';
+import { createCaos } from './caos.js?v=0.49.0';
+import * as objetos from './objetos.js?v=0.49.0';
+import { USED, U, talhar, ouvir, calada, articular, Camera, daCamera, CAM, EMO, H, LIMITE, emotar as emote, sentir, molas, Mola, JEITO, silaba, daSilaba } from './rosto.js?v=0.49.0';
+import { canto } from './canto.js?v=0.49.0';
 
 const T = (window.Telepatia = window.Telepatia || {});
 const log = (text) => { if (T.log) T.log('cena', text); };
@@ -34,6 +34,7 @@ let audioCtx = null, shelves = [], shared = null;
 let backdrop = null, post = null, lights = null, neon = null, vines = [], motes = null, lamps = [], xmas = null, studio = null, caos = null, layoutSig = '';
 const upU = { value: new THREE.Vector3(0, 1, 0) }, mouse = { x: 0, y: 0, tx: 0, ty: 0 };
 const calm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+let reflexo = null;                // o que o latão, o esmalte e o vidro do painel refletem
 let horaAgora = 12;               // a hora do relógio, para a cidade da janela
 const debug = {};                  // para testes: debug.hour força a hora do dia
 const people = new Map();          // id -> pessoa na prateleira
@@ -238,7 +239,7 @@ function loadModel(id) {
   if (!CAST[id]) id = 'capita';
   if (!models.has(id)) {
     models.set(id, new Promise((resolve, reject) => {
-      loader.load('avatars/' + id + '.glb?v=0.48.0', (gltf) => resolve(measureHead(gltf.scene)), undefined, () => { models.delete(id); reject(new Error('não carregou ' + id)); });
+      loader.load('avatars/' + id + '.glb?v=0.49.0', (gltf) => resolve(measureHead(gltf.scene)), undefined, () => { models.delete(id); reject(new Error('não carregou ' + id)); });
     }));
   }
   return models.get(id);
@@ -445,6 +446,7 @@ function animateProps(now, dt) {
   // medidores: a voz mais alta da sala; os dois ponteiros não andam colados
   let loud = 0; for (const p of people.values()) if (p.online) loud = Math.max(loud, p.jaw || 0);
   if (studio) studio.update(t, dt, { nivel: loud, musica: on, ar: show.on && !show.brk, chamada: state.inCall, hora: horaAgora, olho: camera ? camera.position.x * 1.6 : 0 });
+  if (!(painel && painel.regua) || !state.inCall) document.body.classList.remove('teclas-no-painel');
   if (painel) { props.chat.g.visible = frente > 0; if (!palco.on) props.tv.g.visible = state.big || !!desliza; painel.anda(now, dt, { voz: loud, musica: on, inCall: state.inCall, tela: state.tela, on: show.on && !show.brk, brk: show.on && show.brk, arquivos: state.arquivos, novos: state.novos, msgs: state.msgs, unread: state.unread, sobre: hover && hover.part, caos: caos && caos.ligado }); } else { props.chat.g.visible = true; if (!palco.on) props.tv.g.visible = true; }
   props.mesa.vu.forEach((v, i) => { const want = state.inCall ? clamp(loud * (i ? 0.92 : 1) + (on ? 0.25 + Math.abs(Math.sin(t * 5.4 + i)) * 0.25 : 0)) : 0; v.a += (want - v.a) * Math.min(1, dt * (want > v.a ? 14 : 5)); v.n.rotation.z = 0.8 - v.a * 1.55; v.face.material.color.setScalar(state.inCall ? 0.55 : 0.22); });
   props.tv.glass.visible = !state.tela;
@@ -497,10 +499,17 @@ function dicaBarra(act) {
   if (!barraDica) { barraDica = el('div', 'cena-dica barra-dica'); labels.append(barraDica); } if (!act) { barraDica.hidden = true; return; }
   const b = barra.teclas[act], e = b.estado || {}, r = host.getBoundingClientRect(), [x, y] = ondeBarra(act); barraDica.textContent = DICAS[act][e.off || e.on ? 1 : 0]; barraDica.hidden = false; barraDica.style.left = clamp(x - r.left, 90, r.width - 90).toFixed(0) + 'px'; barraDica.style.top = (y - r.top - 34).toFixed(0) + 'px';
 }
+// Na sala deitada as minhas teclas ficam embutidas no painel, três de cada lado. Quando o monitor do chat vem para a frente e
+// cobre o lado esquerdo, elas se juntam de novo na régua, no canto direito.
+let solto = null;
+function encaixa() {
+  const s = frente > 0.02; if (s === solto) return; solto = s; document.body.classList.toggle('teclas-no-painel', !s); const e = painel.g.scale.x, r = painel.regua(0.7);
+  if (s) { barra.arruma(null); barra.g.scale.setScalar(0.62 * e); painel.g.updateMatrixWorld(true); barra.g.position.copy(painel.g.localToWorld(pv3.set(0.5, r.y, 0.15))); } else { barra.arruma(r.l); barra.g.scale.setScalar(0.7 * e); painel.g.updateMatrixWorld(true); barra.g.position.copy(painel.g.localToWorld(pv3.set(0, r.y, 0))); }
+}
 function andaBarra(now, dt) {
   if (!barra) return; const vale = state.inCall && (!state.big || barraCabe); barra.g.visible = vale; let vista = false;
-  if (vale) { barra.anda(now, dt); barra.g.position.x = camera.aspect >= 0.8 ? frente * 0.42 : 0;      // o monitor do chat vem para a frente: a régua desliza para o lado
-    if (!focusOn) { const r = host.getBoundingClientRect(), a = ondeBarra('mute'), b = ondeBarra('power'), px = (b[0] - a[0]) / 5.4; vista = a[0] - r.left > px / 3 && b[0] - r.left < r.width - px / 2 && Math.min(a[1], b[1]) - r.top > 20 && Math.max(a[1], b[1]) - r.top < r.height - 14 && px > 24 && px < 120; } }
+  if (vale) { barra.anda(now, dt); if (painel && painel.regua) encaixa(); else barra.g.position.x = camera.aspect >= 0.8 ? frente * 0.42 : 0;      // o monitor do chat vem para a frente: a régua desliza para o lado
+    if (!focusOn) { const r = host.getBoundingClientRect(), a = ondeBarra('mute'), b = ondeBarra('power'), px = Math.abs(ondeBarra('deaf')[0] - a[0]); vista = a[0] - r.left > px / 3 && b[0] - r.left < r.width - px / 2 && Math.min(a[1], b[1]) - r.top > 20 && Math.max(a[1], b[1]) - r.top < r.height - 14 && px > 24 && px < 120; } }
   if (vista) barraFora = 0; else if (!barraFora) barraFora = now; const liga = vista || (vale && now - barraFora < 500);      // meio segundo de folga: a câmera pode só estar passando
   if (document.body.classList.contains('barra-cena') !== liga) { document.body.classList.toggle('barra-cena', liga); if (!liga) dicaBarra(null); }
 }
@@ -549,7 +558,7 @@ function arrange() {
   const tvBlock = state.big ? tvBig + 0.06 : 0, tvWide = state.big ? TV_W * (tvBig / TV_H) + 0.1 : 0, room = Math.min(0.12, 30 / h);
   // Com a TV em close não sobra altura para a bancada nem para o letreiro: os objetos sobem para as pontas da última prateleira.
   const tall2 = aspect < 0.8 && !state.big;             // tela em pé: os objetos se dividem em duas bancadas e o móvel pode ser mais estreito
-  const quase = !state.big && !tall2 && aspect < 1.2 && saguao, deskH = state.big ? 0 : tall2 ? (saguao ? 1.44 : 1.34) : quase ? 1.05 : 0.6,      // o painel de comando na frente do balcão; em pé, sobram embaixo dele as pílulas de entrar ou a régua
+  const quase = !state.big && !tall2 && aspect < 1.2 && saguao, deskH = state.big ? 0 : tall2 ? (saguao ? 1.44 : 1.34) : quase ? 0.95 : 0.36,      // o painel de comando na frente do balcão; em pé, sobram embaixo dele as pílulas de entrar ou a régua
     rowWide = (c) => (state.big ? c * DX + (aspect < 0.8 ? 1.5 : 2.2) : Math.max(c * DX + 0.5, tall2 ? 1.68 : 2.05));
   const headH = (wd) => (state.big ? 0 : 0.16 + 0.3 * Math.min(1, wd / 2.6));
   // Entre uma prateleira e a de baixo precisa caber a plaquinha com os botões: o vão é medido em pixels,
@@ -649,11 +658,12 @@ function arrange() {
   if (saguao !== noSaguao) { noSaguao = saguao; saiuAt = saguao ? -1e9 : performance.now(); }
   // O painel de comando: um para a sala deitada, um mais alto para a tela em pé e um baixo para quando a TV toma o meio.
   { const tipo = state.big ? (lados ? 'tv' : '') : tall2 ? 'retrato' : 'sala';
-    if (tipo !== painelTipo) { if (painel) { scene.remove(painel.g); painel.g.traverse((o) => { if (o.geometry) o.geometry.dispose(); }); painel = null; } painelTipo = tipo; if (tipo) { painel = criaPainel(scene.environment, (T.sons ? T.sons.lista : []).slice(0, 10), { retrato: tipo === 'retrato', regua: tipo === 'sala' }); painel.usaTv(props.tv.idle.t); scene.add(painel.g); } }
-    if (painel) { painel.g.position.set(0, piso - (lados ? 0.05 : 0.012), 0.35); painel.g.rotation.x = -0.2; painel.g.scale.setScalar(lados ? 1.32 : tipo === 'sala' && !saguao ? clamp((piso + drop + dist * tan) * 0.86 / 0.62, 1, Math.max(1, Math.min(1.5, wideRow / 2.05))) : 1); painel.g.updateMatrixWorld(true); } }
+    if (tipo !== painelTipo) { if (painel) { scene.remove(painel.g); painel.g.traverse((o) => { if (o.geometry) o.geometry.dispose(); }); painel = null; } painelTipo = tipo; if (tipo) { painel = criaPainel(reflexo, (T.sons ? T.sons.lista : []).slice(0, 10), { retrato: tipo === 'retrato', regua: tipo === 'sala' }); painel.usaTv(props.tv.idle.t); scene.add(painel.g); } }
+    if (painel) { painel.g.position.set(0, piso - (lados ? 0.055 : 0.03), 0.27); painel.g.rotation.x = tall2 ? -0.16 : -0.3; painel.g.scale.setScalar(lados ? 1.32 : tipo === 'sala' ? 0.86 * (saguao ? 1 : clamp((piso + drop + dist * tan) * 0.8 / 0.46, 1, Math.max(1, Math.min(1.35, wideRow / 2.05)))) : 1); painel.g.updateMatrixWorld(true); } }
   if (barra) {      // encaixada no pé do painel; com a tela no meio, em pé entre os pés da TV; no celular, pendurada embaixo do painel ou, com a TV, presa na parede embaixo dela
-    barraCabe = lados || aspect < 0.8; const porPx = 2 * dist * tan / h, k = lados ? clamp(44 * porPx / 0.148, 0.8, 1.25)   : aspect < 0.8 ? Math.min(50 * porPx / 0.148, (w - 24) * porPx / barra.L) : clamp(44 * porPx / 0.148, 0.74, 0.84) * (painel && !state.big ? painel.g.scale.x : 1); barra.g.scale.setScalar(k); barra.g.rotation.x = 0;
-    if (lados) { barra.prende(0); barra.g.position.set(0, tvPe + barra.A * k / 2 + 0.004, 0.22); } else if (state.big) { barra.prende(0); barra.g.position.set(0, wide.look.y - (h / 2 - 82) * porPx, 0); } else if (tall2) { barra.prende(0.1); barra.g.position.set(0, deskY2 - 0.04 - (0.1 + barra.A / 2) * k, 0.34); } else { barra.prende(0); barra.g.rotation.x = -0.2; painel.g.updateMatrixWorld(true); barra.g.position.copy(painel.g.localToWorld(pv3.set(...painel.regua))); }
+    barraCabe = lados || aspect < 0.8; const porPx = 2 * dist * tan / h, k = lados ? clamp(44 * porPx / 0.148, 0.8, 1.25)   : aspect < 0.8 ? Math.min(50 * porPx / 0.148, (w - 24) * porPx / barra.L) : 0.7 * painel.g.scale.x; barra.g.scale.setScalar(k); barra.g.rotation.x = 0;
+    if (lados) { barra.arruma(null); barra.prende(0); barra.g.rotation.x = 0; barra.g.position.set(0, tvPe + barra.A * k / 2 + 0.004, 0.22); } else if (state.big) { barra.arruma(null); barra.prende(0); barra.g.position.set(0, wide.look.y - (h / 2 - 82) * porPx, 0); } else if (tall2) { barra.arruma(null); barra.prende(0.1); barra.g.position.set(0, deskY2 - 0.04 - (0.1 + barra.A / 2) * k, 0.34); } else { barra.prende(0); barra.g.rotation.x = painel.g.rotation.x; }
+    solto = null;
   }
   if (posto && !state.big) {
     if (saguao) { const k = tall2 ? 1.6 : deitada ? 0.98 : 1.2, meia = 0.4 * k, xp = deitada ? Math.max(xE, -visHalf + meia + 0.04) : 0; posto.g.position.set(xp, deitada ? yPe : tall2 ? deskY2 - 0.03 : piso - 0.66, deitada ? -0.1 : 0.46); posto.console.scale.setScalar(k); }      // penduradas: na estante, ou embaixo da mesa
@@ -1353,7 +1363,7 @@ function animate(p, now, dt, speaker) {
   L.uLight.value = p.lit;
   p.jarU.value.copy(L.uGlow.value).multiplyScalar(0.22 * Math.min(p.lit, 1.1));      // a voz pulsa no líquido, não estoura o rosto
   p.shadeU.value.set(p.online || (p.lobby && p.me) ? 1 : p.lobby ? 0.8 : 0.45, p.online || (p.lobby && p.me) ? 1 : p.lobby ? 0.8 : 0.5);
-  p.padMat.color.copy(L.uGlow.value).multiplyScalar(0.85 * p.lit);
+  p.padMat.color.copy(L.uGlow.value).multiplyScalar(0.42 * p.lit);
   p.poolMat.color.copy(L.uGlow.value).multiplyScalar(0.16 * p.lit);
   p.meniscoMat.color.copy(L.uGlow.value).lerp(WHITE, 0.35).multiplyScalar(0.06 + 0.24 * p.lit); p.fizz.visible = p.online && !calm;
   p.plateMat.emissive.copy(p.glow).lerp(WHITE, 0.55).multiplyScalar(p.online ? (speaking ? 1.5 : 0.85) : p.lobby ? 0.5 : 0.14);
@@ -1366,7 +1376,7 @@ function animate(p, now, dt, speaker) {
   let text = '';
   if (p.lobby) text = '';
   else if (!p.online) text = 'fora há ' + (Date.now() - p.since < 60e3 ? 'instantes' : span(Date.now() - p.since));
-  else if (quiet >= 60e3) text = (mood === 'sono' ? 'dormindo · ' : '') + span(quiet) + ' sem falar';
+  // na conversa, o silêncio se vê na cara (cansa, boceja, dorme); o textinho caía em cima do painel
   if (!p.online && p.et) pintaEtiqueta(p, p.me ? '' : p.lobby ? 'no site' : p.since ? text : 'fora');
   if (!p.online) text = '';      // o tempo de quem saiu está gravado na prateleira
   if (text !== p.shown) { p.shown = text; p.time.textContent = text; }
@@ -1471,7 +1481,7 @@ function desenhar(now, dt, t, kit) {
     L.hemi.intensity *= 1 + (quality ? 0.9 : -0.35) * k; L.key.intensity *= 1 + (quality ? 1.2 : -0.25) * k; L.fill.intensity *= 1 + 1.2 * k; L.rim.intensity *= 1 - 0.27 * k;      // no programa valem as medidas de antes
     for (const s of [L.a, L.b]) { s.position.set(L.g.x + Math.sign(s.position.x - L.g.x || 1) * 2.2, L.g.y + 2.5, 3.4); s.target.position.copy(L.g); s.angle = Math.min(0.6, Math.atan(L.raio / 4.6) + 0.035); s.intensity = (s === L.a ? 62 : 34) * k * (1 - 0.42 * closeUp); }
     { const f = 1 - k, a = L.a, b = L.b, m = quality ? 1 : 0;
-      a.position.lerp(luzV.set(L.g.x - 3.5, L.g.y + 2.1, 2.5), f); a.target.position.lerp(luzV.set(L.g.x + 0.1, L.g.y - 0.22, 0), f); a.angle += (Math.min(0.5, Math.atan((L.raio + 0.12) / 4.8)) - a.angle) * f; a.color.setRGB(1, 0.875 - 0.12 * f, 0.7 - 0.24 * f); a.intensity += 125 * f * m * (1 - 0.5 * closeUp) * (show.brk ? 0.3 : 1); a.map = k > 0.5 ? cookies().liso : cookies().janela;
+      a.position.lerp(luzV.set(L.g.x - 3.5, L.g.y + 2.1, 2.5), f); a.target.position.lerp(luzV.set(L.g.x + 0.1, L.g.y - 0.22, 0), f); a.angle += (Math.min(0.5, Math.atan((L.raio + 0.12) / 4.8)) - a.angle) * f; a.color.setRGB(1, 0.875 - 0.12 * f, 0.7 - 0.24 * f); a.intensity += 100 * f * m * (1 - 0.5 * closeUp) * (show.brk ? 0.3 : 1); a.map = k > 0.5 ? cookies().liso : cookies().janela;
       const my = props.radio ? props.radio.g.position.y : L.g.y - 1; b.position.lerp(luzV.set(0.5, my + 1.7, 2.1), f); b.target.position.lerp(luzV.set(0, my, 0.05), f); b.angle += (0.5 - b.angle) * f; b.color.setRGB(0.84 + 0.16 * f, 0.9 - 0.12 * f, 1 - 0.5 * f); b.intensity += (state.big ? 2 : 1.6) * f * m; }
     L.canhao.position.set(L.g.x * 0.5 + 0.3, L.g.y + 2.2, 3.6); L.canhao.target.position.copy(L.q); L.canhao.angle = 0.085 + 0.02 * (1 - k); L.canhao.intensity += ((quem ? (46 * k + 42 * (1 - k)) * (1 - 0.55 * closeUp) : 0) - L.canhao.intensity) * Math.min(1, dt * 5);
     if (post.finish) post.finish.uniforms.uVignette.value = 0.62 + 0.18 * k;
@@ -1546,7 +1556,7 @@ function mount(box, uiBox) {
   post = createPost(renderer, scene, camera);
   // Luz. Um ambiente de estúdio fraco só para os reflexos de metal; uma luz principal morna, de frente e de cima,
   // que faz as sombras; um preenchimento esverdeado; e o contraluz que vem da janela, da cor do céu daquela hora.
-  const pmrem = new THREE.PMREMGenerator(renderer); scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture; scene.environmentIntensity = 0.2; pmrem.dispose();
+  const pmrem = new THREE.PMREMGenerator(renderer); scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture; scene.environmentIntensity = 0.2; pmrem.dispose(); reflexo = criaReflexo(renderer);
   const hemi = new THREE.HemisphereLight(0xbfe9e0, 0x07110e, 0.4); scene.add(hemi);
   sun = new THREE.DirectionalLight(0xfff2e2, 2.1); sun.position.set(-2.6, 3.6, 5.2); sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.012; sun.shadow.radius = 6; scene.add(sun);
   const fill = new THREE.DirectionalLight(0xdce8ff, 0.4); fill.position.set(3, 0.6, 4); scene.add(fill);
@@ -1564,7 +1574,7 @@ function mount(box, uiBox) {
   { const a = lights.a; a.castShadow = true; a.shadow.mapSize.set(2048, 2048); a.shadow.bias = -0.0004; a.shadow.normalBias = 0.018; a.shadow.radius = 5; a.shadow.camera.near = 1; a.map = cookies().janela; }
   neon = createNeon(); scene.add(neon.group);
   studio = createStudio(); scene.add(studio.group);
-  posto = embarque(scene.environment); scene.add(posto.g); postoK = 0; barra = regua(scene.environment); barra.g.visible = false; scene.add(barra.g);
+  posto = embarque(scene.environment); scene.add(posto.g); postoK = 0; barra = regua(reflexo); barra.g.visible = false; scene.add(barra.g);
   caos = createCaos({ scene, studio: () => studio, props: () => props, neon: () => neon && neon.group, people: () => people, som: (k) => { if (api.onCaosSom) api.onCaosSom(k); }, treme: (ms, amp) => { shakeUntil = performance.now() + ms; shakeAmp = amp * 500 / ms; }, flash: (r, g, b, a) => flash.set(r, g, b, a), emote: (p, kind, amp, delay, dur, auto) => emote(p, kind, amp, delay, dur, auto),
     close: (p) => { if (directing() && !intro && !palco.on) { cut('close', p, null, performance.now(), 3500, { push: 0.2 }); shot.speaker = p; } }, encara: (p) => { if (directing() && !intro && !palco.on) { cut('olhos', p, null, performance.now(), 6500, { push: 0.3 }); shot.speaker = null; } } }); backdrop.mesh.visible = false;      // a sala cobre o fundo todo: a floresta não é mais desenhada
   motes = createMotes(); scene.add(motes.points);

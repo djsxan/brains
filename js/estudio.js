@@ -4,7 +4,7 @@
 // CD, equalizador e medidores de LED). A vida vem de pouca coisa: os LEDs e o alto-falante seguem a voz da sala, as fitas
 // giram com a música, o NO AR acende com o programa e o trânsito cruza a cidade.
 import * as THREE from '../vendor/three.module.js';
-import { criaCidade } from './cidade.js?v=0.48.0';
+import { criaCidade } from './cidade.js?v=0.49.0';
 import { RoundedBoxGeometry } from '../vendor/jsm/geometries/RoundedBoxGeometry.js';
 
 function canvasTex(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; }
@@ -241,7 +241,7 @@ export function createStudio() {
     // nivel: a voz mais alta da sala (0..1); musica: rádio tocando; ar: programa no ar; chamada: há gente na sala; hora: 0 a 24
     update(t, dt, { nivel = 0, musica = false, ar = false, chamada = false, hora = 12, olho = 0 }) {
       noAr.k += ((ar ? 1 : 0) - noAr.k) * Math.min(1, dt * 6); const e = noAr.k * (ar ? 0.93 + 0.07 * Math.sin(t * 31) : 1); noAr.mat.color.setRGB(0.2 + 2.3 * e, 0.035 + 0.5 * e, 0.03 + 0.34 * e);
-      vidro.anda(t, dt, hora, olho, ar ? 0.46 : 0.66); forca += ((ar ? 0.35 : 1) - forca) * Math.min(1, dt * 2); sol.u.uT.value = t; sol.u.uA.value = 0.2 * forca; muro.luz(34 * (0.35 + 0.65 * forca)); for (const a of luzes) a.brasa.color.setRGB(1.65, 0.62, 0.17).multiplyScalar(0.35 + 0.65 * forca);
+      vidro.anda(t, dt, hora, olho, ar ? 0.42 : 0.52); forca += ((ar ? 0.35 : 1) - forca) * Math.min(1, dt * 2); sol.u.uT.value = t; sol.u.uA.value = 0.075 * forca; muro.luz(34 * (0.35 + 0.65 * forca)); for (const a of luzes) a.brasa.color.setRGB(1.65, 0.62, 0.17).multiplyScalar(0.35 + 0.65 * forca);
       const som = chamada ? Math.min(1, nivel * 1.25 + (musica ? 0.22 + Math.abs(Math.sin(t * 5.1)) * 0.2 : 0)) : 0;
       // espectro: cada coluna sobe depressa e cai devagar; parado, uma onda baixa passeia
       for (let c = 0; c < eq.COL; c++) {

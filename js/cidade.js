@@ -26,7 +26,7 @@ export function criaCidade() {
 uniform sampler2D tDia; uniform vec3 uAlto, uBaixo, uSol; uniform float uPronta, uForca; uniform vec2 uPar; varying vec2 vU;
 void main() {
   vec2 u = uCorte.xy + vU * uCorte.zw, d0 = texture2D(tDados, u).rg; u += uPar * (1. - d0.r) * .5;
-  vec4 dia = texture2D(tDia, u, .4); float d = dist(u), z = mix(${Z0.toFixed(1)}, ${Z1.toFixed(1)}, texture2D(tDados, u).g), a = dia.a * uPronta;
+  vec4 dia = texture2D(tDia, u, 1.3); float d = dist(u), z = mix(${Z0.toFixed(1)}, ${Z1.toFixed(1)}, texture2D(tDados, u).g), a = dia.a * uPronta;
   float nuvem = ruido(vec2(u.x * 4. + uT * .004, u.y * 11.)) * .6 + ruido(vec2(u.x * 11. - uT * .006, u.y * 26.)) * .4;
   vec3 ceu = mix(uBaixo, uAlto, pow(clamp((u.y - .30) / .75, 0., 1.), .8)); ceu = mix(ceu, uBaixo * 1.12, smoothstep(.45, .85, nuvem) * .45);
   vec3 c = dia.rgb * uSol; c = mix(c, vec3(dot(c, vec3(.3, .55, .15))), .12); c = mix(c, uNevoa, nevoa(d, z, u)); c = mix(ceu, c, a) * uForca;

@@ -39,9 +39,11 @@ Quem sai continua na prateleira, dormindo. O pote junta poeira depois de 3 dias 
 - `avatars/*.glb`: as cabeças. `models/`: o modelo de rastreio do rosto. `vendor/`: three.js, MediaPipe Tasks Vision e MQTT.js.
 - Sem etapa de build: JavaScript puro. Para rodar localmente, sirva a pasta por HTTP (`python -m http.server`).
 
-A imagem se ajusta sozinha à máquina: se os quadros por segundo caem, a cena desliga primeiro a suavização e depois o brilho e as sombras, e lembra da escolha. Para voltar ao máximo, rode `Telepatia.cena.setQuality(2)` no console.
+A imagem se ajusta sozinha à máquina: se os quadros por segundo caem, a cena reduz primeiro a suavização e depois desliga ela, o brilho e as sombras, e lembra da escolha. Para voltar ao máximo, rode `Telepatia.cena.setQuality(2)` no console.
 
-Ao publicar uma mudança, troque o valor `brains-0.48.0` no `index.html` e no `version.json` (e o `?v=` do `cenario.js` dentro de `js/cena.js`) para os navegadores buscarem os arquivos novos.
+O painel da mesa (`js/painel.js`) é uma casca curva única, com cordões de latão, vidros abaulados e as teclas da chamada embutidas. O metal e o esmalte refletem uma salinha escura só deles (`criaReflexo`, em `js/cenario.js`): com a sala clara genérica, o latão parecia tinta amarela.
+
+Ao publicar uma mudança, troque o valor `brains-0.49.0` no `index.html` e no `version.json` (e o `?v=` do `cenario.js` dentro de `js/cena.js`) para os navegadores buscarem os arquivos novos.
 
 ## Créditos e licenças
 

@@ -92,18 +92,20 @@ const RISCO = 'M4 3l16 18', DESENHOS = {
 export function regua(env) {
   const M = materiais(env), g = new THREE.Group(), corpo = new THREE.Group(), hastes = new THREE.Group(), teclas = {}; g.add(corpo, hastes); corpo.rotation.x = -0.1;
   const plastico = (cor, r = 0.55) => new THREE.MeshStandardMaterial({ color: cor, roughness: r, metalness: 0, envMap: env, envMapIntensity: 0.25 }), poe = (pai, geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = m.receiveShadow = true; pai.add(m); return m; };
-  const L = 1.16, A = 0.168, PASSO = 0.148, SAIR = 0.27;
+  const L = 1.16, A = 0.168, PASSO = 0.148, SAIR = 0.27, bercoM = plastico(0x0d0907, 0.6), brilhoso = (cor) => new THREE.MeshPhysicalMaterial({ color: cor, roughness: 0.5, clearcoat: 0.6, clearcoatRoughness: 0.18, envMap: env, envMapIntensity: 0.55 });
   poe(corpo, new RoundedBoxGeometry(L + 0.014, A + 0.014, 0.02, 3, 0.01), M.ouro, 0, 0, -0.012); poe(corpo, new RoundedBoxGeometry(L, A, 0.034, 4, 0.016), plastico(0x9a8868, 0.68), 0, 0, 0); poe(corpo, new RoundedBoxGeometry(L - 0.05, A - 0.034, 0.012, 3, 0.006), plastico(0x3a2a1c, 0.8), 0, 0, 0.0165);
+  const casca = corpo.children.slice(), casa = {};
   const cabo = new THREE.CylinderGeometry(0.0055, 0.0055, 1, 10); for (const s of [-1, 1]) poe(hastes, cabo, M.ouro, s * (L / 2 - 0.12), 0, -0.02);
   const nova = (act, x, w) => {
     const cap = new THREE.Group(); cap.position.set(x, 0, 0.022); cap.userData.act = act; corpo.add(cap);
-    const mat = plastico(0xa99a7c, 0.5), c = document.createElement('canvas'); c.width = Math.round(w * 1700); c.height = 200; const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+    poe(cap, new RoundedBoxGeometry(w + 0.022, 0.14, 0.02, 4, 0.01), bercoM, 0, 0, -0.006);
+    const mat = brilhoso(0xa99a7c), c = document.createElement('canvas'); c.width = Math.round(w * 1700); c.height = 200; const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
     poe(cap, new RoundedBoxGeometry(w, 0.118, 0.034, 5, 0.014), mat, 0, 0, 0.012);
     const face = new THREE.Mesh(new THREE.PlaneGeometry(w, 0.118), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, toneMapped: false })); face.position.z = 0.0302; face.renderOrder = 2; cap.add(face);
     const alvo = new THREE.Mesh(new THREE.BoxGeometry(w + 0.03, A, 0.05), new THREE.MeshBasicMaterial({ visible: false })); alvo.position.z = 0.02; cap.add(alvo);      // área de toque, maior que a tecla
     return (teclas[act] = { cap, mat, c, t, k: 0, press: 0, estado: null, cor: new THREE.Color(), quer: new THREE.Color(), brilho: 0 });
   };
-  const x0 = -L / 2 + 0.107; ['mute', 'deaf', 'cam', 'emo', 'look'].forEach((a, i) => nova(a, x0 + i * PASSO, 0.118)); nova('power', L / 2 - 0.044 - SAIR / 2, SAIR);
+  const x0 = -L / 2 + 0.107; ['mute', 'deaf', 'cam', 'emo', 'look'].forEach((a, i) => nova(a, x0 + i * PASSO, 0.118)); nova('power', L / 2 - 0.044 - SAIR / 2, SAIR); for (const a in teclas) casa[a] = teclas[a].cap.position.x;
   function pinta(act) {
     const b = teclas[act], q = b.c.getContext('2d'), w = b.c.width, h = b.c.height, e = b.estado || {}, fora = !!e.off, on = !!e.on, sair = act === 'power';
     q.setTransform(1, 0, 0, 1, 0, 0); q.clearRect(0, 0, w, h); q.fillStyle = q.strokeStyle = fora || sair ? '#fff0d8' : '#2a170a';
@@ -115,10 +117,12 @@ export function regua(env) {
   let sobre = null, foco = null;
   return {
     g, corpo, teclas, L, A,
+    // sem lista: régua inteira, com o corpo dela. Com lista { tecla: [x, y, z, giro] }: teclas soltas, embutidas no painel
+    arruma(l) { for (const m of casca) m.visible = !l; corpo.rotation.x = l ? 0 : -0.1; for (const a in teclas) { const c = teclas[a].cap, p = l && l[a]; c.position.set(p ? p[0] : casa[a], p ? p[1] : 0, p ? p[2] : 0.022); c.rotation.y = p ? p[3] : 0; teclas[a].z = p ? p[2] : 0.022; } },
     prende(comp) { hastes.visible = comp > 0; for (const m of hastes.children) { m.scale.y = Math.max(0.001, comp); m.position.y = A / 2 + comp / 2; } },
     estado(act, e) { const b = teclas[act]; if (!b || (b.estado && b.estado.off === e.off && b.estado.on === e.on && b.estado.risco === e.risco)) return; b.estado = e; pinta(act); },
     sobre(a) { sobre = a; }, foca(a) { foco = a; }, aperta(a) { if (teclas[a]) teclas[a].press = performance.now(); },
-    anda(now, dt) { for (const a in teclas) { const b = teclas[a], u = (now - b.press) / 260, f = u >= 0 && u < 1 ? Math.sin(u * Math.PI) : 0, q = sobre === a || foco === a ? 1 : 0; b.k += (q - b.k) * Math.min(1, dt * 12); b.cor.lerp(b.quer, Math.min(1, dt * 12)); b.mat.color.copy(b.cor).multiplyScalar(1 + 0.22 * b.k); b.mat.emissive.copy(b.cor); b.mat.emissiveIntensity = b.brilho + 0.12 * b.k; b.cap.position.z = 0.022 - 0.016 * f - (b.estado && b.estado.on ? 0.006 : 0); } },
+    anda(now, dt) { for (const a in teclas) { const b = teclas[a], u = (now - b.press) / 260, f = u >= 0 && u < 1 ? Math.sin(u * Math.PI) : 0, q = sobre === a || foco === a ? 1 : 0; b.k += (q - b.k) * Math.min(1, dt * 12); b.cor.lerp(b.quer, Math.min(1, dt * 12)); b.mat.color.copy(b.cor).multiplyScalar(1 + 0.22 * b.k); b.mat.emissive.copy(b.cor); b.mat.emissiveIntensity = 0.16 + b.brilho + 0.12 * b.k; b.cap.position.z = (b.z === undefined ? 0.022 : b.z) - 0.016 * f - (b.estado && b.estado.on ? 0.006 : 0); } },
   };
 }
 
@@ -141,6 +145,6 @@ export function encosto(larg, alto, env) {
 function fita(M) {
   if (!M.fita) {      // fita de luz escondida embaixo do degrau: lambe os gomos de cima para baixo
     const c = document.createElement('canvas'); c.width = 32; c.height = 256; const q = c.getContext('2d'), v = q.createLinearGradient(0, 0, 0, 256); v.addColorStop(0, '#fff'); v.addColorStop(0.1, '#b9b9b9'); v.addColorStop(0.28, '#4c4c4c'); v.addColorStop(0.5, '#141414'); v.addColorStop(0.75, '#000'); q.fillStyle = v; q.fillRect(0, 0, 32, 256); const h = q.createLinearGradient(0, 0, 32, 0); h.addColorStop(0, 'rgba(0,0,0,.75)'); h.addColorStop(0.5, 'rgba(0,0,0,0)'); h.addColorStop(1, 'rgba(0,0,0,.75)'); q.fillStyle = h; q.fillRect(0, 0, 32, 256);
-    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; M.saia.emissiveMap = t; M.saia.emissive.setRGB(0.62, 0.23, 0.07); M.saia.needsUpdate = true; M.fita = true;
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; M.saia.emissiveMap = t; M.saia.emissive.setRGB(0.4, 0.16, 0.06); M.saia.needsUpdate = true; M.fita = true;
   }
 }
