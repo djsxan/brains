@@ -222,8 +222,8 @@ export function createStudio() {
   return {
     group, braco: (dt, alvo) => arm.anda(dt, alvo), pecas: { noAr: noAr.g, freq: freq.g, mic: mic.g, rack: rack.g, janela: vidro.g, muro: muro.g },
     // edge: meia largura do móvel; top: topo da primeira fileira; beamY: testeira; bottom: pé do móvel; chao: a prateleira mais baixa dos potes; slack: sobra de tela ao lado do móvel
-    layout({ edge, top, beamY, bottom, chao, slack, dist, big, wideRow, estante }) {
-      arm.g.visible = !big; arm.alto = beamY + 0.62; arm.g.position.set(0, arm.alto, 0.02); arm.casa = -(edge + 0.12 + Math.max(0.3, slack) * 0.5);
+    layout({ edge, top, beamY, bottom, chao, slack, dist, big, wideRow, estante, trilho = 0.62 }) {
+      arm.g.visible = !big; arm.alto = beamY + trilho; arm.g.position.set(0, arm.alto, 0.02); arm.casa = -(edge + 0.12 + Math.max(0.3, slack) * 0.5);
       muro.g.position.y = bottom + 0.9;
       const base = chao - 0.34, alto = Math.max(0.5, beamY + 0.02 - base), larg = Math.max(wideRow + 1.2, 2 * (edge + 0.12 + Math.max(0, slack)) * (1 + 1 / Math.max(2, dist)) + 0.6);
       vidro.g.visible = !big; vidro.g.position.set(0, base + alto / 2, -0.9); vidro.medida(larg, alto);

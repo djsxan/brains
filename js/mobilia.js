@@ -111,8 +111,8 @@ export function praticavel(larg, env, alto) {
 }
 
 // ---------- posto de embarque ----------
-// Fora da chamada, a mesa traz isto em vez do painel: o pote da pessoa num prato giratório e, ao lado, as pílulas de entrar
-// (nome em cima; embaixo a seta, Entrar, a outra seta e o camarim). São cápsulas de vidro presas num suporte fino de latão,
+// Fora da chamada, as pílulas de entrar ficam penduradas embaixo da estante, sob o pote da pessoa
+// (nome em cima; embaixo a seta, Entrar, a outra seta e o camarim). São cápsulas de vidro presas em hastes finas de latão,
 // e as letras são relevo de verdade: camadas empilhadas do mesmo desenho, com lateral, que pegam a luz e a perspectiva.
 function pilula(w, h, fundo = 0.022) {
   const r = h / 2 - 0.006, x = w / 2 - h / 2, s = new THREE.Shape(); s.moveTo(-x, -r); s.lineTo(x, -r); s.absarc(x, 0, r, -Math.PI / 2, Math.PI / 2, false); s.lineTo(-x, r); s.absarc(-x, 0, r, Math.PI / 2, Math.PI * 1.5, false);
@@ -132,15 +132,13 @@ function relevo(pai, w, h, lado, topo, aura, alto = 0.02) {
   return { c, g: c.getContext('2d'), t, topo, corpo, cara, mancha, borra() { const q = c2.getContext('2d'); q.clearRect(0, 0, c2.width, c2.height); q.filter = `blur(${aura.soma ? 5 : 2.5}px)`; q.drawImage(c, 0, 0, c2.width, c2.height); q.drawImage(c, 0, 0, c2.width, c2.height); q.filter = 'none'; t2.needsUpdate = true; } };
 }
 export function embarque(env) {
-  const M = materiais(env), g = new THREE.Group(), prato = new THREE.Group(), console_ = new THREE.Group(), teclas = {}; g.add(prato, console_);
+  const M = materiais(env), g = new THREE.Group(), console_ = new THREE.Group(), teclas = {}; g.add(console_);
   const poe = (pai, geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = m.receiveShadow = true; pai.add(m); return m; };
-  poe(prato, new THREE.CylinderGeometry(0.2, 0.215, 0.022, 64), M.laca, 0, 0.011, 0); const aro = poe(prato, new THREE.TorusGeometry(0.2, 0.004, 10, 72), M.ouro, 0, 0.022, 0); aro.rotation.x = Math.PI / 2;
-  const halo = poe(prato, new THREE.TorusGeometry(0.183, 0.0028, 8, 72), luz(0.3, 1.5, 1.3), 0, 0.0235, 0); halo.rotation.x = Math.PI / 2; halo.castShadow = false;
-  // suporte: base baixa e duas hastes finas, atrás das pílulas
-  poe(console_, new RoundedBoxGeometry(0.56, 0.022, 0.15, 3, 0.01), M.laca, 0, 0.011, 0); poe(console_, new THREE.BoxGeometry(0.53, 0.004, 0.004), M.ouro, 0, 0.018, 0.075);
-  const face = new THREE.Group(); face.position.set(0, 0.02, 0.0); face.rotation.x = -0.24; console_.add(face);
-  for (const s of [-1, 1]) { poe(face, new THREE.CylinderGeometry(0.006, 0.006, 0.27, 12), M.ouro, s * 0.17, 0.135, -0.036); for (const y of [0.115, 0.262]) { const n = poe(face, new THREE.CylinderGeometry(0.011, 0.011, 0.02, 14), M.ouro, s * 0.17, y, -0.032); n.rotation.x = Math.PI / 2; } }
-  poe(face, new THREE.CylinderGeometry(0.0045, 0.0045, 0.7, 10), M.ouro, 0, 0.115, -0.036).rotation.z = Math.PI / 2;
+  // penduradas por duas hastes finas de latão: a origem do grupo é onde elas se prendem
+  console_.position.y = 0; const DESCE = -0.375;
+  const face = new THREE.Group(); face.position.set(0, DESCE, 0.0); face.rotation.x = -0.2; console_.add(face);
+  for (const s of [-1, 1]) { poe(console_, new THREE.CylinderGeometry(0.0055, 0.0055, 0.27, 12), M.ouro, s * 0.17, -0.135, -0.05); for (const y of [0.115, 0.262]) { const n = poe(face, new THREE.CylinderGeometry(0.011, 0.011, 0.02, 14), M.ouro, s * 0.17, y, -0.032); n.rotation.x = Math.PI / 2; } }
+  poe(face, new THREE.CylinderGeometry(0.0045, 0.0045, 0.68, 10), M.ouro, 0, 0.115, -0.036).rotation.z = Math.PI / 2;
   const escuro = () => new THREE.MeshPhysicalMaterial({ color: 0x06090d, specularIntensity: 0.12, roughness: 0.6, metalness: 0, transparent: true, opacity: 0.93, envMap: env, envMapIntensity: 0.16, emissive: 0x2a8f84, emissiveIntensity: 0.03 }), menta = () => new THREE.MeshPhysicalMaterial({ color: 0x3fb8a4, specularIntensity: 0.4, roughness: 0.4, metalness: 0, envMap: env, envMapIntensity: 0.35, emissive: 0x4fe0c8, emissiveIntensity: 0.2 });
   const nova = (act, x, y, w, h, mat, lado, topo, borda, aura = { cor: 0x7ff0dc, op: 0.35, soma: true }) => {
     const cap = new THREE.Group(); cap.position.set(x, y, 0); cap.userData.act = act; face.add(cap); const corpo = poe(cap, pilula(w, h), mat, 0, 0, 0); if (borda) poe(cap, contornoPilula(w, h), new THREE.MeshStandardMaterial({ color: 0x5fae9f, roughness: 0.4, metalness: 0.6, envMap: env, envMapIntensity: 0.5 }), 0, 0, -0.006).castShadow = false;
@@ -166,7 +164,7 @@ export function embarque(env) {
   pintaTudo(); if (document.fonts && document.fonts.load) document.fonts.load('700 100px "Brainshow Caps"').then(pintaTudo).catch(() => {});
   let sobre = null, foco = null;
   return {
-    g, prato, console: console_, placa, meia: [(NW - NH * 0.4) / 2, NH * 0.43], estado,
+    g, console: console_, placa, meia: [(NW - NH * 0.4) / 2, NH * 0.43], estado,
     sobre(act) { sobre = act; }, foca(act) { foco = act; }, aperta(act) { if (teclas[act]) teclas[act].press = performance.now(); },
     anda(now, t) {
       escreve(Math.floor(now / 500) % 2 === 0); const pronto = !!estado.nome.trim();

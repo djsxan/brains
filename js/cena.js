@@ -6,13 +6,13 @@ import * as THREE from '../vendor/three.module.js';
 import { GLTFLoader } from '../vendor/jsm/loaders/GLTFLoader.js';
 import { RoundedBoxGeometry } from '../vendor/jsm/geometries/RoundedBoxGeometry.js';
 import { RoomEnvironment } from '../vendor/jsm/environments/RoomEnvironment.js';
-import { createBackdrop, createPost, jarKit, createNeon, createVines, createMotes, LOOKS, parseLook, makeLook, buildExtras, weatherAt, createLamp, createXmas } from './cenario.js?v=0.40.1';
-import { createStudio } from './estudio.js?v=0.40.1';
-import { sofa, praticavel, embarque } from './mobilia.js?v=0.40.1';
-import { createCaos } from './caos.js?v=0.40.1';
-import * as objetos from './objetos.js?v=0.40.1';
-import { USED, U, talhar, ouvir, calada, articular, Camera, daCamera, CAM, EMO, H, LIMITE, emotar as emote, sentir, molas, Mola, JEITO, silaba, daSilaba } from './rosto.js?v=0.40.1';
-import { canto } from './canto.js?v=0.40.1';
+import { createBackdrop, createPost, jarKit, createNeon, createVines, createMotes, LOOKS, parseLook, makeLook, buildExtras, weatherAt, createLamp, createXmas } from './cenario.js?v=0.41.0';
+import { createStudio } from './estudio.js?v=0.41.0';
+import { sofa, praticavel, embarque } from './mobilia.js?v=0.41.0';
+import { createCaos } from './caos.js?v=0.41.0';
+import * as objetos from './objetos.js?v=0.41.0';
+import { USED, U, talhar, ouvir, calada, articular, Camera, daCamera, CAM, EMO, H, LIMITE, emotar as emote, sentir, molas, Mola, JEITO, silaba, daSilaba } from './rosto.js?v=0.41.0';
+import { canto } from './canto.js?v=0.41.0';
 
 const T = (window.Telepatia = window.Telepatia || {});
 const log = (text) => { if (T.log) T.log('cena', text); };
@@ -236,7 +236,7 @@ function loadModel(id) {
   if (!CAST[id]) id = 'capita';
   if (!models.has(id)) {
     models.set(id, new Promise((resolve, reject) => {
-      loader.load('avatars/' + id + '.glb?v=0.40.1', (gltf) => resolve(measureHead(gltf.scene)), undefined, () => { models.delete(id); reject(new Error('não carregou ' + id)); });
+      loader.load('avatars/' + id + '.glb?v=0.41.0', (gltf) => resolve(measureHead(gltf.scene)), undefined, () => { models.delete(id); reject(new Error('não carregou ' + id)); });
     }));
   }
   return models.get(id);
@@ -486,7 +486,7 @@ addEventListener('click', (e) => { const b = pickPosto(e); if (b) { posto.aperta
 const plankMats = new Map();
 function sideMat(high) { const k = 'v' + Math.round(high * 4); if (!plankMats.has(k)) { const m = parts().wood.clone(); m.map = m.map.clone(); m.map.rotation = Math.PI / 2; m.map.repeat.set(high * 0.9, 1); m.map.needsUpdate = true; plankMats.set(k, m); } return plankMats.get(k); }
 function plankMat(wide) { if (studio) return parts().prancha || (parts().prancha = new THREE.MeshStandardMaterial({ color: 0x2d343c, metalness: 0.85, roughness: 0.4, envMap: scene.environment, envMapIntensity: 0.5 })); const k = Math.round(wide * 4); if (!plankMats.has(k)) { const m = parts().wood.clone(); m.map = m.map.clone(); m.map.repeat.set(wide * 0.9, 1); m.map.needsUpdate = true; plankMats.set(k, m); } return plankMats.get(k); }
-let sun = null, desliza = null, bigAntes, ladosNow = false, estante = [], estanteSolta = [], vivoPainel = null, moveis = [], painelG = null, posto = null, noSaguao = false, saiuAt = -1e9, postoK = 0, painelK = 1;
+let sun = null, desliza = null, bigAntes, ladosNow = false, estante = [], estanteSolta = [], vivoPainel = null, moveis = [], painelG = null, posto = null, noSaguao = false, saiuAt = -1e9, postoK = 0;
 const camAntes = { pos: new THREE.Vector3(), look: new THREE.Vector3() }, deslizaP = new THREE.Vector3(), deslizaL = new THREE.Vector3();
 // ---------- arrumação ----------
 // De cima para baixo: o letreiro e a viga de cima (ou a TV em close, quando há transmissão), as prateleiras
@@ -494,12 +494,19 @@ const camAntes = { pos: new THREE.Vector3(), look: new THREE.Vector3() }, desliz
 const DESK = 0.47, MIUDO = 0.8, CONSOLE = [['caixa', 0.21, 'ARQUIVOS'], ['chat', 0.32, 'CHAT'], ['mesa', 0.38, 'PROGRAMA'], ['tv', 0.35, 'TELA'], ['radio', 0.27, 'MÚSICA'], ['clock', 0.23, 'HORA']], CONSOLE_W = CONSOLE.reduce((s, m) => s + m[1], 0) + 5 * 0.05, TV_BIG = 2.8, TV_W = objetos.TV.w, TV_H = objetos.TV.h;
 const strip = () => parts().strip || (parts().strip = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.5, 0.98, 0.5), toneMapped: false }));
 const brass = () => parts().brass || (parts().brass = new THREE.MeshStandardMaterial({ color: 0x8f6e38, metalness: 1, roughness: 0.52, envMap: scene.environment, envMapIntensity: 0.35 }));
+function etiqueta(p) { if (p.et) return; const c = document.createElement('canvas'); c.width = 512; c.height = Math.round(512 * 0.15 / (DX * 0.94)); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; p.et = { c, t, key: '', mat: new THREE.MeshBasicMaterial({ map: t, transparent: true, toneMapped: false }) }; }
+function pintaEtiqueta(p, tempo) {
+  const e = p.et, H = e.c.height, nome = (p.me ? (p.name && p.name !== '?' ? p.name : 'você') : p.name || '').toUpperCase(), key = nome + '|' + tempo + '|' + fonteOk; if (e.key === key) return; e.key = key;
+  const g = e.c.getContext('2d'), W = 512, F = '"Brainshow Caps", "Bebas Neue", Impact, "Arial Narrow", sans-serif', um = (txt, y, px, cor) => { g.fillStyle = cor; do { g.font = `700 ${px}px ${F}`; px -= 2; } while (g.measureText(txt).width > W - 24 && px > 18); g.fillText(txt, W / 2, y); };
+  g.clearRect(0, 0, W, H); g.textAlign = 'center'; g.textBaseline = 'middle'; if ('letterSpacing' in g) g.letterSpacing = '3px'; if (tempo) { um(nome, H * 0.32, H * 0.58, '#f0d9a8'); um(tempo.toUpperCase(), H * 0.78, H * 0.4, '#d09a48'); } else um(nome, H * 0.54, H * 0.74, '#f0d9a8'); e.t.needsUpdate = true;
+}
+let fonteOk = 0; if (document.fonts && document.fonts.load) document.fonts.load('700 50px "Brainshow Caps"').then(() => { fonteOk = 1; }).catch(() => {});
 function arrange() {
   if (!renderer || !host) return;
   if (!props.chat) buildProps();
   const w = host.clientWidth || 1, h = host.clientHeight || 1;
   // Só quem está na chamada vai para o cenário principal (sofás). Quem está fora, dormindo ou só olhando o site, fica na estante.
-  const ativos = order.filter((id) => { const p = people.get(id); return p && p.online; }), eu = people.get('me'), saguao = !!(eu && eu.lobby && !eu.online && !state.big), parados = order.filter((id) => people.has(id) && !ativos.includes(id) && !(saguao && id === 'me')), n = Math.max(1, ativos.length);
+  const ativos = order.filter((id) => { const p = people.get(id); return p && p.online; }), eu = people.get('me'), saguao = !!(eu && eu.lobby && !eu.online && !state.big), parados = order.filter((id) => people.has(id) && !ativos.includes(id)), n = Math.max(1, ativos.length);
   const ratio = Math.min(window.devicePixelRatio || 1, quality === 2 ? 1.5 : quality === 1 ? 1.25 : 1);
   renderer.setPixelRatio(ratio);
   renderer.setSize(w, h, false);
@@ -510,8 +517,8 @@ function arrange() {
   const tvBlock = state.big ? tvBig + 0.06 : 0, tvWide = state.big ? TV_W * (tvBig / TV_H) + 0.1 : 0, room = Math.min(0.12, 30 / h);
   // Com a TV em close não sobra altura para a bancada nem para o letreiro: os objetos sobem para as pontas da última prateleira.
   const tall2 = aspect < 0.8 && !state.big;             // tela em pé: os objetos se dividem em duas bancadas e o móvel pode ser mais estreito
-  const DK = saguao ? 0.76 : 0.52;                       // no saguão a mesa desce: o pote de quem vai entrar precisa de altura
-  const deskH = state.big ? 0 : tall2 ? DK * 2 : DK, rowWide = (c) => (state.big ? c * DX + (aspect < 0.8 ? 1.5 : 2.2) : Math.max(c * DX + (tall2 ? 0.62 : 0.78), tall2 ? 1.56 : 2.75));
+  const DK = 0.52, deskH = state.big ? 0 : tall2 ? DK * 2 + (saguao ? 0.5 : 0) : DK,      // em pé, as pílulas de entrar ficam penduradas embaixo da mesa
+    rowWide = (c) => (state.big ? c * DX + (aspect < 0.8 ? 1.5 : 2.2) : Math.max(c * DX + (tall2 ? 0.62 : 0.78), tall2 ? 1.56 : 2.75));
   const headH = (wd) => (state.big ? 0 : 0.2 + 0.37 * Math.min(1, wd / 2.6));
   // Entre uma prateleira e a de baixo precisa caber a plaquinha com os botões: o vão é medido em pixels,
   // então depende do tamanho final dos potes. Três passadas bastam.
@@ -532,7 +539,7 @@ function arrange() {
   wide.pos.set(0, 0.03 - drop, dist); wide.look.set(0, -drop, 0);
   const sig = [w, h, cols, rows, state.big, lados, saguao, tall2, wideRow.toFixed(3), total.toFixed(3), ativos.join(','), parados.length].join('|'), changed = sig !== layoutSig;
   if (changed) shot = null;
-  const modoAgora = state.big ? 'tv' : saguao ? 'fora' : 'sala', virou = bigAntes !== undefined && bigAntes !== modoAgora && camera && props.tv && !directing(); bigAntes = modoAgora;
+  const modoAgora = state.big ? 'tv' : 'sala', virou = bigAntes !== undefined && bigAntes !== modoAgora && camera && props.tv && !directing(); bigAntes = modoAgora;
   if (virou) { desliza = { t0: performance.now(), cam: camAntes.pos.clone(), look: camAntes.look.clone(), tv: props.tv.g.position.clone(), tvS: props.tv.g.scale.x }; if (host) host.classList.add('deslizando'); }
   camAntes.pos.copy(wide.pos); camAntes.look.copy(wide.look);
   if (changed || !directing()) { camera.position.copy(wide.pos); camera.lookAt(wide.look); camera.updateMatrixWorld(); }
@@ -620,26 +627,35 @@ function arrange() {
   // lâmpadas pendentes nas laterais, quando sobra espaço ao lado do móvel
   const visHalf = (dist - 0.4) * tan * aspect, slack = visHalf - (edge + 0.12);
   lamps.forEach((l, i) => { l.group.visible = !state.big && slack > 0.16; l.group.position.set((i ? 1 : -1) * (edge + 0.14 + slack * (i ? 0.3 : 0.62)), top + 0.02 - i * 0.1, 0.4); });
-  // Estante de quem não está na chamada: ao lado, em tela deitada; numa fileira no alto, em tela em pé. Com a TV grande ela some.
+  // Estante de quem não está na chamada: ao fundo, ao lado, em tela deitada; numa fileira no alto, em tela em pé. Com a TV
+  // grande ela some. Cada pote tem uma testeira na prateleira com o nome e há quanto tempo a pessoa saiu. Eu fico embaixo de
+  // todos, perto das pílulas de entrar; depois de mim têm prioridade os que estão no site e os que saíram há menos tempo.
   for (const s of estante) { scene.remove(s); s.geometry.dispose(); } estante = [];
-  const deitada = aspect >= 1.2 && slack > 0.2, mE = parados.length, alturaE = top + 0.25 - (deskY + 0.25), sE = deitada ? Math.min(0.5, (slack - 0.04) / DX, alturaE / Math.max(1, mE) / 0.86) : Math.min(0.4, (wideRow - 0.1) / Math.max(1, mE) / DX), xE = -(edge + 0.12 + slack * 0.5);
-  parados.forEach((id, i) => { const p = people.get(id); if (!p || state.big) { if (p) { p.x = 0; p.y = 99; } return; } if (deitada) { p.x = xE; p.y = top + 0.12 - (i + 0.5) * 0.86 * sE; } else { p.x = (i - (mE - 1) / 2) * DX * sE; p.y = beamY + 0.2 + 0.42 * sE; } p.vai = [p.x, p.y, -0.2, sE]; });
-  if (mE && !state.big) { const pe = (geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = m.receiveShadow = true; scene.add(m); estante.push(m); };
-    if (deitada) { const lw = DX * sE + 0.06, y0 = top + 0.12, y1 = y0 - mE * 0.86 * sE - 0.03; for (let i = 0; i < mE; i++) pe(new RoundedBoxGeometry(lw, 0.018, 0.3, 1, 0.005), plankMat(1), xE, y0 - (i + 0.5) * 0.86 * sE - 0.4025 * sE - 0.009, -0.2); for (const s of [-1, 1]) pe(new RoundedBoxGeometry(0.016, y0 - y1 + 0.08, 0.016, 1, 0.004), parts().post, xE + s * (lw / 2 - 0.008), (y0 + y1) / 2 + 0.03, -0.33); pe(new RoundedBoxGeometry(lw, 0.016, 0.3, 1, 0.005), parts().post, xE, y0 + 0.06, -0.2); }
-    else pe(new RoundedBoxGeometry(mE * DX * sE + 0.08, 0.018, 0.3, 1, 0.005), plankMat(1), 0, beamY + 0.2 + 0.42 * sE - 0.4025 * sE - 0.009, -0.2); }
+  const deitada = aspect >= 1.2 && slack > 0.2, peso = (id) => { const p = people.get(id); return p.me ? 2 : p.lobby ? 1 : 0; }, naEstante = parados.slice().sort((a, b) => peso(b) - peso(a)).slice(0, deitada ? 8 : 5), mE = state.big ? 0 : naEstante.length;
+  const PASSO = 0.87, TEST = 0.15, y0 = top + 0.13, livre = y0 - (deskY + (saguao ? 0.57 : 0.2)), sofaM = (Math.min(n, cols) * DX) / 2 + 0.3, vaoX = visHalf + 0.06 - sofaM; let cE = 1, sE = 0.1, yPe = y0;
+  if (deitada) for (let q = 1; q <= (mE > 6 ? 3 : 2); q++) { const s = Math.min(0.64, (Math.min(vaoX, 0.95) - 0.06) / (q * DX), livre / Math.ceil(Math.max(1, mE) / q) / PASSO); if (s > sE + 1e-4) { sE = s; cE = q; } } else sE = Math.min(0.54, (wideRow - 0.1) / Math.max(1, mE) / DX);
+  const xE = -(visHalf + 0.03) + (cE * DX * sE + 0.05) / 2;
+  for (const id of parados) { const p = people.get(id); if (state.big || !naEstante.includes(id)) { p.x = 0; p.y = 99; } }
+  if (mE) {
+    const pe = (geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = m.receiveShadow = true; scene.add(m); estante.push(m); return m; }, lista = deitada ? naEstante.slice().reverse() : naEstante, nL = deitada ? Math.ceil(mE / cE) : 1, col = deitada ? cE : mE, lw = col * DX * sE + 0.05, x0 = deitada ? xE : 0, folga = nL * col - mE;
+    lista.forEach((id, i) => { const p = people.get(id), k = deitada ? i + folga : i, l = Math.floor(k / col), nesta = deitada && l === 0 ? col - folga : col, cc = deitada && l === 0 ? i : k % col, pisoY = deitada ? y0 - (l * PASSO + 0.68) * sE : beamY + 0.2; p.x = x0 + (cc - (nesta - 1) / 2) * DX * sE; p.y = pisoY + 0.385 * sE; p.vai = [p.x, p.y, -0.2, sE];
+      etiqueta(p); pe(new THREE.PlaneGeometry(DX * sE * 0.94, TEST * sE), p.et.mat, p.x, pisoY - 0.006 - TEST * sE / 2, -0.0405).castShadow = false; });
+    for (let l = 0; l < nL; l++) { const pisoY = deitada ? y0 - (l * PASSO + 0.68) * sE : beamY + 0.2; pe(new RoundedBoxGeometry(lw, 0.016, 0.31, 1, 0.005), plankMat(1), x0, pisoY - 0.008, -0.2); pe(new RoundedBoxGeometry(lw, TEST * sE + 0.012, 0.012, 2, 0.004), parts().post, x0, pisoY - 0.006 - TEST * sE / 2, -0.048); pe(new THREE.BoxGeometry(lw - 0.01, 0.003, 0.004), brass(), x0, pisoY - 0.002, -0.042); yPe = pisoY - 0.012 - TEST * sE; }
+    if (deitada) { for (const s of [-1, 1]) for (const z of [-0.34, -0.06]) pe(new RoundedBoxGeometry(0.014, y0 - yPe + 0.05, 0.014, 1, 0.004), parts().post, x0 + s * (lw / 2 + 0.002), (y0 + yPe) / 2 + 0.025, z); pe(new RoundedBoxGeometry(lw + 0.02, 0.014, 0.31, 1, 0.005), parts().post, x0, y0 + 0.05, -0.2); }
+  }
   if (neon && mE && !deitada && !state.big) neon.group.visible = false;
   if (saguao !== noSaguao) { noSaguao = saguao; saiuAt = saguao ? -1e9 : performance.now(); }
   if (posto && !state.big) {
-    posto.g.position.y = deskY;
-    const s = 0.86, xp = tall2 ? 0 : -0.5, yp = deskY; if (saguao) { posto.prato.position.set(xp, 0, 0.12); posto.prato.scale.setScalar(1.12); posto.console.position.set(tall2 ? 0 : 0.42, tall2 ? deskY2 - deskY : 0, 0.12); posto.console.scale.setScalar(tall2 ? 1.6 : 1.4); posto.g.position.y = yp; eu.x = xp; eu.y = yp + 0.027 + 0.385 * s; eu.vai = [eu.x, eu.y, 0.12, s]; }
+    if (saguao) { const k = tall2 ? 1.6 : deitada ? 0.98 : 1.2, meia = 0.4 * k, xp = deitada ? Math.max(xE, -visHalf + meia + 0.04) : 0; posto.g.position.set(xp, deitada ? yPe : tall2 ? deskY2 - 0.03 : deskY - 0.03, deitada ? -0.1 : 0.3); posto.console.scale.setScalar(k); }      // penduradas: na estante, ou embaixo da mesa
   }
-  { const agora = performance.now(); let fila = 0;
+  { const agora = performance.now(); let livreEm = agora; for (const q of people.values()) if (q.mv && q.mv.braco) livreEm = Math.max(livreEm, q.mv.t0 + q.mv.dur + 150);      // o braço é um só: quem chega espera a vez
     for (const q of people.values()) { const v = q.vai; q.jar.visible = !!v; if (!v) { q.posto = null; q.mv = null; continue; }
       if (!q.posto) { q.jar.position.set(v[0], v[1], v[2]); q.jar.scale.setScalar(v[3]); q.posto = v; continue; }
       const o = q.mv ? q.mv.para : q.posto; if (Math.abs(o[0] - v[0]) + Math.abs(o[1] - v[1]) + Math.abs(o[3] - v[3]) < 1e-3) { q.posto = v; continue; }
       const braco = (q.posto[3] < 0.9) !== (v[3] < 0.9) && agora - startedAt > 3000;      // mudou de lugar entre a estante e o sofá: o braço mecânico leva
-      q.mv = { t0: agora + (braco ? fila++ * 1600 : 0), dur: braco ? 3200 : 700, de: [q.jar.position.x, q.jar.position.y, q.jar.position.z, q.jar.scale.x], para: v, braco }; q.posto = v; } }
-  if (studio) { studio.layout({ estante: mE > 0 && deitada, edge, top, beamY, chao: top - (rows - 1) * rowH - 0.6025, bottom: (lados ? deskY : state.big ? top - (rows - 1) * rowH - 0.6 : tall2 ? deskY2 : deskY) - 0.12, slack, dist, big: state.big, wideRow }); for (const l of lamps) l.group.visible = false; }
+      const t0 = braco ? livreEm : agora; if (braco) livreEm += 2950;
+      q.mv = { t0, dur: braco ? 2800 : 700, de: [q.jar.position.x, q.jar.position.y, q.jar.position.z, q.jar.scale.x], para: v, braco }; q.posto = v; } }
+  if (studio) { studio.layout({ trilho: !deitada && mE ? 1.02 : 0.62, estante: mE > 0 && deitada, edge, top, beamY, chao: top - (rows - 1) * rowH - 0.6025, bottom: (lados ? deskY : state.big ? top - (rows - 1) * rowH - 0.6 : tall2 ? deskY2 : deskY) - 0.12, slack, dist, big: state.big, wideRow }); for (const l of lamps) l.group.visible = false; }
   const place = (k, x, y, size) => { const p = props[k]; p.g.userData.bx = x; p.g.userData.bz = state.big && !lados && k !== 'tv' ? 0 : 0.05; p.size = size; p.baseY = y; p.g.userData.grow = size; p.g.position.set(x, y, state.big && !lados && k !== 'tv' ? 0 : 0.05); };
   if (tall2) { place('chat', -edge + 0.25, deskY, MIUDO); place('tv', edge - 0.25, deskY, MIUDO); place('mesa', -edge + 0.27, deskY2, MIUDO); place('clock', 0.13, deskY2, MIUDO); place('radio', edge - 0.2, deskY2, MIUDO); place('caixa', 0, deskY, MIUDO); }
   else if (lados) { place('chat', -edge * 0.8, deskY, MIUDO); place('mesa', -edge * 0.4, deskY, MIUDO); place('caixa', 0.02, deskY, MIUDO); place('clock', edge * 0.38, deskY, MIUDO); place('radio', edge * 0.76, deskY, MIUDO); place('tv', 0, tvPe, tvBig / TV_H); }
@@ -668,6 +684,7 @@ function project() {
     const [lx, ly] = px(p.x, p.y - 0.4, 0.2);
     p.label.style.left = (p.me ? clamp(lx, Math.min(150, w / 2), Math.max(w - 150, w / 2)) : lx).toFixed(1) + 'px';      // meus botões não podem sair da tela
     p.label.style.top = ly.toFixed(1) + 'px';
+    if (!p.online && p.vai && !p.me) { const s = p.vai[3], a = px(p.x - DX * s * 0.46, p.y + 0.24 * s, -0.05), b = px(p.x + DX * s * 0.46, p.y - 0.4 * s, -0.05); p.label.style.left = ((a[0] + b[0]) / 2).toFixed(1) + 'px'; p.label.style.top = a[1].toFixed(1) + 'px'; p.label.style.width = (b[0] - a[0]).toFixed(0) + 'px'; p.label.style.height = (b[1] - a[1]).toFixed(0) + 'px'; } else if (p.label.style.width) p.label.style.width = p.label.style.height = '';
     if (p.me && slot.parentNode === p.label) {              // com a TV em close, os meus botões vão para a esquerda, fora da imagem
       const lado = state.big && !ladosNow && w > h * 1.2; if (lado) { slot.style.position = 'absolute'; slot.style.left = (16 - parseFloat(p.label.style.left) + p.label.offsetWidth / 2).toFixed(1) + 'px'; slot.style.top = (h / 2 - 135 - ly).toFixed(1) + 'px'; } else if (slot.style.position) slot.style.cssText = ''; slot.classList.toggle('coluna', lado);
     }
@@ -1335,6 +1352,8 @@ function animate(p, now, dt, speaker) {
   if (p.lobby) text = '';
   else if (!p.online) text = 'fora há ' + (Date.now() - p.since < 60e3 ? 'instantes' : span(Date.now() - p.since));
   else if (quiet >= 60e3) text = (mood === 'sono' ? 'dormindo · ' : '') + span(quiet) + ' sem falar';
+  if (!p.online && p.et) pintaEtiqueta(p, p.me ? '' : p.lobby ? 'no site' : p.since ? text : 'fora');
+  if (!p.online) text = '';      // o tempo de quem saiu está gravado na prateleira
   if (text !== p.shown) { p.shown = text; p.time.textContent = text; }
   p.label.classList.toggle('fala', p.jaw > 0.12);
 }
@@ -1379,14 +1398,13 @@ function moverPotes(now, dt) {
     if (m.braco) { const q = Math.min(1, Math.max(0, (u - 0.24) / 0.56)); k = q * q * (3 - 2 * q); sobe = Math.min(1, Math.sin(Math.PI * Math.min(1, Math.max(0, (u - 0.16) / 0.74))) * 1.7) * 0.32; frente = Math.sin(Math.PI * k) * 0.3; if (!levando || levando.u === 0) levando = { p, u, s: m.de[3] + (m.para[3] - m.de[3]) * k }; }
     p.jar.position.set(m.de[0] + (m.para[0] - m.de[0]) * k, m.de[1] + (m.para[1] - m.de[1]) * k + sobe, m.de[2] + (m.para[2] - m.de[2]) * k + frente); p.jar.scale.setScalar(m.de[3] + (m.para[3] - m.de[3]) * k);
   }
-  if (studio && studio.braco) studio.braco(dt, levando ? { x: levando.p.jar.position.x, y: levando.p.jar.position.y + 0.43 * levando.s, z: levando.p.jar.position.z, pega: levando.u > 0.13 && levando.u < 0.9 } : null);
+  if (studio && studio.braco) studio.braco(dt, levando ? { x: levando.p.jar.position.x, y: levando.p.jar.position.y + 0.238 * levando.s, z: levando.p.jar.position.z, pega: levando.u > 0.13 && levando.u < 0.9 } : null);
 }
 function desenhar(now, dt, t, kit) {
   moverPotes(now, dt);
-  if (posto) {      // ao entrar: o braço leva o pote, o posto desce na mesa e o painel sobe no lugar dele
-    const foi = now - saiuAt, q1 = noSaguao || foi < 1100 ? 1 : 0, q2 = noSaguao ? 0 : foi < 1700 ? 0 : 1; postoK += (q1 - postoK) * Math.min(1, dt * 7); painelK += (q2 - painelK) * Math.min(1, dt * 6); if (Math.abs(q1 - postoK) < 0.004) postoK = q1; if (Math.abs(q2 - painelK) < 0.004) painelK = q2;
+  if (posto) {      // ao entrar, as pílulas se recolhem e o braço vem buscar o pote na estante
+    const q1 = noSaguao || now - saiuAt < 700 ? 1 : 0; postoK += (q1 - postoK) * Math.min(1, dt * 7); if (Math.abs(q1 - postoK) < 0.004) postoK = q1;
     posto.g.visible = postoK > 0.01 && !state.big; posto.g.scale.y = Math.max(0.001, postoK); if (posto.g.visible) posto.anda(now, t);
-    const kp = state.big ? 1 : painelK; if (painelG) { painelG.visible = kp > 0.01; painelG.scale.y = Math.max(0.001, kp); } for (const k in props) { const g = props[k].g; if (kp < 1) { g.visible = kp > 0.01; g.scale.multiplyScalar(Math.max(0.001, kp)); props[k].recolhido = true; } else if (props[k].recolhido) { g.visible = true; props[k].recolhido = false; } }
   }
   if (caos) caos.update(now, dt, show, intro, shot, !!(floor && floor.online && (floor.jaw || 0) > 0.12));
   if (directing()) direct(now);
@@ -1517,7 +1535,7 @@ function mount(box, uiBox) {
   debug.luz = () => lights; lights = { hemi, key: sun, fill, rim, air, a: refletor(0xffdfb4, -2.2, 0.3), b: refletor(0xd6e4ff, 2.2, 0.3), canhao: refletor(0xfff1dc, 0.3, 0.085), fachos, k: 0, g: new THREE.Vector3(), q: new THREE.Vector3(), raio: 1 };
   neon = createNeon(); scene.add(neon.group);
   studio = createStudio(); scene.add(studio.group);
-  posto = embarque(scene.environment); scene.add(posto.g); postoK = 0; painelK = 0;
+  posto = embarque(scene.environment); scene.add(posto.g); postoK = 0;
   caos = createCaos({ scene, studio: () => studio, props: () => props, neon: () => neon && neon.group, people: () => people, som: (k) => { if (api.onCaosSom) api.onCaosSom(k); }, treme: (ms, amp) => { shakeUntil = performance.now() + ms; shakeAmp = amp * 500 / ms; }, flash: (r, g, b, a) => flash.set(r, g, b, a), emote: (p, kind, amp, delay, dur, auto) => emote(p, kind, amp, delay, dur, auto),
     close: (p) => { if (directing() && !intro && !palco.on) { cut('close', p, null, performance.now(), 3500, { push: 0.2 }); shot.speaker = p; } }, encara: (p) => { if (directing() && !intro && !palco.on) { cut('olhos', p, null, performance.now(), 6500, { push: 0.3 }); shot.speaker = null; } } }); backdrop.mesh.visible = false;      // a sala cobre o fundo todo: a floresta não é mais desenhada
   motes = createMotes(); scene.add(motes.points);
