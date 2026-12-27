@@ -25,7 +25,7 @@ Quem sai continua na prateleira, dormindo. O pote junta poeira depois de 3 dias 
 - `js/caos.js`: o modo caos do programa (opcional, ligado na mesa de som). O cenário quebra e se conserta, a direção erra de propósito, há interrupções sem explicação, imagem de fita e sabotagens que o anfitrião dispara. As interrupções saem do relógio, para todos verem a mesma coisa.
 - `js/mobilia.js` (`regua`): a régua de comando da chamada, com as minhas teclas (microfone, som, câmera, caretas, camarim, sair) em 3D. Os botões em HTML continuam no documento para teclado e leitor de tela, e reaparecem se a régua sair de vista e durante o programa.
 - `js/cidade.js` e `cidade/`: a cidade da janela, desenho próprio, retrofuturo de dia claro com torres art déco coloridas. O modelo foi renderizado fora do app (Blender/Cycles) em duas imagens: a luz do dia e a profundidade. Um shader dá a cor da hora (manhã, dia e um dourado que fica a noite toda), põe neblina e paralaxe, e o trânsito em camadas passa por trás dos prédios. Celular usa a versão `-leve`.
-- `js/estudio.js`: a sala, uma rádio pirata do futuro. Parede de painéis creme com faixa laranja e tubulação, janela de caixilho déco para a cidade de `cidade.js`, espuma acústica, letreiro NO AR, microfone de locutor e um bastidor de som dos anos 80/90; os LEDs seguem a voz e as fitas giram com a música. A floresta de `cenario.js` continua no código, mas não é mais desenhada.
+- `js/estudio.js`: a sala, uma rádio pirata do futuro. Parede de painéis azul-petróleo com faixa laranja e tubulação, janela de caixilho déco para a cidade de `cidade.js`, espuma acústica, letreiro NO AR, microfone de locutor e um bastidor de som dos anos 80/90; os LEDs seguem a voz e as fitas giram com a música. A floresta de `cenario.js` continua no código, mas não é mais desenhada.
 - `js/cenario.js`: o que dá o clima. A floresta é um vale em 3D (rio em degraus, árvores, paredões, vaga-lumes) filmado pela mesma câmera numa imagem pequena e desfocado, e segue a hora do dia de quem assiste. Também ficam aqui o líquido e o vidro dos potes, o letreiro de neon, as plantas e o acabamento da imagem (brilho, cor, grão).
 - O tempo lá fora também muda: em alguns períodos chove, com gotas escorrendo no vidro. Sai da data e da hora, então todos veem o mesmo. No console, `Telepatia.cena.debug.rain = 1` força a chuva e `debug.hour = 21` força a hora.
 - `js/rosto.js`: o rosto. Formas da boca tiradas da voz (ressonâncias F1 e F2, lábios fechados, chiado), leitura da câmera com ajuste ao neutro de cada pessoa, emoções, molas e formas extras esculpidas em qualquer cabeça.
@@ -39,7 +39,7 @@ Quem sai continua na prateleira, dormindo. O pote junta poeira depois de 3 dias 
 
 A imagem se ajusta sozinha à máquina: se os quadros por segundo caem, a cena desliga primeiro a suavização e depois o brilho e as sombras, e lembra da escolha. Para voltar ao máximo, rode `Telepatia.cena.setQuality(2)` no console.
 
-Ao publicar uma mudança, troque o valor `brains-0.45.0` no `index.html` e no `version.json` (e o `?v=` do `cenario.js` dentro de `js/cena.js`) para os navegadores buscarem os arquivos novos.
+Ao publicar uma mudança, troque o valor `brains-0.46.0` no `index.html` e no `version.json` (e o `?v=` do `cenario.js` dentro de `js/cena.js`) para os navegadores buscarem os arquivos novos.
 
 ## Créditos e licenças
 

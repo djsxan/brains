@@ -23,7 +23,7 @@ function materiais(env) {
     veludo, liso: new THREE.MeshStandardMaterial({ color: 0x0a4543, roughness: 0.8 }),
     ouro: new THREE.MeshStandardMaterial({ color: 0x8f6e38, metalness: 1, roughness: 0.52, envMap: env, envMapIntensity: 0.35 }),
     laca: new THREE.MeshStandardMaterial({ color: 0x2e2118, metalness: 0.1, roughness: 0.6, envMap: env, envMapIntensity: 0.3 }),
-    palco: new THREE.MeshStandardMaterial({ color: 0x7a6a50, metalness: 0, roughness: 0.92 }), saia: new THREE.MeshStandardMaterial({ color: 0x55290f, metalness: 0, roughness: 0.85 }),
+    palco: new THREE.MeshStandardMaterial({ color: 0x4c3a2a, metalness: 0, roughness: 0.92 }), saia: new THREE.MeshStandardMaterial({ color: 0x42200f, metalness: 0, roughness: 0.85 }),
   });
 }
 
@@ -102,7 +102,7 @@ export function sofa(nr, passo, env, pes = true) {
   if (pes) for (const s of [-1, 1]) for (const z of [-0.24, 0.25]) { const p = poe(new THREE.CylinderGeometry(0.026, 0.018, 0.036, 18), M.laca, s * (meio + 0.05), -0.245, z); p.rotation.z = s * 0.12; poe(new THREE.CylinderGeometry(0.019, 0.018, 0.012, 18), M.ouro, s * (meio + 0.052), -0.265, z); }
   return g;
 }
-// O praticável onde o sofá pisa: um degrau creme com borda de latão, e a parede de trás, canelada à moda art déco, que desce até o chão.
+// O praticável onde o sofá pisa: um degrau de madeira escura com borda de latão, e a parede de trás, canelada à moda art déco, que desce até o chão.
 export function praticavel(larg, env, alto) {
   const M = materiais(env), g = new THREE.Group(), poe = (geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = m.receiveShadow = true; g.add(m); return m; };
   poe(new RoundedBoxGeometry(larg, 0.03, 0.96, 2, 0.01), M.palco, 0, -0.015, -0.14); poe(new THREE.BoxGeometry(larg - 0.02, 0.006, 0.006), M.ouro, 0, -0.012, 0.341);
