@@ -521,11 +521,14 @@ export function createNeon() {
   const group = new THREE.Group(), mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false });
   const sign = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 1.2 * 300 / 1024), mat); group.add(sign);
   const rod = new THREE.MeshStandardMaterial({ color: 0x10100f, metalness: 0.8, roughness: 0.4 });
-  for (const x of [-0.42, 0.42]) { const r = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.2, 6), rod); r.position.set(x, -0.2, -0.01); group.add(r); }
+  // as hastes saem de baixo do letreiro e vão presas na travessa da janela, lá atrás
+  const hastes = [], cima = new THREE.Vector3(0, 1, 0), dir = new THREE.Vector3();
+  const prende = (y, z) => { for (const r of hastes) { dir.set(0, y + 0.1, z + 0.01); const L = dir.length(); r.position.set(r.position.x, (y - 0.1) / 2, (z - 0.01) / 2); r.scale.y = L / 0.2; r.quaternion.setFromUnitVectors(cima, dir.divideScalar(L)); } };
+  for (const x of [-0.42, 0.42]) { const r = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.2, 6), rod); r.position.set(x, -0.2, -0.01); group.add(r); hastes.push(r); }
   const light = new THREE.PointLight(0xff4fa8, 0, 3.2, 1.6); light.position.set(0, -0.05, 0.35); group.add(light);
   let dipAt = 6000, level = 0, born = 0;
   return {
-    group, light,
+    group, light, prende,
     // De vez em quando o neon dá uma piscada, como todo neon.
     update(now, power) {
       if (!born) born = now;

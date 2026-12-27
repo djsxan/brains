@@ -5,6 +5,7 @@
 // A vida vem de pouca coisa: os LEDs e o alto-falante seguem a voz da sala, as fitas giram com a música,
 // o NO AR acende com o programa e luzinhas cruzam o céu da cidade.
 import * as THREE from '../vendor/three.module.js';
+import { criaCidade } from './cidade.js?v=0.42.0';
 import { RoundedBoxGeometry } from '../vendor/jsm/geometries/RoundedBoxGeometry.js';
 
 function canvasTex(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; }
@@ -30,24 +31,6 @@ function espuma() {
   t.wrapS = t.wrapT = THREE.RepeatWrapping; return t;
 }
 
-// A cidade lá fora, em camadas: cada uma é uma faixa de torres, cúpulas e anéis (desenho próprio) com fundo transparente,
-// que se repete para os lados. As de trás são mais claras e fora de foco; todas deslizam devagar, cada uma na sua velocidade.
-function faixa(semente, cor, alto, larg, borr, janelas, tubos) {
-  const W = 1024, H = 320, t = canvasTex(W, H), g = t.image.getContext('2d'), r = sorte(semente);
-  g.clearRect(0, 0, W, H); g.filter = `blur(${borr}px)`;
-  if (tubos) { g.strokeStyle = 'rgba(150,235,255,.55)'; g.lineWidth = 6; g.beginPath(); g.moveTo(0, 150); g.bezierCurveTo(W * 0.3, 70, W * 0.7, 230, W, 150); g.stroke(); }
-  for (let x = 6; x < W - 30;) {
-    const w = Math.min(W - 6 - x, larg * (0.5 + r())), h = alto * (0.35 + r() * 0.9), y = H - h, tipo = r(); g.fillStyle = cor;
-    g.fillRect(x, y, w, h + 10);
-    if (tipo < 0.3) { g.beginPath(); g.arc(x + w / 2, y, w / 2, Math.PI, 0); g.fill(); g.fillRect(x + w / 2 - 1.5, y - w / 2 - 26, 3, 28); }
-    else if (tipo < 0.55) { g.beginPath(); g.moveTo(x, y); g.lineTo(x + w / 2, y - w * 1.3); g.lineTo(x + w, y); g.fill(); }
-    else if (tipo < 0.75) { g.beginPath(); g.ellipse(x + w / 2, y + h * 0.25, w * 0.8, 7, 0, 0, 7); g.fill(); g.fillRect(x + w / 2 - 1.5, y - 34, 3, 36); }
-    if (janelas) for (let j = 0; j < h / 9; j++) for (let i = 0; i < w / 9 - 1; i++) if (r() < janelas) { g.fillStyle = r() < 0.75 ? 'rgba(255,214,128,.95)' : 'rgba(120,240,255,.95)'; g.fillRect(x + 4 + i * 9, y + 6 + j * 9, 3.6, 4.6); }
-    x += w + 4 + r() * larg * 0.5;
-  }
-  g.filter = 'none'; t.wrapS = THREE.RepeatWrapping; return t;
-}
-
 function parede() {
   const g = new THREE.Group(), Z = -0.95, tt = chapa(); tt.repeat.set(14 / 1.15, 11 / 1.15);
   const muro = new THREE.Mesh(new THREE.PlaneGeometry(14, 11), std({ map: tt, roughness: 0.5, metalness: 0.75, color: 0x8f98a4 })); muro.position.set(0, -1, Z); muro.receiveShadow = true; g.add(muro);
@@ -57,50 +40,29 @@ function parede() {
   cano(-0.66, 0.03, 0x4a535d, 0.06); cano(-0.9, 0.018, 0x4a535d, 0.04);
   // luz colorida lambendo a parede: magenta de um lado, ciano do outro
   const mancha = (cor, x, y, s) => { const t = canvasTex(128, 128), c = t.image.getContext('2d'), gr = c.createRadialGradient(64, 64, 2, 64, 64, 64); gr.addColorStop(0, cor); gr.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = gr; c.fillRect(0, 0, 128, 128); const m = new THREE.Mesh(new THREE.PlaneGeometry(s, s), new THREE.MeshBasicMaterial({ map: t, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false })); m.position.set(x, y, Z + 0.09); m.renderOrder = -1; g.add(m); return m; };
-  const manchas = [mancha('rgba(255,40,170,.2)', -2.3, -0.2, 4.6), mancha('rgba(30,220,255,.15)', 2.4, 1.0, 4.6)];
+  const manchas = [mancha('rgba(255,40,170,.1)', -2.3, -0.2, 4.6), mancha('rgba(30,220,255,.08)', 2.4, 1.0, 4.6)];
   const st = canvasTex(256, 256), sc = st.image.getContext('2d'), gr = sc.createRadialGradient(128, 140, 30, 128, 140, 190); gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(0.55, 'rgba(0,0,0,.2)'); gr.addColorStop(1, 'rgba(0,0,0,.82)'); sc.fillStyle = gr; sc.fillRect(0, 0, 256, 256);
   const sombra = new THREE.Mesh(new THREE.PlaneGeometry(9.5, 6.5), new THREE.MeshBasicMaterial({ map: st, transparent: true, depthWrite: false })); sombra.position.set(0, 0.6, Z + 0.1); sombra.renderOrder = -2; g.add(sombra);
   return { g, manchas };
 }
 
-// Parede de vidro atrás de tudo: céu que segue a hora, estrelas, um planeta com anel, três camadas de cidade deslizando,
-// trânsito de luzinhas em várias alturas e dois holofotes varrendo o céu à noite.
+// Parede de vidro atrás de tudo, com a cidade (cidade.js) e um caixilho déco: montantes de aço com friso de latão, uma
+// travessa na altura do móvel e capitéis em degraus.
 function janela() {
-  const g = new THREE.Group(), aco = std({ color: 0x1c2229, metalness: 0.9, roughness: 0.38 }), basico = (o) => new THREE.MeshBasicMaterial(Object.assign({ toneMapped: false, transparent: true, depthWrite: false }, o));
-  const ceuGeo = new THREE.PlaneGeometry(1, 1); ceuGeo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(12), 3));
-  const ceu = new THREE.Mesh(ceuGeo, new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false })); ceu.position.z = -0.03; g.add(ceu);
-  const et = canvasTex(512, 256), ec = et.image.getContext('2d'), r = sorte(5); ec.clearRect(0, 0, 512, 256); for (let i = 0; i < 150; i++) { ec.fillStyle = `rgba(255,255,255,${0.25 + r() * 0.7})`; const s = 0.8 + r() * 1.6; ec.fillRect(r() * 512, r() * 256, s, s); }
-  const estrelas = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), basico({ map: et })); estrelas.position.z = -0.028; g.add(estrelas);
-  const at = canvasTex(256, 256), ac = at.image.getContext('2d'); ac.clearRect(0, 0, 256, 256); const gp = ac.createRadialGradient(108, 108, 6, 128, 128, 70); gp.addColorStop(0, '#fff1d6'); gp.addColorStop(1, '#ffb98a'); ac.fillStyle = gp; ac.beginPath(); ac.arc(128, 128, 66, 0, 7); ac.fill(); ac.strokeStyle = 'rgba(255,230,200,.7)'; ac.lineWidth = 6; ac.beginPath(); ac.ellipse(128, 128, 116, 22, -0.3, 0, 7); ac.stroke();
-  const astro = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.5), basico({ map: at })); astro.position.z = -0.026; g.add(astro);
-  const fachos = [0, 1].map((i) => { const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array([0, 0, 0, -0.07, 1, 0, 0.07, 1, 0]), 3)); const m = new THREE.Mesh(geo, basico({ color: i ? 0x8fe8ff : 0xffd9a0, blending: THREE.AdditiveBlending, side: THREE.DoubleSide })); m.position.z = -0.024; g.add(m); return m; });
-  const camadas = [[faixa(31, '#6f4488', 150, 46, 5, 0, false), 0.005, 0.62], [faixa(47, '#472e6e', 205, 62, 3.5, 0.035, false), 0.011, 0.8], [faixa(59, '#231640', 130, 84, 2.2, 0.05, false), 0.022, 1]].map(([map, v, alt], i) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), basico({ map })); m.position.z = -0.022 + i * 0.004; m.renderOrder = i - 6; g.add(m); return { m, v, alt }; });
-  const N = 8, carros = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.024, 0.007), basico({}), N), m4 = new THREE.Matrix4(), cor = new THREE.Color(), pista = [];
-  for (let i = 0; i < N; i++) { const faixaY = Math.floor(r() * 5); pista.push({ y: 0.2 + faixaY * 0.13 + r() * 0.02, v: (0.03 + r() * 0.07) * (faixaY % 2 ? 1 : -1), f: r(), s: 0.7 + r() * 0.8 }); carros.setColorAt(i, cor.setRGB(...(r() < 0.6 ? [1.7, 1.35, 0.8] : r() < 0.5 ? [0.7, 1.6, 1.8] : [1.8, 0.5, 0.7]))); }
-  carros.position.z = -0.008; carros.frustumCulled = false; g.add(carros);
-  const barras = [0, 1].map(() => { const m = new THREE.Mesh(new THREE.BoxGeometry(1, 0.07, 0.08), aco); m.castShadow = true; g.add(m); return m; });
-  const montantes = new THREE.InstancedMesh(new THREE.BoxGeometry(0.04, 1, 0.05), aco, 12); g.add(montantes);
-  const NOITE = [[0.03, 0.03, 0.13], [0.5, 0.13, 0.42]], TARDE = [[0.16, 0.1, 0.38], [1.05, 0.5, 0.42]], DIA = [[0.2, 0.5, 0.85], [1.0, 0.82, 0.7]], mist = (a, b, k) => a + (b - a) * k;
-  let w = 1, h = 1;
+  const g = new THREE.Group(), aco = std({ color: 0x14181d, metalness: 0.6, roughness: 0.6 }), latao = std({ color: 0x8f6e38, metalness: 1, roughness: 0.52 }), m4 = new THREE.Matrix4(), cid = criaCidade(); g.add(cid.g);
+  const barra = (h, z, mat) => { const m = new THREE.Mesh(new THREE.BoxGeometry(1, h, z), mat); m.castShadow = m.receiveShadow = true; g.add(m); return m; };
+  const barras = [barra(0.07, 0.08, aco), barra(0.07, 0.08, aco), barra(0.03, 0.05, aco)], frisos = [barra(0.006, 0.006, latao), barra(0.004, 0.006, latao)];
+  const N = 9, mont = new THREE.InstancedMesh(new THREE.BoxGeometry(0.036, 1, 0.05), aco, N), fio = new THREE.InstancedMesh(new THREE.BoxGeometry(0.005, 1, 0.006), latao, N), cap = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 0.056), latao, N * 3); mont.castShadow = true; g.add(mont, fio, cap);
   return {
     g,
-    medida(larg, alto) {
-      w = larg; h = alto; for (const m of [ceu, estrelas]) m.scale.set(w, h, 1); estrelas.material.map.repeat.set(1, 1);
-      for (const c of camadas) { const a = h * c.alt; c.m.scale.set(w, a, 1); c.m.position.y = -h / 2 + a / 2; c.m.material.map.repeat.x = w / (a * 3.2); }
-      astro.position.set(w * 0.19, h * 0.16, -0.026); const s = Math.min(0.6, h * 0.42); astro.scale.set(s / 0.5, s / 0.5, 1);
-      fachos.forEach((f, i) => { f.position.x = (i ? 0.31 : -0.24) * w; f.position.y = -h / 2; f.scale.set(1, h * 1.1, 1); });
-      barras[0].scale.x = w + 0.1; barras[0].position.set(0, h / 2, 0); barras[1].scale.x = w + 0.1; barras[1].position.set(0, -h / 2, 0);
-      const n = Math.min(12, Math.max(2, Math.round(w / 1.9) + 1)); for (let i = 0; i < 12; i++) { m4.makeScale(1, i < n ? h : 0.0001, 1); m4.setPosition(-w / 2 + i * w / (n - 1), 0, 0); montantes.setMatrixAt(i, m4); } montantes.instanceMatrix.needsUpdate = true;
+    medida(w, h, trav) {
+      cid.medida(w, h); barras[0].scale.x = barras[1].scale.x = w + 0.1; barras[2].scale.x = w; barras[0].position.set(0, h / 2, 0); barras[1].position.set(0, -h / 2, 0); barras[2].position.set(0, trav, 0); for (const f of frisos) f.scale.x = w; frisos[0].position.set(0, -h / 2 + 0.032, 0.042); frisos[1].position.set(0, trav, 0.027);
+      // montantes simétricos, com um vão livre no meio, atrás de quem está no sofá
+      const vao = 1.5, xs = []; for (let x = vao / 2 + 0.35; x < w / 2; x += vao) xs.push(x, -x); xs.push(w / 2, -w / 2);
+      for (let i = 0; i < N; i++) { const x = xs[i], on = x !== undefined; mont.setMatrixAt(i, m4.makeScale(1, on ? h : 1e-4, 1).setPosition(x || 0, 0, 0)); fio.setMatrixAt(i, m4.makeScale(1, on ? h : 1e-4, 1).setPosition(x || 0, 0, 0.027)); for (let j = 0; j < 3; j++) cap.setMatrixAt(i * 3 + j, m4.makeScale(on ? 0.11 - j * 0.028 : 1e-4, 0.014, 1).setPosition(x || 0, trav - 0.024 - j * 0.018, 0)); }
+      for (const q of [mont, fio, cap]) { q.instanceMatrix.needsUpdate = true; q.computeBoundingSphere(); }
     },
-    anda(t, dt, dia) {
-      // céu: noite, fim de tarde e dia claro
-      const k1 = Math.min(1, dia * 2), k2 = Math.max(0, dia * 2 - 1), col = ceu.geometry.attributes.color;
-      for (let i = 0; i < 4; i++) { const q = i < 2 ? 0 : 1; for (let j = 0; j < 3; j++) col.array[i * 3 + j] = 0.78 * mist(mist(NOITE[q][j], TARDE[q][j], k1), DIA[q][j], k2); } col.needsUpdate = true;
-      estrelas.material.opacity = Math.max(0, 1 - dia * 2.2); astro.material.opacity = 0.55 + 0.45 * (1 - k2);
-      camadas.forEach((c, i) => { c.m.material.map.offset.x += c.v * dt; const b = 0.62 + 0.45 * dia; c.m.material.color.setRGB(b, b, b); });
-      fachos.forEach((f, i) => { f.rotation.z = Math.sin(t * (0.13 + i * 0.05) + i * 2) * 0.55; f.material.opacity = 0; });
-      for (let i = 0; i < N; i++) { const p = pista[i], u = ((t * p.v + p.f) % 1 + 1) % 1; m4.makeScale(p.s, p.s, 1); m4.setPosition((u - 0.5) * w, -h / 2 + p.y * h + Math.sin(t * 0.5 + i) * 0.006, 0); carros.setMatrixAt(i, m4); } carros.instanceMatrix.needsUpdate = true;
-    },
+    anda: (t, dt, dia, olho) => cid.anda(t, dt, dia, olho),
   };
 }
 
@@ -225,8 +187,8 @@ export function createStudio() {
     layout({ edge, top, beamY, bottom, chao, slack, dist, big, wideRow, estante, trilho = 0.62 }) {
       arm.g.visible = !big; arm.alto = beamY + trilho; arm.g.position.set(0, arm.alto, 0.02); arm.casa = -(edge + 0.12 + Math.max(0.3, slack) * 0.5);
       muro.g.position.y = bottom + 0.9;
-      const base = chao - 0.34, alto = Math.max(0.5, beamY + 0.02 - base), larg = Math.max(wideRow + 1.2, 2 * (edge + 0.12 + Math.max(0, slack)) * (1 + 1 / Math.max(2, dist)) + 0.6);
-      vidro.g.visible = !big; vidro.g.position.set(0, base + alto / 2, -0.9); vidro.medida(larg, alto);
+      const base = chao - 0.34, alto = Math.max(0.5, beamY + 0.95 - base), larg = Math.max(wideRow + 1.2, 2 * (edge + 0.12 + Math.max(0, slack)) * (1 + 1 / Math.max(2, dist)) + 0.6);
+      vidro.g.visible = !big; vidro.g.position.set(0, base + alto / 2, -0.9); vidro.medida(larg, alto, beamY + 0.02 - base - alto / 2);
       const folga = !big && wideRow > 2.3;
       noAr.g.visible = folga; noAr.g.position.set(-(edge - 0.3), beamY + 0.3, -0.9);
       freq.g.visible = false;      // saiu: informação demais no fundo
@@ -236,9 +198,9 @@ export function createStudio() {
       eq.medida(Math.max(0.6, wideRow - 0.4)); eq.g.position.set(0, beamY, 0.3145);
     },
     // nivel: a voz mais alta da sala (0..1); musica: rádio tocando; ar: programa no ar; chamada: há gente na sala; dia: 0 noite, 1 dia claro
-    update(t, dt, { nivel = 0, musica = false, ar = false, chamada = false, dia = 0.5 }) {
+    update(t, dt, { nivel = 0, musica = false, ar = false, chamada = false, dia = 0.5, olho = 0 }) {
       noAr.k += ((ar ? 1 : 0) - noAr.k) * Math.min(1, dt * 6); const e = noAr.k * (ar ? 0.93 + 0.07 * Math.sin(t * 31) : 1); noAr.mat.color.setRGB(0.2 + 2.3 * e, 0.035 + 0.5 * e, 0.03 + 0.34 * e);
-      vidro.anda(t, dt, dia);
+      vidro.anda(t, dt, dia, olho);
       const som = chamada ? Math.min(1, nivel * 1.25 + (musica ? 0.22 + Math.abs(Math.sin(t * 5.1)) * 0.2 : 0)) : 0;
       // espectro: cada coluna sobe depressa e cai devagar; parado, uma onda baixa passeia
       for (let c = 0; c < eq.COL; c++) {

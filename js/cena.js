@@ -6,13 +6,13 @@ import * as THREE from '../vendor/three.module.js';
 import { GLTFLoader } from '../vendor/jsm/loaders/GLTFLoader.js';
 import { RoundedBoxGeometry } from '../vendor/jsm/geometries/RoundedBoxGeometry.js';
 import { RoomEnvironment } from '../vendor/jsm/environments/RoomEnvironment.js';
-import { createBackdrop, createPost, jarKit, createNeon, createVines, createMotes, LOOKS, parseLook, makeLook, buildExtras, weatherAt, createLamp, createXmas } from './cenario.js?v=0.41.0';
-import { createStudio } from './estudio.js?v=0.41.0';
-import { sofa, praticavel, embarque } from './mobilia.js?v=0.41.0';
-import { createCaos } from './caos.js?v=0.41.0';
-import * as objetos from './objetos.js?v=0.41.0';
-import { USED, U, talhar, ouvir, calada, articular, Camera, daCamera, CAM, EMO, H, LIMITE, emotar as emote, sentir, molas, Mola, JEITO, silaba, daSilaba } from './rosto.js?v=0.41.0';
-import { canto } from './canto.js?v=0.41.0';
+import { createBackdrop, createPost, jarKit, createNeon, createVines, createMotes, LOOKS, parseLook, makeLook, buildExtras, weatherAt, createLamp, createXmas } from './cenario.js?v=0.42.0';
+import { createStudio } from './estudio.js?v=0.42.0';
+import { sofa, praticavel, embarque } from './mobilia.js?v=0.42.0';
+import { createCaos } from './caos.js?v=0.42.0';
+import * as objetos from './objetos.js?v=0.42.0';
+import { USED, U, talhar, ouvir, calada, articular, Camera, daCamera, CAM, EMO, H, LIMITE, emotar as emote, sentir, molas, Mola, JEITO, silaba, daSilaba } from './rosto.js?v=0.42.0';
+import { canto } from './canto.js?v=0.42.0';
 
 const T = (window.Telepatia = window.Telepatia || {});
 const log = (text) => { if (T.log) T.log('cena', text); };
@@ -236,7 +236,7 @@ function loadModel(id) {
   if (!CAST[id]) id = 'capita';
   if (!models.has(id)) {
     models.set(id, new Promise((resolve, reject) => {
-      loader.load('avatars/' + id + '.glb?v=0.41.0', (gltf) => resolve(measureHead(gltf.scene)), undefined, () => { models.delete(id); reject(new Error('não carregou ' + id)); });
+      loader.load('avatars/' + id + '.glb?v=0.42.0', (gltf) => resolve(measureHead(gltf.scene)), undefined, () => { models.delete(id); reject(new Error('não carregou ' + id)); });
     }));
   }
   return models.get(id);
@@ -442,7 +442,7 @@ function animateProps(now, dt) {
   props.chat.led.material.color.setHex(state.inCall ? 0x4dff9a : 0x143322);
   // medidores: a voz mais alta da sala; os dois ponteiros não andam colados
   let loud = 0; for (const p of people.values()) if (p.online) loud = Math.max(loud, p.jaw || 0);
-  if (studio) studio.update(t, dt, { nivel: loud, musica: on, ar: show.on && !show.brk, chamada: state.inCall, dia: backdrop && backdrop.sky && backdrop.sky.dim != null ? Math.min(1, Math.max(0, (1 - backdrop.sky.dim) * 2.2)) : 0.5 });
+  if (studio) studio.update(t, dt, { nivel: loud, musica: on, ar: show.on && !show.brk, chamada: state.inCall, dia: backdrop && backdrop.sky && backdrop.sky.dim != null ? Math.min(1, Math.max(0, (1 - backdrop.sky.dim) * 2.2)) : 0.5, olho: camera ? camera.position.x * 1.6 : 0 });
   if (vivoPainel) { vivoPainel.agulhas.forEach((e, i) => { const a = state.inCall ? clamp(loud * (i ? 0.85 : 1.1)) : 0; e.userData.a = (e.userData.a || 0) + (a - (e.userData.a || 0)) * Math.min(1, dt * 8); e.rotation.z = 1.1 - e.userData.a * 2.1 + Math.sin(t * 9 + i) * 0.02; }); vivoPainel.valvulas.forEach((v, i) => { const f = state.inCall ? 0.55 + 0.45 * clamp(loud * 1.4) + 0.05 * Math.sin(t * 8 + i * 2) : 0.12; v.material.color.setRGB(2.3 * f, 0.9 * f, 0.22 * f); }); }
   props.mesa.vu.forEach((v, i) => { const want = state.inCall ? clamp(loud * (i ? 0.92 : 1) + (on ? 0.25 + Math.abs(Math.sin(t * 5.4 + i)) * 0.25 : 0)) : 0; v.a += (want - v.a) * Math.min(1, dt * (want > v.a ? 14 : 5)); v.n.rotation.z = 0.8 - v.a * 1.55; v.face.material.color.setScalar(state.inCall ? 0.55 : 0.22); });
   props.tv.glass.visible = !state.tela;
@@ -622,7 +622,7 @@ function arrange() {
     if (sun) { const c = sun.shadow.camera, half = Math.max(wideRow, tvWide) / 2 + 0.6; c.left = -half; c.right = half; c.top = total / 2 + 0.7; c.bottom = -total / 2 - 0.7; c.near = 0.1; c.far = 16; c.updateProjectionMatrix(); }
   }
   // letreiro, plantas e poeira no ar acompanham o tamanho do móvel
-  if (neon) { const s = Math.min(1, wideRow / 2.6); neon.group.visible = !state.big; neon.group.scale.setScalar(s); neon.group.position.set(0, beamY + 0.075 + 0.2 * s, 0.03); }
+  if (neon) { const s = Math.min(1, wideRow / 2.6); neon.group.visible = !state.big; neon.group.scale.setScalar(s); neon.group.position.set(0, beamY + 0.075 + 0.2 * s, 0.03); neon.prende((0.02 - 0.075) / s - 0.2, (-0.88 - 0.03) / s); }
   if (motes) motes.u.uBox.value.set(edge + 0.7, total / 2 + 0.1, 1.3);
   // lâmpadas pendentes nas laterais, quando sobra espaço ao lado do móvel
   const visHalf = (dist - 0.4) * tan * aspect, slack = visHalf - (edge + 0.12);
