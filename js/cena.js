@@ -6,13 +6,13 @@ import * as THREE from '../vendor/three.module.js';
 import { GLTFLoader } from '../vendor/jsm/loaders/GLTFLoader.js';
 import { RoundedBoxGeometry } from '../vendor/jsm/geometries/RoundedBoxGeometry.js';
 import { RoomEnvironment } from '../vendor/jsm/environments/RoomEnvironment.js';
-import { createBackdrop, createPost, jarKit, createNeon, createVines, createMotes, LOOKS, parseLook, makeLook, buildExtras, weatherAt, createLamp, createXmas } from './cenario.js?v=0.40.0';
-import { createStudio } from './estudio.js?v=0.40.0';
-import { sofa, praticavel, embarque } from './mobilia.js?v=0.40.0';
-import { createCaos } from './caos.js?v=0.40.0';
-import * as objetos from './objetos.js?v=0.40.0';
-import { USED, U, talhar, ouvir, calada, articular, Camera, daCamera, CAM, EMO, H, LIMITE, emotar as emote, sentir, molas, Mola, JEITO, silaba, daSilaba } from './rosto.js?v=0.40.0';
-import { canto } from './canto.js?v=0.40.0';
+import { createBackdrop, createPost, jarKit, createNeon, createVines, createMotes, LOOKS, parseLook, makeLook, buildExtras, weatherAt, createLamp, createXmas } from './cenario.js?v=0.40.1';
+import { createStudio } from './estudio.js?v=0.40.1';
+import { sofa, praticavel, embarque } from './mobilia.js?v=0.40.1';
+import { createCaos } from './caos.js?v=0.40.1';
+import * as objetos from './objetos.js?v=0.40.1';
+import { USED, U, talhar, ouvir, calada, articular, Camera, daCamera, CAM, EMO, H, LIMITE, emotar as emote, sentir, molas, Mola, JEITO, silaba, daSilaba } from './rosto.js?v=0.40.1';
+import { canto } from './canto.js?v=0.40.1';
 
 const T = (window.Telepatia = window.Telepatia || {});
 const log = (text) => { if (T.log) T.log('cena', text); };
@@ -236,7 +236,7 @@ function loadModel(id) {
   if (!CAST[id]) id = 'capita';
   if (!models.has(id)) {
     models.set(id, new Promise((resolve, reject) => {
-      loader.load('avatars/' + id + '.glb?v=0.40.0', (gltf) => resolve(measureHead(gltf.scene)), undefined, () => { models.delete(id); reject(new Error('não carregou ' + id)); });
+      loader.load('avatars/' + id + '.glb?v=0.40.1', (gltf) => resolve(measureHead(gltf.scene)), undefined, () => { models.delete(id); reject(new Error('não carregou ' + id)); });
     }));
   }
   return models.get(id);
@@ -631,7 +631,7 @@ function arrange() {
   if (saguao !== noSaguao) { noSaguao = saguao; saiuAt = saguao ? -1e9 : performance.now(); }
   if (posto && !state.big) {
     posto.g.position.y = deskY;
-    const s = 0.86, xp = tall2 ? 0 : -0.66, yp = deskY; if (saguao) { posto.prato.position.set(xp, 0, 0.12); posto.prato.scale.setScalar(1.12); posto.console.position.set(tall2 ? 0 : 0.47, tall2 ? deskY2 - deskY : 0, 0.12); posto.console.scale.setScalar(tall2 ? 1.36 : 1.26); posto.g.position.y = yp; eu.x = xp; eu.y = yp + 0.027 + 0.385 * s; eu.vai = [eu.x, eu.y, 0.12, s]; }
+    const s = 0.86, xp = tall2 ? 0 : -0.5, yp = deskY; if (saguao) { posto.prato.position.set(xp, 0, 0.12); posto.prato.scale.setScalar(1.12); posto.console.position.set(tall2 ? 0 : 0.42, tall2 ? deskY2 - deskY : 0, 0.12); posto.console.scale.setScalar(tall2 ? 1.6 : 1.4); posto.g.position.y = yp; eu.x = xp; eu.y = yp + 0.027 + 0.385 * s; eu.vai = [eu.x, eu.y, 0.12, s]; }
   }
   { const agora = performance.now(); let fila = 0;
     for (const q of people.values()) { const v = q.vai; q.jar.visible = !!v; if (!v) { q.posto = null; q.mv = null; continue; }
@@ -1593,6 +1593,6 @@ const api = { abre, get abrindo() { return !!intro; }, canto, silaba, daSilaba, 
     const now = performance.now();
     if (directing() && !palco.on && shot && shot.subj !== p && shot.kind !== 'abertura' && now - shot.at > 2500) { const sp = shot.speaker; cut('close', p, null, now, Math.min(3200, EMO[kind].dur + 800), { move: 'push' }); shot.speaker = sp; }
   },
-  LOOKS, lookOf, cleanLook, makeLook, focus: (on) => { focusOn = !!on; }, debug, get quality() { return quality; }, setQuality: (q) => setQuality(q, true), slot, clockSlot, setProps, setShow, onShot: null, onAct: null, onPosto: null, posto: { onde: (act) => { let m = null; posto.g.traverse((o) => { if (o.userData.act === act) m = o; }); const r = host.getBoundingClientRect(); m.getWorldPosition(pv3).project(camera); return [r.left + (pv3.x + 1) / 2 * r.width, r.top + (1 - pv3.y) / 2 * r.height]; }, rect: () => (posto && noSaguao && renderer ? retangulo(posto.g, posto.placa, 0.43, 0.054) : null), nome: (o) => { if (posto) Object.assign(posto.estado, o); }, foca: (a) => { if (posto) posto.foca(a); }, aperta: (a) => { if (posto) posto.aperta(a); }, erro: () => { if (posto) posto.estado.erro = performance.now() + 1400; } }, onCaosSom: null, get caosDebug() { return caos; }, caos: (tipo, id) => { if (caos) caos.sabota(tipo, id ? people.get(id) : null); }, quemFala: () => (floor && floor.online ? floor.id : ''), onLayout: null, onPalco: null, onPlateia: null, onQuality: null, dicas(ms) { for (const k in props) props[k].label.classList.add('guia'); setTimeout(() => { for (const k in props) props[k].label.classList.remove('guia'); }, ms); }, balao, tecla: () => { tecla = performance.now(); }, get palco() { return palco.on ? palco.mode : ''; }, get tvRect() { return tvRect; }, get termRect() { return termRect; }, get rola() { return state.rola; }, pause: () => { cancelAnimationFrame(raf); raf = 0; }, step: (now) => draw(now), get pose() { return mine; }, shot: (now) => { draw(now === undefined ? performance.now() : now); return canvas.toDataURL('image/jpeg', 0.88); }, CAST, mount, unmount, sync, merge, forget, onForget: null, shelf: shelfList, watch, unwatch, onPose: null, get mounted() { return !!renderer; }, get people() { return people; } };
+  LOOKS, lookOf, cleanLook, makeLook, focus: (on) => { focusOn = !!on; }, debug, get quality() { return quality; }, setQuality: (q) => setQuality(q, true), slot, clockSlot, setProps, setShow, onShot: null, onAct: null, onPosto: null, posto: { onde: (act) => { let m = null; posto.g.traverse((o) => { if (o.userData.act === act) m = o; }); const r = host.getBoundingClientRect(); m.getWorldPosition(pv3).project(camera); return [r.left + (pv3.x + 1) / 2 * r.width, r.top + (1 - pv3.y) / 2 * r.height]; }, rect: () => (posto && noSaguao && renderer ? retangulo(posto.g, posto.placa, posto.meia[0], posto.meia[1]) : null), nome: (o) => { if (posto) Object.assign(posto.estado, o); }, foca: (a) => { if (posto) posto.foca(a); }, aperta: (a) => { if (posto) posto.aperta(a); }, erro: () => { if (posto) posto.estado.erro = performance.now() + 1400; } }, onCaosSom: null, get caosDebug() { return caos; }, caos: (tipo, id) => { if (caos) caos.sabota(tipo, id ? people.get(id) : null); }, quemFala: () => (floor && floor.online ? floor.id : ''), onLayout: null, onPalco: null, onPlateia: null, onQuality: null, dicas(ms) { for (const k in props) props[k].label.classList.add('guia'); setTimeout(() => { for (const k in props) props[k].label.classList.remove('guia'); }, ms); }, balao, tecla: () => { tecla = performance.now(); }, get palco() { return palco.on ? palco.mode : ''; }, get tvRect() { return tvRect; }, get termRect() { return termRect; }, get rola() { return state.rola; }, pause: () => { cancelAnimationFrame(raf); raf = 0; }, step: (now) => draw(now), get pose() { return mine; }, shot: (now) => { draw(now === undefined ? performance.now() : now); return canvas.toDataURL('image/jpeg', 0.88); }, CAST, mount, unmount, sync, merge, forget, onForget: null, shelf: shelfList, watch, unwatch, onPose: null, get mounted() { return !!renderer; }, get people() { return people; } };
 T.cena = api;
 window.dispatchEvent(new Event('brains-cena'));

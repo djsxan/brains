@@ -111,54 +111,66 @@ export function praticavel(larg, env, alto) {
 }
 
 // ---------- posto de embarque ----------
-// Fora da chamada, a mesa traz isto em vez do painel: um prato giratório com o pote da pessoa, uma tecla de cada lado para trocar
-// de cabeça, e um console com a plaquinha do nome, o camarim e o botão de entrar. São peças da cena: acendem e afundam.
-const DESENHO = { ant: (g, s) => { g.moveTo(s * 0.12, -s * 0.3); g.lineTo(-s * 0.18, 0); g.lineTo(s * 0.12, s * 0.3); }, prox: (g, s) => { g.moveTo(-s * 0.12, -s * 0.3); g.lineTo(s * 0.18, 0); g.lineTo(-s * 0.12, s * 0.3); } };
+// Fora da chamada, a mesa traz isto em vez do painel: o pote da pessoa num prato giratório e, ao lado, as pílulas de entrar
+// (nome em cima; embaixo a seta, Entrar, a outra seta e o camarim). São cápsulas de vidro presas num suporte fino de latão,
+// e as letras são relevo de verdade: camadas empilhadas do mesmo desenho, com lateral, que pegam a luz e a perspectiva.
+function pilula(w, h, fundo = 0.022) {
+  const r = h / 2 - 0.006, x = w / 2 - h / 2, s = new THREE.Shape(); s.moveTo(-x, -r); s.lineTo(x, -r); s.absarc(x, 0, r, -Math.PI / 2, Math.PI / 2, false); s.lineTo(-x, r); s.absarc(-x, 0, r, Math.PI / 2, Math.PI * 1.5, false);
+  const g = new THREE.ExtrudeGeometry(s, { depth: fundo, bevelEnabled: true, bevelSize: 0.006, bevelThickness: 0.008, bevelSegments: 5, curveSegments: 28 }); g.translate(0, 0, -fundo - 0.008); return g;
+}
+function contornoPilula(w, h) {
+  const r = h / 2, x = w / 2 - r, pts = []; for (let i = 0; i <= 20; i++) { const a = -Math.PI / 2 + i / 20 * Math.PI; pts.push(new THREE.Vector3(x + Math.cos(a) * r, Math.sin(a) * r, 0)); } for (let i = 0; i <= 20; i++) { const a = Math.PI / 2 + i / 20 * Math.PI; pts.push(new THREE.Vector3(-x + Math.cos(a) * r, Math.sin(a) * r, 0)); }
+  const k = new THREE.CurvePath(); for (let i = 0; i < pts.length; i++) { const q = pts[(i + 1) % pts.length]; if (pts[i].distanceTo(q) > 1e-5) k.add(new THREE.LineCurve3(pts[i], q)); } return new THREE.TubeGeometry(k, 120, 0.0032, 8, true);
+}
+function relevo(pai, w, h, lado, topo, aura, alto = 0.02) {
+  const c = document.createElement('canvas'); c.width = Math.round(w * 1800); c.height = Math.round(h * 1800); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+  const N = 9, geo = new THREE.PlaneGeometry(w, h), corpo = new THREE.InstancedMesh(geo, new THREE.MeshStandardMaterial({ map: t, color: lado, roughness: 0.5, metalness: 0.3, alphaTest: 0.5 }), N), m4 = new THREE.Matrix4(); for (let i = 0; i < N; i++) corpo.setMatrixAt(i, m4.makeTranslation(0, 0, 0.001 + i / N * alto)); pai.add(corpo);
+  const cara = new THREE.Mesh(geo, topo); topo.map = t; topo.transparent = true; cara.position.z = 0.001 + alto; cara.renderOrder = 3; pai.add(cara);
+  // o que a letra faz no vidro: sombra embaixo das escuras, claridade em volta das acesas
+  const c2 = document.createElement('canvas'); c2.width = c.width / 4 | 0; c2.height = c.height / 4 | 0; const t2 = new THREE.CanvasTexture(c2); t2.colorSpace = THREE.SRGBColorSpace;
+  const mancha = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: t2, color: aura.cor, transparent: true, opacity: aura.op, depthWrite: false, toneMapped: false, blending: aura.soma ? THREE.AdditiveBlending : THREE.NormalBlending })); mancha.position.set(0, aura.soma ? 0 : -0.004, 0.0006); mancha.renderOrder = 1; pai.add(mancha);
+  return { c, g: c.getContext('2d'), t, topo, corpo, cara, mancha, borra() { const q = c2.getContext('2d'); q.clearRect(0, 0, c2.width, c2.height); q.filter = `blur(${aura.soma ? 5 : 2.5}px)`; q.drawImage(c, 0, 0, c2.width, c2.height); q.drawImage(c, 0, 0, c2.width, c2.height); q.filter = 'none'; t2.needsUpdate = true; } };
+}
 export function embarque(env) {
   const M = materiais(env), g = new THREE.Group(), prato = new THREE.Group(), console_ = new THREE.Group(), teclas = {}; g.add(prato, console_);
   const poe = (pai, geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = m.receiveShadow = true; pai.add(m); return m; };
-  const tela = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return { c, g: c.getContext('2d'), t }; };
-  // prato
   poe(prato, new THREE.CylinderGeometry(0.2, 0.215, 0.022, 64), M.laca, 0, 0.011, 0); const aro = poe(prato, new THREE.TorusGeometry(0.2, 0.004, 10, 72), M.ouro, 0, 0.022, 0); aro.rotation.x = Math.PI / 2;
   const halo = poe(prato, new THREE.TorusGeometry(0.183, 0.0028, 8, 72), luz(0.3, 1.5, 1.3), 0, 0.0235, 0); halo.rotation.x = Math.PI / 2; halo.castShadow = false;
-  // tecla redonda (troca de cabeça) e tecla larga (camarim, entrar)
-  const nova = (pai, act, x, y, z, w, h, redonda) => {
-    const b = new THREE.Group(); b.position.set(x, y, z); pai.add(b); const cap = new THREE.Group(); cap.userData.act = act; b.add(cap);
-    if (redonda) { const a = poe(b, new THREE.TorusGeometry(w / 2 + 0.004, 0.006, 10, 40), M.ouro, 0, 0, 0.004); a.castShadow = false; const c = poe(cap, new THREE.CylinderGeometry(w / 2 - 0.002, w / 2, 0.026, 40), M.laca, 0, 0, 0.012); c.rotation.x = Math.PI / 2; }
-    else { poe(b, new RoundedBoxGeometry(w + 0.022, h + 0.022, 0.012, 3, 0.006), M.ouro, 0, 0, 0); poe(cap, new RoundedBoxGeometry(w, h, 0.034, 4, 0.012), M.laca, 0, 0, 0.012); }
-    const s = tela(Math.round(w * 1000), Math.round(h * 1000)), mat = new THREE.MeshBasicMaterial({ map: s.t, transparent: true, toneMapped: false }), f = new THREE.Mesh(redonda ? new THREE.CircleGeometry(w / 2 - 0.004, 40) : new THREE.PlaneGeometry(w - 0.012, h - 0.012), mat); f.position.z = redonda ? 0.0258 : 0.0296; cap.add(f);
-    const alvo = new THREE.Mesh(new THREE.PlaneGeometry(w + 0.04, h + 0.04), new THREE.MeshBasicMaterial({ visible: false })); alvo.position.z = 0.032; cap.add(alvo);      // área de toque um pouco maior que a tecla
-    return (teclas[act] = { cap, s, mat, press: 0, k: 0, base: act === 'power' ? 0.84 : 0.72 });
+  // suporte: base baixa e duas hastes finas, atrás das pílulas
+  poe(console_, new RoundedBoxGeometry(0.56, 0.022, 0.15, 3, 0.01), M.laca, 0, 0.011, 0); poe(console_, new THREE.BoxGeometry(0.53, 0.004, 0.004), M.ouro, 0, 0.018, 0.075);
+  const face = new THREE.Group(); face.position.set(0, 0.02, 0.0); face.rotation.x = -0.24; console_.add(face);
+  for (const s of [-1, 1]) { poe(face, new THREE.CylinderGeometry(0.006, 0.006, 0.27, 12), M.ouro, s * 0.17, 0.135, -0.036); for (const y of [0.115, 0.262]) { const n = poe(face, new THREE.CylinderGeometry(0.011, 0.011, 0.02, 14), M.ouro, s * 0.17, y, -0.032); n.rotation.x = Math.PI / 2; } }
+  poe(face, new THREE.CylinderGeometry(0.0045, 0.0045, 0.7, 10), M.ouro, 0, 0.115, -0.036).rotation.z = Math.PI / 2;
+  const escuro = () => new THREE.MeshPhysicalMaterial({ color: 0x06090d, specularIntensity: 0.12, roughness: 0.6, metalness: 0, transparent: true, opacity: 0.93, envMap: env, envMapIntensity: 0.16, emissive: 0x2a8f84, emissiveIntensity: 0.03 }), menta = () => new THREE.MeshPhysicalMaterial({ color: 0x3fb8a4, specularIntensity: 0.4, roughness: 0.4, metalness: 0, envMap: env, envMapIntensity: 0.35, emissive: 0x4fe0c8, emissiveIntensity: 0.2 });
+  const nova = (act, x, y, w, h, mat, lado, topo, borda, aura = { cor: 0x7ff0dc, op: 0.35, soma: true }) => {
+    const cap = new THREE.Group(); cap.position.set(x, y, 0); cap.userData.act = act; face.add(cap); const corpo = poe(cap, pilula(w, h), mat, 0, 0, 0); if (borda) poe(cap, contornoPilula(w, h), new THREE.MeshStandardMaterial({ color: 0x5fae9f, roughness: 0.4, metalness: 0.6, envMap: env, envMapIntensity: 0.5 }), 0, 0, -0.006).castShadow = false;
+    const letra = relevo(cap, w - h * 0.4, h * 0.86, lado, topo, aura); return (teclas[act] = { cap, corpo, mat, letra, press: 0, k: 0, base: mat.emissiveIntensity });
   };
-  for (const [act, s] of [['ant', -1], ['prox', 1]]) {
-    const pe = poe(prato, new RoundedBoxGeometry(0.13, 0.05, 0.11, 3, 0.02), M.laca, s * 0.3, 0.025, 0.08), inc = new THREE.Group(); pe.castShadow = true; inc.position.set(s * 0.3, 0.082, 0.1); inc.rotation.x = -0.35; prato.add(inc); poe(inc, new RoundedBoxGeometry(0.13, 0.13, 0.03, 3, 0.014), M.laca, 0, 0, -0.014);
-    const t = nova(inc, act, 0, 0, 0.002, 0.1, 0.1, true), q = t.s.g; q.fillStyle = '#0c2a2a'; q.fillRect(0, 0, 100, 100); q.translate(50, 50); q.strokeStyle = '#8ff5e2'; q.lineWidth = 9; q.lineCap = q.lineJoin = 'round'; q.beginPath(); DESENHO[act](q, 84); q.stroke(); t.s.t.needsUpdate = true;
-  }
-  // console
-  const W = 0.98; poe(console_, new RoundedBoxGeometry(W, 0.05, 0.34, 3, 0.02), M.laca, 0, 0.025, 0.04); const face = new THREE.Group(); face.position.set(0, 0.165, 0.075); face.rotation.x = -0.34; console_.add(face);
-  poe(face, new RoundedBoxGeometry(W, 0.31, 0.06, 4, 0.024), M.laca, 0, 0, -0.03); for (const y of [-0.147, 0.147]) poe(face, new THREE.BoxGeometry(W - 0.08, 0.004, 0.004), M.ouro, 0, y, 0.001);
-  for (const sx of [-1, 1]) for (const sy of [-1, 1]) { const p = poe(face, new THREE.SphereGeometry(0.0075, 12, 8), M.ouro, sx * (W / 2 - 0.022), sy * 0.128, 0); p.scale.z = 0.5; }
-  for (const s of [-1, 1]) poe(console_, new RoundedBoxGeometry(0.03, 0.27, 0.3, 3, 0.012), M.ouro, s * (W / 2 + 0.008), 0.12, 0.02).scale.set(0.6, 0.86, 0.9);
-  const visor = tela(1720, 216), placa = new THREE.Mesh(new THREE.PlaneGeometry(0.86, 0.108), new THREE.MeshBasicMaterial({ map: visor.t, toneMapped: false })); poe(face, new RoundedBoxGeometry(0.885, 0.132, 0.014, 3, 0.006), M.ouro, 0, 0.066, 0.0); placa.position.set(0, 0.066, 0.0085); placa.userData.act = 'nome'; face.add(placa);
-  const tC = nova(face, 'look', -0.29, -0.068, 0.002, 0.28, 0.108), tP = nova(face, 'power', 0.147, -0.068, 0.002, 0.552, 0.108);
-  const rotulo = (t, texto, fundo1, fundo2, tinta, px) => { const { c, g: q } = t.s, gr = q.createLinearGradient(0, 0, 0, c.height); gr.addColorStop(0, fundo1); gr.addColorStop(1, fundo2); q.fillStyle = gr; q.beginPath(); q.roundRect(0, 0, c.width, c.height, 14); q.fill(); q.fillStyle = tinta; q.textAlign = 'center'; q.textBaseline = 'middle'; if ('letterSpacing' in q) q.letterSpacing = '6px'; do { q.font = `700 ${px}px ${FONTE}`; px -= 3; } while (q.measureText(texto).width > c.width - 44 && px > 24); q.fillText(texto, c.width / 2 + 3, c.height / 2 + 5); t.s.t.needsUpdate = true; };
-  const estado = { nome: '', foco: false, caret: 0, erro: 0, pronto: false }; let ultimo = '';
+  const claro = () => new THREE.MeshStandardMaterial({ color: 0xe6fff8, roughness: 0.45, emissive: 0x9ff2e2, emissiveIntensity: 0.25 });
+  const NW = 0.72, NH = 0.112, nome = nova('nome', 0, 0.262, NW, NH, escuro(), 0x8a4a12, new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false }), true, { cor: 0xff8a2a, op: 0.75, soma: true }), placa = nome.letra.cara;
+  const desenha = (t, f) => { const q = t.letra.g, c = t.letra.c; q.setTransform(1, 0, 0, 1, 0, 0); q.clearRect(0, 0, c.width, c.height); q.fillStyle = q.strokeStyle = '#fff'; f(q, c.width, c.height); t.letra.borra();
+    // chanfro: luz na quina de cima, escuro na de baixo
+    q.setTransform(1, 0, 0, 1, 0, 0); q.globalCompositeOperation = 'source-atop'; const gr = q.createLinearGradient(0, c.height * 0.12, 0, c.height * 0.88); gr.addColorStop(0, '#ffffff'); gr.addColorStop(0.5, '#e2e2e2'); gr.addColorStop(1, '#8c8c8c'); q.fillStyle = gr; q.fillRect(0, 0, c.width, c.height); q.globalCompositeOperation = 'source-over'; t.letra.t.needsUpdate = true; };
+  const icone = (t, d, esc, larg, cheios = []) => desenha(t, (q, w, h) => { q.translate(w / 2, h / 2); q.scale(esc, esc); q.translate(-12, -12); q.lineWidth = larg; q.lineCap = q.lineJoin = 'round'; q.stroke(new Path2D(d)); for (const [x, y] of cheios) { q.beginPath(); q.arc(x, y, 1.5, 0, 7); q.fill(); } });
+  const tA = nova('ant', -0.335, 0.115, 0.112, 0.112, escuro(), 0x2c6a62, claro(), true), tP = nova('power', -0.066, 0.115, 0.4, 0.116, menta(), 0x0a4a42, new THREE.MeshPhysicalMaterial({ color: 0x06332d, roughness: 0.7, specularIntensity: 0.15 }), false, { cor: 0x05302b, op: 0.75, soma: false }), tN = nova('prox', 0.203, 0.115, 0.112, 0.112, escuro(), 0x2c6a62, claro(), true), tC = nova('look', 0.335, 0.115, 0.112, 0.112, escuro(), 0x2c6a62, claro(), true);
+  // nas redondas o desenho ocupa quase o disco todo
+  for (const [t, d, l, ch] of [[tA, 'M14.5 6l-6 6 6 6', 2.6], [tN, 'M9.5 6l6 6-6 6', 2.6], [tC, 'M12 3a9 9 0 1 0 0 18c1.4 0 2-1 2-2 0-1.5-1-2 0-3s4 1 6-2c1.5-5-2-11-8-11z', 2, [[7.5, 11], [10.5, 7.2], [15, 8]]]]) icone(t, d, t === tC ? 4.6 : 5.2, l, ch);
+  const estado = { nome: '', foco: false, caret: 0, erro: 0 }; let ultimo = '';
+  const texto = (q, txt, w, h, px, esp) => { q.textBaseline = 'middle'; q.textAlign = 'left'; if ('letterSpacing' in q) q.letterSpacing = esp + 'px'; do { q.font = `700 ${px}px ${FONTE}`; px -= 4; } while (q.measureText(txt).width > w - 30 && px > 40); const larg = q.measureText(txt).width - esp, x0 = (w - larg) / 2; q.fillText(txt, x0, h / 2 + px * 0.06); return x0; };
   function escreve(cursor) {
-    const erro = performance.now() < estado.erro, chave = [estado.nome, estado.foco && cursor, estado.caret, erro].join('|'); if (chave === ultimo) return; ultimo = chave;
-    const { c, g: q } = visor, H = c.height; q.fillStyle = erro ? '#2a0806' : '#120a03'; q.fillRect(0, 0, c.width, H); q.fillStyle = 'rgba(255,170,70,.05)'; for (let x = 0; x < c.width; x += 8) q.fillRect(x, 0, 2, H);
-    q.textBaseline = 'middle'; q.textAlign = 'left'; if ('letterSpacing' in q) q.letterSpacing = '8px'; const vazio = !estado.nome && !estado.foco, txt = (vazio ? 'escreva seu nome' : estado.nome).toUpperCase(); let px = 150; do { q.font = `700 ${px}px ${FONTE}`; px -= 6; } while (q.measureText(txt).width > c.width - 130 && px > 60);
-    const w = q.measureText(txt).width, x0 = (c.width - w) / 2; q.shadowColor = erro ? '#ff4030' : '#ff9a2e'; q.shadowBlur = vazio ? 0 : 20; q.fillStyle = erro ? '#ff8a78' : vazio ? '#8a5c28' : '#ffc46a'; q.fillText(txt, x0, H / 2 + 9);
-    if (estado.foco && cursor) { const xc = x0 + q.measureText(txt.slice(0, estado.caret)).width; q.fillRect(xc, 40, 9, H - 80); } q.shadowBlur = 0; visor.t.needsUpdate = true;
+    const erro = performance.now() < estado.erro, chave = [estado.nome, estado.foco && cursor, estado.caret, erro].join('|'); if (chave === ultimo) return; ultimo = chave; const vazio = !estado.nome && !estado.foco;
+    desenha(nome, (q, w, h) => { const txt = (vazio ? 'seu nome' : estado.nome).toUpperCase(), x0 = texto(q, txt, w, h, 142, 9); if (estado.foco && cursor) q.fillRect(x0 + q.measureText(txt.slice(0, estado.caret)).width, h * 0.16, 9, h * 0.68); });
+    nome.letra.topo.color.setRGB(...(erro ? [1.15, 0.3, 0.2] : vazio ? [0.42, 0.3, 0.17] : [1.12, 0.74, 0.34])); nome.letra.mancha.material.opacity = vazio ? 0.18 : 0.75; nome.letra.corpo.material.color.set(erro ? 0x6a1810 : vazio ? 0x3a2612 : 0x8a4a12);
   }
-  const pintaTudo = () => { rotulo(tC, 'CAMARIM', '#3a2a12', '#241806', '#f2cf8e', 62); rotulo(tP, 'ENTRAR NA CHAMADA', '#a9fbeb', '#4fd9c0', '#04241f', 74); ultimo = ''; escreve(false); };
+  const pintaTudo = () => { desenha(tP, (q, w, h) => texto(q, 'ENTRAR', w, h, 146, 14)); ultimo = ''; escreve(false); };
   pintaTudo(); if (document.fonts && document.fonts.load) document.fonts.load('700 100px "Brainshow Caps"').then(pintaTudo).catch(() => {});
   let sobre = null, foco = null;
   return {
-    g, prato, console: console_, placa, estado,
+    g, prato, console: console_, placa, meia: [(NW - NH * 0.4) / 2, NH * 0.43], estado,
     sobre(act) { sobre = act; }, foca(act) { foco = act; }, aperta(act) { if (teclas[act]) teclas[act].press = performance.now(); },
     anda(now, t) {
-      escreve(Math.floor(now / 500) % 2 === 0);
-      for (const act in teclas) { const b = teclas[act], a = (now - b.press) / 240, fundo = a >= 0 && a < 1 ? Math.sin(a * Math.PI) : 0, quer = sobre === act || foco === act ? 1 : 0; b.k += (quer - b.k) * 0.2; b.cap.position.z = -0.014 * fundo; const pulsa = act === 'power' && estado.nome.trim() ? 0.05 * Math.sin(t * 2.4) : 0, v = (act === 'power' && !estado.nome.trim() ? 0.5 : b.base) + b.k * 0.2 + pulsa + fundo * 0.15; b.mat.color.setScalar(v); }
+      escreve(Math.floor(now / 500) % 2 === 0); const pronto = !!estado.nome.trim();
+      for (const act in teclas) { const b = teclas[act], a = (now - b.press) / 240, fundo = a >= 0 && a < 1 ? Math.sin(a * Math.PI) : 0, quer = sobre === act || foco === act || (act === 'nome' && estado.foco) ? 1 : 0; b.k += (quer - b.k) * 0.2; b.cap.position.z = -0.012 * fundo + 0.006 * b.k; b.mat.emissiveIntensity = act === 'power' ? (pronto ? b.base + 0.05 * Math.sin(t * 2.4) : 0.06) + b.k * 0.2 + fundo * 0.15 : b.base + b.k * 0.22 + fundo * 0.2; }
     },
   };
 }

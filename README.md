@@ -21,7 +21,7 @@ Quem sai continua na prateleira, dormindo. O pote junta poeira depois de 3 dias 
 - `js/presence.js`: quem está na chamada e quem está falando, para a prateleira aparecer também na tela de entrada.
 - `js/cena.js`: a cena. Potes, cabeças (a boca vem do som de cada pessoa, medido no próprio aparelho), objetos da bancada, arrumação das prateleiras, o diretor de cortes do programa e a leitura do rosto pela câmera (MediaPipe Face Landmarker).
 - Expressões (`js/rosto.js`): as formas seguem as combinações do FACS (raiva com o olho arregalado sob a sobrancelha baixa, medo com a sobrancelha erguida e franzida, tristeza com as sobrancelhas juntas); o sorriso espontâneo abre em cerca de meio segundo e desmancha devagar; reação involuntária sai simétrica e a de propósito, torta; antes de arregalar o olho pisca. Piscadas: mais frequentes em conversa, nas deixas de quem fala, junto das grandes mudanças de olhar, e lentas com aceno em fala comprida.
-- `js/mobilia.js`: o sofá (malha esculpida em gomos, almofadas, braços de rolo com tachas), o praticável e o posto de embarque: fora da chamada, os botões de entrar, trocar de cabeça e camarim e a plaquinha do nome são peças em cima da mesa. O HTML correspondente continua, invisível, para teclado e leitor de tela.
+- `js/mobilia.js`: o sofá (malha esculpida em gomos, almofadas, braços de rolo com tachas), o praticável e o posto de embarque: fora da chamada, os botões de entrar, trocar de cabeça e camarim e o nome são pílulas de vidro em cima da mesa, com letras em relevo. O HTML correspondente continua, invisível, para teclado e leitor de tela.
 - `js/caos.js`: o modo caos do programa (opcional, ligado na mesa de som). O cenário quebra e se conserta, a direção erra de propósito, há interrupções sem explicação, imagem de fita e sabotagens que o anfitrião dispara. As interrupções saem do relógio, para todos verem a mesma coisa.
 - `js/estudio.js`: a sala, uma rádio pirata do futuro. Parede de chapa de metal com tubulação, janela para uma cidade futurista (desenho próprio), espuma acústica, letreiro NO AR, microfone de locutor e um bastidor de som dos anos 80/90; os LEDs seguem a voz e as fitas giram com a música. A floresta de `cenario.js` continua no código, mas não é mais desenhada.
 - `js/cenario.js`: o que dá o clima. A floresta é um vale em 3D (rio em degraus, árvores, paredões, vaga-lumes) filmado pela mesma câmera numa imagem pequena e desfocado, e segue a hora do dia de quem assiste. Também ficam aqui o líquido e o vidro dos potes, o letreiro de neon, as plantas e o acabamento da imagem (brilho, cor, grão).
@@ -37,7 +37,7 @@ Quem sai continua na prateleira, dormindo. O pote junta poeira depois de 3 dias 
 
 A imagem se ajusta sozinha à máquina: se os quadros por segundo caem, a cena desliga primeiro a suavização e depois o brilho e as sombras, e lembra da escolha. Para voltar ao máximo, rode `Telepatia.cena.setQuality(2)` no console.
 
-Ao publicar uma mudança, troque o valor `brains-0.40.0` no `index.html` e no `version.json` (e o `?v=` do `cenario.js` dentro de `js/cena.js`) para os navegadores buscarem os arquivos novos.
+Ao publicar uma mudança, troque o valor `brains-0.40.1` no `index.html` e no `version.json` (e o `?v=` do `cenario.js` dentro de `js/cena.js`) para os navegadores buscarem os arquivos novos.
 
 ## Créditos e licenças
 
