@@ -359,20 +359,20 @@ export function createBackdrop(renderer) {
 // Brilho em volta do que emite luz, um leve escurecido nas bordas, sombras puxadas para o verde-azulado,
 // altas luzes mornas e um grão fino. Tudo antes da conversão final de cor.
 const FINISH = {
-  uniforms: { tDiffuse: { value: null }, uTime: { value: 0 }, uVignette: { value: 0.5 }, uGrain: { value: 0.01 }, uAberr: { value: 0.0006 }, uFade: { value: 1 }, uFlash: { value: new THREE.Vector4(0, 0, 0, 0) } },
+  uniforms: { tDiffuse: { value: null }, uTime: { value: 0 }, uVignette: { value: 0.5 }, uGrain: { value: 0.01 }, uAberr: { value: 0.0006 }, uFade: { value: 1 }, uFrio: { value: new THREE.Vector3(0.86, 1.03, 1.08) }, uQuente: { value: new THREE.Vector3(1.06, 1, 0.92) }, uContraste: { value: 1.16 }, uCor: { value: 1.12 }, uLuz: { value: 1 }, uFlash: { value: new THREE.Vector4(0, 0, 0, 0) } },
   vertexShader: /* glsl */`varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
   fragmentShader: /* glsl */`
-    precision highp float; varying vec2 vUv; uniform sampler2D tDiffuse; uniform float uTime, uVignette, uGrain, uAberr, uFade; uniform vec4 uFlash;
+    precision highp float; varying vec2 vUv; uniform sampler2D tDiffuse; uniform float uTime, uVignette, uGrain, uAberr, uFade, uContraste, uCor, uLuz; uniform vec3 uFrio, uQuente; uniform vec4 uFlash;
     float h(vec2 p) { p = fract(p * vec2(443.897, 441.423)); p += dot(p, p.yx + 19.19); return fract((p.x + p.y) * p.x); }
     void main() {
       vec2 c = vUv - 0.5; float r2 = dot(c, c);
       vec2 o = c * r2 * uAberr * 8.0;                                   // as bordas separam um nadinha as cores, como numa lente
       vec3 col = vec3(texture2D(tDiffuse, vUv + o).r, texture2D(tDiffuse, vUv).g, texture2D(tDiffuse, vUv - o).b);
-      col = 0.18 * pow(max(col, 0.0) / 0.18, vec3(1.16)) * 0.9;                           // contraste: o escuro fica escuro
+      col = 0.18 * pow(max(col, 0.0) / 0.18, vec3(uContraste)) * 0.9 * uLuz;                           // contraste: o escuro fica escuro
       float l = dot(col, vec3(0.2126, 0.7152, 0.0722));
-      col = mix(col, col * vec3(0.86, 1.03, 1.08), smoothstep(0.35, 0.0, l) * 0.6);       // sombras frias
-      col = mix(col, col * vec3(1.06, 1.0, 0.92), smoothstep(0.5, 1.6, l) * 0.5);         // luzes mornas
-      col = mix(vec3(l), col, 1.12);                                                      // um pouco mais de cor
+      col = mix(col, col * uFrio, smoothstep(0.35, 0.0, l) * 0.6);       // sombras frias
+      col = mix(col, col * uQuente, smoothstep(0.5, 1.6, l) * 0.5);         // luzes mornas
+      col = mix(vec3(l), col, uCor);                                                      // um pouco mais de cor
       col *= mix(1.0, 1.0 - uVignette, smoothstep(0.12, 0.62, r2 * 1.35));
       col += (h(vUv * vec2(1921.0, 1081.0) + fract(uTime) * 7.0) - 0.5) * uGrain * (0.35 + l);
       col += uFlash.rgb * uFlash.a * (0.25 + 0.75 * smoothstep(0.05, 0.6, r2 * 1.6));      // clarão colorido, mais forte nas bordas
@@ -412,17 +412,6 @@ class Contato extends Pass {
     r.setRenderTarget(this.rt); this.fa.render(r); r.setRenderTarget(this.renderToScreen ? null : write); this.fb.render(r);
   }
   dispose() { this.rt.dispose(); this.a.dispose(); this.b.dispose(); this.fa.dispose(); this.fb.dispose(); }
-}
-// O que o latão, o esmalte e o vidro refletem: uma sala escura com a janela, duas luminárias compridas no teto e lâmpadas
-// quentes. Metal só parece metal quando o reflexo tem claro e escuro; uma sala branca por igual vira tinta amarela.
-export function criaReflexo(renderer) {
-  const s = new THREE.Scene(), caixa = (cor, k, x, y, z, w, h, d) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshBasicMaterial({ color: new THREE.Color(cor).multiplyScalar(k), side: THREE.DoubleSide })); m.position.set(x, y, z); s.add(m); };
-  caixa(0x1a2226, 0.5, 0, 0, 0, 20, 12, 20); caixa(0x3a2010, 0.6, 0, -5.8, 0, 19, 0.2, 19);
-  for (const x of [-4.6, -1.55, 1.55, 4.6]) caixa(0xffe2bd, 2.6, x, 4.6, 9.4, 2.3, 1.1, 0.1);              // janela alta atrás da câmera, em quatro vidros
-  caixa(0xfff0da, 13, 0, 5.6, 4.6, 13, 0.1, 0.4); caixa(0xffd9a8, 8, 0, 5.6, 2, 9, 0.1, 0.3);        // luminárias
-  caixa(0x9fd4e6, 3.5, -9.6, 0.8, 1, 0.1, 5, 1.6); caixa(0xffa860, 4.5, 9.6, 0.4, 2, 0.1, 4, 1.2);      // um lado frio, outro quente
-  caixa(0xf2c89a, 1.6, 0, 1.6, -9.6, 17, 6.5, 0.1);                                                       // a cidade
-  const p = new THREE.PMREMGenerator(renderer), t = p.fromScene(s, 0.008).texture; p.dispose(); s.traverse((o) => { if (o.geometry) { o.geometry.dispose(); o.material.dispose(); } }); return t;
 }
 export function createPost(renderer, scene, camera) {
   const size = renderer.getDrawingBufferSize(new THREE.Vector2());
@@ -583,14 +572,14 @@ export function createNeon() {
   return {
     group, light, prende,
     // De vez em quando o neon dá uma piscada, como todo neon.
-    update(now, power) {
+    update(now, power, forca = 1) {
       if (!born) born = now;
       if (now > dipAt + 900) dipAt = now + 14000 + Math.random() * 30000;
       const d = now - dipAt, age = now - born;
       let flick = d > 0 && d < 900 ? (Math.sin(d / 23) > 0.2 && d < 260) || (d > 520 && d < 600) ? 0.25 : 1 : 1;
       if (age < 1700) flick = age < 500 ? 0 : (age < 620 || (age > 800 && age < 860) || (age > 1050 && age < 1160) || age > 1400) ? 1 : 0.06;      // liga piscando
       level += (power * flick - level) * 0.5;
-      mat.color.setScalar(1.55 * level * (0.99 + 0.01 * Math.sin(now / 900))); light.intensity = 1.3 * level;
+      mat.color.setScalar(1.55 * level * (0.99 + 0.01 * Math.sin(now / 900))); light.intensity = 1.3 * level * forca * forca;
     },
   };
 }

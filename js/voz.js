@@ -9,7 +9,7 @@ export const voz = {
   ouve(de, le, now) {
     if (de !== som) { som = de; this.aberta = false; this.nivel = -7; }
     if (!motor && !this.falhou) {
-      try { motor = new Worker(new URL('./voz-motor.js?v=0.53.0', import.meta.url)); } catch (_) { this.falhou = true; return false; }
+      try { motor = new Worker(new URL('./voz-motor.js?v=0.54.0', import.meta.url)); } catch (_) { this.falhou = true; return false; }
       motor.onerror = () => { this.falhou = true; }; motor.onmessage = ({ data }) => { ocupado = 0; if (data.falhou) { this.falhou = true; this.aberta = false; return; } this.nivel += (Math.log(data.p + 1e-5) - this.nivel) * 0.65; this.aberta = this.nivel > ABRE ? true : this.nivel < FECHA ? false : this.aberta; };
     }
     if (motor && !this.falhou && !ocupado && now - (this.em || 0) > 240) { this.em = now; if (le(buf)) { ocupado = 1; motor.postMessage(buf.slice(16384 - 15600)); } }

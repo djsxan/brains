@@ -3,9 +3,9 @@
 // Para o app sobra pouco: uma imagem com a luz do dia e outra com a distância e a altura de cada ponto. Com as duas, este
 // módulo dá a cor da hora, põe a neblina entre os prédios (ela anda), faz uma paralaxe leve e passa o trânsito, que some
 // atrás das torres porque conhece a distância delas. São duas chamadas de desenho ao todo.
-// Aqui nunca anoitece: do sol da manhã ao dourado do fim de tarde, e de noite o dourado fica.
+// Há uma imagem para cada clima (clima.js): fim de tarde, manhã nublada e noite, cada uma iluminada de verdade lá no Blender.
 import * as THREE from '../vendor/three.module.js';
-import { FINO } from './materia.js?v=0.53.0';
+import { FINO } from './materia.js?v=0.54.0';
 
 const ASP = 2560 / 1070, TAN = Math.tan(31 * Math.PI / 180), DESVIO = 0.075, OLHO = 60, Y0 = 400, Y1 = 9000, Z0 = -420, Z1 = 1500;
 const COMUM = `
@@ -20,9 +20,11 @@ float nevoa(float d, float z, vec2 u) {
 
 export function criaCidade() {
   const g = new THREE.Group(), leve = window.matchMedia && matchMedia('(pointer: coarse)').matches, carrega = new THREE.TextureLoader(), U = {
-    tDados: { value: null }, tDia: { value: null }, uCorte: { value: new THREE.Vector4(0, 0, 1, 1) }, uNevoa: { value: new THREE.Color() }, uAlto: { value: new THREE.Color() }, uBaixo: { value: new THREE.Color() }, uSol: { value: new THREE.Color() }, uT: { value: 0 }, uDens: { value: 1050 }, uPar: { value: new THREE.Vector2() }, uPronta: { value: 0 } , uForca: { value: 1 }, tCarro: { value: null }, uFoco: { value: 0.0008 }, uFino: FINO };
-  let faltam = 3; const pega = (nome, srgb, k) => carrega.load(new URL('../cidade/' + nome + '.webp?v=3', import.meta.url).href, (t) => { t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.premultiplyAlpha = false; if (srgb) { t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; } else { t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; } U[k].value = t; faltam--; });
-  const p = leve ? '-leve' : ''; pega('dia' + p, true, 'tDia'); pega('dados', false, 'tDados'); pega('carros', true, 'tCarro');
+    tDados: { value: null }, tDia: { value: null }, uCorte: { value: new THREE.Vector4(0, 0, 1, 1) }, uNevoa: { value: new THREE.Color() }, uAlto: { value: new THREE.Color() }, uBaixo: { value: new THREE.Color() }, uSol: { value: new THREE.Color() }, uT: { value: 0 }, uDens: { value: 1050 }, uPar: { value: new THREE.Vector2() }, uPronta: { value: 0 } , uForca: { value: 1 }, tCarro: { value: null }, uCarro: { value: 1 }, uFoco: { value: 0.0008 }, uFino: FINO };
+  const pega = (nome, srgb, pronto) => carrega.load(new URL('../cidade/' + nome + '.webp?v=4', import.meta.url).href, (t) => { t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.premultiplyAlpha = false; if (srgb) { t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; } else { t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; } pronto(t); });
+  let faltam = 2; pega('dados', false, (t) => { U.tDados.value = t; faltam--; }); pega('carros', true, (t) => { U.tCarro.value = t; faltam--; });
+  // a cidade é uma imagem por clima, e só a do clima escolhido é baixada; na troca a neblina fecha, a imagem muda e ela abre
+  let quer = '', tem = '', nova = null; const veste = (nome) => { if (nome === quer) return; quer = nome; if (nova) { nova.dispose(); nova = null; } if (nome === tem) return; pega(nome + (leve ? '-leve' : ''), true, (t) => { if (quer === nome && tem !== nome) nova = t; else t.dispose(); }); };
   const quadro = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({ uniforms: U, toneMapped: false, vertexShader: 'varying vec2 vU; void main() { vU = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }', fragmentShader: COMUM + `
 uniform sampler2D tDia; uniform vec3 uAlto, uBaixo, uSol; uniform float uPronta, uForca, uFoco, uFino; uniform vec2 uPar; varying vec2 vU;
 void main() {
@@ -60,18 +62,15 @@ void main() {
   vI = i; bool lado = abs(jeito.z) > .9; vec2 q = vec2(lado && jeito.z < 0. ? 1. - uv.x : uv.x, uv.y); vQ = (vec2(lado ? 0. : jeito.z > 0. ? 1. : 2., 7. - tipo) + clamp(q, .01, .99)) / vec2(3., 8.); vD = w.y; vZ = w.z; vF = smoothstep(0., .06, k) * smoothstep(1., .94, k);
   vP = (i + position.xy * tam - uCorte.xy) / uCorte.zw; gl_Position = projectionMatrix * modelViewMatrix * vec4(vP - .5, 0., 1.);
 }`, fragmentShader: COMUM + `
-uniform sampler2D tCarro; uniform vec3 uSol; uniform float uPronta, uForca; varying vec2 vQ, vI, vP; varying float vD, vZ, vF;
+uniform sampler2D tCarro; uniform vec3 uSol; uniform float uCarro, uPronta, uForca; varying vec2 vQ, vI, vP; varying float vD, vZ, vF;
 void main() {
   if (vP.x < 0. || vP.x > 1. || vP.y < 0. || vP.y > 1. || dist(vI) < vD - 14.) discard;
-  vec4 k = texture2D(tCarro, vQ, -.4); vec3 c = k.rgb * uSol * 1.15 + max(k.rgb - .8, 0.) * 3.;      // faróis e luzes passam do branco
+  vec4 k = texture2D(tCarro, vQ, -.4); vec3 c = k.rgb * uSol * uCarro * 1.15 + max(k.rgb - .8, 0.) * 3.;      // faróis e luzes passam do branco
   gl_FragColor = vec4(mix(c, uNevoa, nevoa(vD, vZ, vI) * .9) * uForca, k.a * vF * uPronta);
   #include <colorspace_fragment>
 }` })); carros.position.z = -0.027; carros.renderOrder = -7; carros.frustumCulled = false; g.add(carros);
 
-  // a cor de cada hora: [hora, céu alto, céu baixo, neblina, sol]
-  const TARDE = [[0.10, 0.24, 0.50], [0.74, 0.62, 0.54], [0.38, 0.45, 0.56], [1.10, 0.96, 0.82]], MANHA = [[0.17, 0.34, 0.56], [0.80, 0.68, 0.58], [0.46, 0.49, 0.55], [1.02, 0.93, 0.85]], CLARO = [[0.14, 0.34, 0.62], [0.68, 0.76, 0.80], [0.46, 0.55, 0.62], [1.05, 1.02, 0.96]];
-  const HORA = [[0, ...TARDE], [5.5, ...TARDE], [6.8, ...MANHA], [10, ...CLARO], [15, ...CLARO], [17.6, ...TARDE], [24.01, ...TARDE]];
-  const mist = (a, b, k) => a + (b - a) * k; let W = 1, H = 1, px = 0;
+  let W = 1, H = 1, px = 0;
   return {
     g,
     medida(larg, alto) {
@@ -79,12 +78,14 @@ void main() {
       // cobre a janela inteira sem esticar; o ponto de fuga fica no meio, atrás dos potes
       const q = W / H; let cw = 0.985, ch = cw * ASP / q; if (ch > 0.985) { ch = 0.985; cw = ch * q / ASP; } U.uCorte.value.set((1 - cw) / 2, Math.max(0.0075, Math.min(0.9925 - ch, 0.42 - ch * 0.42)), cw, ch);
     },
-    // hora: 0 a 24; forca: 1 normal, menos quando o programa pede o fundo mais escuro
-    anda(t, dt, hora, olho, forca = 1, foco = 0.0008) {
-      U.uFoco.value += (foco - U.uFoco.value) * Math.min(1, dt * 4);
-      let i = 0; while (i < HORA.length - 2 && HORA[i + 1][0] <= hora) i++; const a = HORA[i], b = HORA[i + 1], k = (hora - a[0]) / (b[0] - a[0]), poe = (u, j) => u.value.setRGB(mist(a[j][0], b[j][0], k), mist(a[j][1], b[j][1], k), mist(a[j][2], b[j][2], k)); poe(U.uAlto, 1); poe(U.uBaixo, 2); poe(U.uNevoa, 3); poe(U.uSol, 4);
+    // cor: a parte `cidade` do clima (clima.js); nome: qual imagem; forca: 1 normal, menos quando o programa pede o fundo mais escuro
+    anda(t, dt, cor, nome, olho, forca = 1, foco = 0.0008) {
+      U.uFoco.value += (foco - U.uFoco.value) * Math.min(1, dt * 4); veste(nome); forca *= cor.forca;
+      U.uAlto.value.setRGB(...cor.alto); U.uBaixo.value.setRGB(...cor.baixo); U.uNevoa.value.setRGB(...cor.nevoa); U.uSol.value.setRGB(...cor.sol); U.uDens.value = cor.dens; U.uCarro.value = cor.carro;
       U.uForca.value += (forca - U.uForca.value) * Math.min(1, dt * 2); U.uT.value = t; px += (Math.max(-1, Math.min(1, olho || 0)) - px) * Math.min(1, dt * 3); U.uPar.value.set(px * 0.012, 0);
-      if (!faltam && U.uPronta.value < 1) U.uPronta.value = Math.min(1, U.uPronta.value + dt * 0.9); quadro.visible = true; carros.visible = !faltam;
+      if (nova && (!tem || U.uPronta.value <= 0.02)) { if (U.tDia.value) U.tDia.value.dispose(); U.tDia.value = nova; nova = null; tem = quer; }
+      { const abre = !faltam && tem && tem === quer; U.uPronta.value = Math.max(0, Math.min(1, U.uPronta.value + dt * (abre ? 0.9 : nova ? -2 : 0))); }
+      quadro.visible = true; carros.visible = !faltam;
     },
   };
 }

@@ -1565,6 +1565,7 @@
     // Com transmissão no programa, cada divisão do quadro tem o seu lugar para a legenda e os recados.
     T.cena.onCaosSom = (k) => T.sons.caos(k);
     $('sel-cena').value = T.cena.qualidadeFixa; $('sel-cena').addEventListener('change', (e) => T.cena.escolheQualidade(e.target.value));
+    $('sel-luz').value = T.cena.clima; $('sel-luz').addEventListener('change', (e) => T.cena.escolheClima(e.target.value));
     for (const k of ['contato', 'reflexo']) { $('sel-' + k).value = T.cena.opcoes[k] || 'auto'; $('sel-' + k).addEventListener('change', (e) => T.cena.escolheOpcao(k, e.target.value)); }
     T.cena.onQuality = (q) => toast(q ? 'Tirei alguns efeitos visuais para a chamada ficar fluida.' : 'Passei para o modo leve para a chamada ficar fluida. Dá para mudar nas configurações.');
     let plateiaAt = 0; T.cena.onPlateia = (k) => { const now = performance.now(); if (!show.on || !show.pl || show.brk > Date.now() || now - plateiaAt < (k === 'riso' ? 5000 : 15000)) return; plateiaAt = now; T.sons.plateia(k); };

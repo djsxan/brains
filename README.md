@@ -43,13 +43,13 @@ A imagem se ajusta sozinha à máquina: se os quadros por segundo caem, a cena r
 
 O painel da mesa (`js/painel.js`) é uma casca curva única, com cordões de latão, vidros abaulados e as teclas da chamada embutidas. O metal e o esmalte refletem uma salinha escura só deles (`criaReflexo`, em `js/cenario.js`): com a sala clara genérica, o latão parecia tinta amarela.
 
-Materiais e imagem: `js/materia.js` traz a nogueira (veio, poros e verniz) e o desgaste (marcas de dedo e riscos no brilho de metais, lacas e esmaltes), com três texturas pequenas em `texturas/`, geradas por programa. A cidade e os carros (`cidade/dia.webp`, `cidade/carros.webp`) são renders do Blender/Cycles feitos para este app; o fundo tem desfoque de lente. Em **Configurações > Imagem da sala** há quatro níveis (Leve, Média, Alta e Ultra) e duas opções à parte: a sombra de contato (`Contato`, em `js/cenario.js`; automática a partir da Alta) e o reflexo dos potes no balcão (`espelha`, em `js/cena.js`; automático só na Ultra, porque desenha a sala duas vezes). No Leve ficam desligados o verniz, o desgaste e o desfoque.
+Materiais e imagem: `js/materia.js` traz a nogueira (veio, poros e verniz) e o desgaste (marcas de dedo e riscos no brilho de metais, lacas e esmaltes), com três texturas pequenas em `texturas/`, geradas por programa. A cidade e os carros (`cidade/{dourado,nublada,noite}.webp`, `cidade/carros.webp`) são renders do Blender/Cycles feitos para este app; o fundo tem desfoque de lente. Em **Configurações > Imagem da sala** há quatro níveis (Leve, Média, Alta e Ultra) e duas opções à parte: a sombra de contato (`Contato`, em `js/cenario.js`; automática a partir da Alta) e o reflexo dos potes no balcão (`espelha`, em `js/cena.js`; automático só na Ultra, porque desenha a sala duas vezes). No Leve ficam desligados o verniz, o desgaste e o desfoque.
 
 Dublagem (`js/canto.js`): a boca só abre quando há voz. Em rádio e arquivo de áudio, uma rede pequena reconhece canto no meio dos instrumentos (`js/voz.js` e `js/voz-motor.js`; pesos do [YAMNet](https://github.com/tensorflow/models/tree/master/research/audioset/yamnet), do Google, licença Apache 2.0, em `models/voz.bin`; motor próprio em C, em `ferramentas/voz/`). Em YouTube e afins, o navegador não deixa ouvir o som, e quem manda é a letra com tempo do LRCLIB. Sem som e sem letra, a cabeça só acompanha o ritmo.
 
 Lugares e menus: o anfitrião (quem abriu o programa ou, fora dele, quem está há mais tempo na chamada; `anfitriao`, em `js/app.js`) fica num púlpito separado dos convidados (`pulpito`, em `js/mobilia.js`). Quem está fora fica numa estante que desce até o chão. A mesa de som (`mesaDeSom`, em `js/estudio.js`) tem um canal por pessoa. Todos os comandos da chamada são teclas do painel; no celular e com a tela no meio elas formam uma placa própria. Os menus de arquivos, tela e música abrem em cima do instrumento deles (`ancora`, em `js/app.js`; estilo `.placa`, em `tema.css`), e os rostinhos das caretas são desenho próprio.
 
-Ao publicar uma mudança, troque o valor `brains-0.53.0` no `index.html` e no `version.json` (e o `?v=` do `cenario.js` dentro de `js/cena.js`) para os navegadores buscarem os arquivos novos.
+Ao publicar uma mudança, troque o valor `brains-0.54.0` no `index.html` e no `version.json` (e o `?v=` do `cenario.js` dentro de `js/cena.js`) para os navegadores buscarem os arquivos novos.
 
 ## Créditos e licenças
 
@@ -65,3 +65,5 @@ Ao publicar uma mudança, troque o valor `brains-0.53.0` no `index.html` e no `v
 ## Cabeças da turma
 
 `turma/` guarda cabeças de pessoas reais, cifradas (AES-GCM, chave derivada da senha com PBKDF2). Sem a senha da turma aparecem como a cabeça comum. `js/turma.js` abre com a senha digitada no camarim ou pelo link `#turma=senha`. A senha, as fotos e os modelos abertos não ficam neste repositório. A malha e a pele de base são do MakeHuman (CC0).
+
+Luz da sala: `js/clima.js` guarda os três climas (fim de tarde, manhã nublada, noite). Cada um é uma folha de números que manda na cidade, no sol, nos reflexos, na água dos potes e no acabamento da imagem. A cidade tem uma imagem por clima em `cidade/`, e só a do clima escolhido é baixada. A escolha fica em Voz e vídeo > Imagem da sala > Luz da sala.

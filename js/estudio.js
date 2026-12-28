@@ -4,8 +4,8 @@
 // ponteiros acesos. A vida vem de pouca coisa: as luzes e os cursores seguem a voz de cada um, as agulhas
 // giram com a música, o NO AR acende com o programa e o trânsito cruza a cidade.
 import * as THREE from '../vendor/three.module.js';
-import { madeira } from './materia.js?v=0.53.0';
-import { criaCidade } from './cidade.js?v=0.53.0';
+import { madeira } from './materia.js?v=0.54.0';
+import { criaCidade } from './cidade.js?v=0.54.0';
 import { RoundedBoxGeometry } from '../vendor/jsm/geometries/RoundedBoxGeometry.js';
 
 function canvasTex(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; }
@@ -72,7 +72,7 @@ function janela() {
       for (let i = 0; i < N; i++) { const x = xs[i], on = x !== undefined; mont.setMatrixAt(i, m4.makeScale(1, on ? h : 1e-4, 1).setPosition(x || 0, 0, 0)); fio.setMatrixAt(i, m4.makeScale(1, on ? h : 1e-4, 1).setPosition(x || 0, 0, 0.027)); for (let j = 0; j < 3; j++) cap.setMatrixAt(i * 3 + j, m4.makeScale(on ? 0.11 - j * 0.028 : 1e-4, 0.014, 1).setPosition(x || 0, trav - 0.024 - j * 0.018, 0)); }
       for (const q of [mont, fio, cap]) { q.instanceMatrix.needsUpdate = true; q.computeBoundingSphere(); }
     },
-    anda: (t, dt, hora, olho, forca, foco) => cid.anda(t, dt, hora, olho, forca, foco),
+    anda: (...a) => cid.anda(...a),
   };
 }
 
@@ -227,10 +227,10 @@ export function createStudio() {
       rack.g.visible = !big && !retrato && slack > 0.2; rack.g.scale.setScalar(0.86); rack.g.position.set(edge + 0.1 + 0.2 + Math.max(0, slack - 0.3) * 0.5, chao - 0.27 + 0.1, -0.06);
       eq.medida(Math.max(0.6, wideRow - 0.4)); eq.g.position.set(0, beamY, 0.3145);
     },
-    // nivel: a voz mais alta da sala (0..1); musica: rádio tocando; ar: programa no ar; chamada: há gente na sala; hora: 0 a 24
-    update(t, dt, { nivel = 0, musica = false, ar = false, chamada = false, vozes = [], hora = 12, olho = 0 }) {
+    // nivel: a voz mais alta da sala (0..1); musica: rádio tocando; ar: programa no ar; chamada: há gente na sala; clima: a folha de luz (clima.js)
+    update(t, dt, { nivel = 0, musica = false, ar = false, chamada = false, vozes = [], clima, nome, olho = 0 }) {
       noAr.k += ((ar ? 1 : 0) - noAr.k) * Math.min(1, dt * 6); const e = noAr.k * (ar ? 0.93 + 0.07 * Math.sin(t * 31) : 1); noAr.mat.color.setRGB(0.2 + 2.3 * e, 0.035 + 0.5 * e, 0.03 + 0.34 * e);
-      vidro.anda(t, dt, hora, olho, ar ? 0.46 : 0.6, ar ? 0.004 : 0.0013); forca += ((ar ? 0.35 : 1) - forca) * Math.min(1, dt * 2); sol.u.uT.value = t; sol.u.uA.value = 0.075 * forca; muro.luz(34 * (0.35 + 0.65 * forca)); for (const a of luzes) a.brasa.color.setRGB(1.15, 0.44, 0.12).multiplyScalar(0.35 + 0.65 * forca);
+      vidro.anda(t, dt, clima.cidade, nome, olho, ar ? 0.46 : 0.6, ar ? 0.004 : 0.0013 * (clima.cidade.foco || 1)); forca += ((ar ? 0.35 : 1) - forca) * Math.min(1, dt * 2); sol.u.uT.value = t; sol.u.uA.value = clima.fachos * forca; sol.u.uCor.value.setRGB(...clima.fachoCor); muro.luz(34 * clima.parede * (0.35 + 0.65 * forca)); for (const a of luzes) a.brasa.color.setRGB(1.15, 0.44, 0.12).multiplyScalar(0.35 + 0.65 * forca);
       const som = chamada ? Math.min(1, nivel * 1.25 + (musica ? 0.22 + Math.abs(Math.sin(t * 5.1)) * 0.2 : 0)) : 0;
       // espectro: cada coluna sobe depressa e cai devagar; parado, uma onda baixa passeia
       for (let c = 0; c < eq.COL; c++) {

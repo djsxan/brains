@@ -1,7 +1,7 @@
 // Mobília do cenário principal: o balcão, o posto de embarque (os botões de entrar) e a régua da chamada.
 import * as THREE from '../vendor/three.module.js';
 import { RoundedBoxGeometry } from '../vendor/jsm/geometries/RoundedBoxGeometry.js';
-import { gasta, madeira } from './materia.js?v=0.53.0';
+import { gasta, madeira } from './materia.js?v=0.54.0';
 
 const FONTE = '"Brainshow Caps", "Bebas Neue", Impact, "Arial Narrow", sans-serif';
 const suave = (a, b, v) => { v = Math.max(0, Math.min(1, (v - a) / (b - a))); return v * v * (3 - 2 * v); };
@@ -180,6 +180,7 @@ export function balcao(larg, env, alto) {
   if (alto) { fita(M); poe(new THREE.BoxGeometry(larg - 0.02, alto, 0.05), M.palco, 0, -0.044 - alto / 2, 0.2); gomos(g, larg - 0.04, alto, M.saia, 0.066, 0.034, -0.044 - alto / 2, 0.226); }
   return g;
 }
+export function acende(k) { if (mats) mats.saia.emissiveIntensity = k; }
 function fita(M) {
   if (!M.fita) {      // fita de luz escondida embaixo do degrau: lambe os gomos de cima para baixo
     const c = document.createElement('canvas'); c.width = 32; c.height = 256; const q = c.getContext('2d'), v = q.createLinearGradient(0, 0, 0, 256); v.addColorStop(0, '#fff'); v.addColorStop(0.1, '#b9b9b9'); v.addColorStop(0.28, '#4c4c4c'); v.addColorStop(0.5, '#141414'); v.addColorStop(0.75, '#000'); q.fillStyle = v; q.fillRect(0, 0, 32, 256); const h = q.createLinearGradient(0, 0, 32, 0); h.addColorStop(0, 'rgba(0,0,0,.75)'); h.addColorStop(0.5, 'rgba(0,0,0,0)'); h.addColorStop(1, 'rgba(0,0,0,.75)'); q.fillStyle = h; q.fillRect(0, 0, 32, 256);
