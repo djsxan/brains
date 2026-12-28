@@ -1393,12 +1393,14 @@
   // ---------- Dublagem ----------
   // Ligada, a minha cabeça canta a música da sala, para todo mundo ver. Se eu falar de verdade, a boca volta a ser minha.
   let dublando = false;
-  const MODO_CANTO = { som: 'ouvindo a música', letra: 'pela letra', inventada: 'de improviso' };
+  const MODO_CANTO = { som: 'ouvindo a voz', letra: 'pela letra', curtir: 'só no balanço' };
   function dublar(on) {
     if (!room) return; dublando = !!on; room.setState({ dubla: dublando }); sceneSync(); pintaDubla();
     if (dublando && !T.music.state.playing) toast('Dublagem ligada. Ponha uma música para tocar e a sua cabeça canta junto.');
   }
+  let avisada = '';
   function pintaDubla() {
+    const falta = dublando && T.cena && T.cena.canto ? T.cena.canto.falta : ''; if (falta && falta !== avisada) { avisada = falta; toast(T.music.relogio && (T.music.relogio() || {}).kind === 'radio' ? 'Esta rádio não me deixa ouvir o som, então não sei quando alguém canta. A cabeça vai só curtir o ritmo.' : 'Não achei a letra desta música, então não sei onde entra a voz. A cabeça vai só curtir o ritmo.'); }
     const m = dublando && T.cena && T.cena.canto ? MODO_CANTO[T.cena.canto.modo] || '' : '', b = $('music-dubla'); if (!b) return;
     b.classList.toggle('on', dublando); b.setAttribute('aria-pressed', String(dublando)); b.lastChild.textContent = dublando ? 'Dublando' + (m ? ' ' + m : '') : 'Dublar a música'; const e = $('emo-dubla'); if (e) e.classList.toggle('on', dublando);
   }

@@ -280,18 +280,27 @@
     const agora = performance.now(), b = player.time(); let t = null;
     if (b !== null && b !== undefined) { if (rel.key !== item.key || b !== rel.bruto) { rel.bruto = b; rel.em = agora; rel.key = item.key; } const andou = (agora - rel.em) / 1000; if (andou > 2.5) return null; t = b + andou; }      // parado: propaganda ou carregando
     const dur = player.dur ? player.dur() : 0; const o = ouvido();
-    return { t, key: item.key, titulo: item.title, autor: player.autor ? player.autor() : '', dur: player.dur ? dur || undefined : 0, kind: item.kind, onda: o ? o.onda : null, taxa: o ? o.taxa : 0 };
+    return { t, key: item.key, titulo: item.title, autor: player.autor ? player.autor() : '', dur: player.dur ? dur || undefined : 0, kind: item.kind, onda: o ? o.onda : null, fala: o ? o.fala : null, taxa: o ? o.taxa : 0 };
   }
   // Escuta uma cópia do som (o que sai na caixa não passa por aqui, então o volume e a saída escolhida não mudam).
   let ou = null;
   function ouvido() {
     const a = player && player.som && player.som(); if (!a || !a.captureStream || a.paused) return null;
-    if (ou && ou.de === a) return ou.nulo ? null : ou;
+    if (ou && ou.de === a) {
+      if (ou.nulo) return null;
+      // às vezes o navegador entrega uma cópia muda (a música ainda estava abrindo, ou ele descartou a ligação): refaz
+      const agora = performance.now(); if (agora - ou.visto > 400) { ou.visto = agora; const w = ou.onda(); let s = 0; for (let i = 0; i < w.length; i += 4) s += Math.abs(w[i]); if (s > 1e-3) { ou.vivo = agora; ou.vezes = 0; } }
+      if (agora - ou.vivo < 1200 * (1 + ou.vezes)) return ou;
+      const v = ou.vezes + 1; try { for (const n of ou.nos) n.disconnect(); } catch (_) { /* já solto */ } ou = null; ouvido.vezes = v > 8 ? 8 : v;
+    } else ouvido.vezes = 0;
     try {
       const st = a.captureStream(); if (!st.getAudioTracks().length) return null;
       const ctx = (ouvido.ctx = ouvido.ctx || new (window.AudioContext || window.webkitAudioContext)()); if (ctx.state === 'suspended') ctx.resume().catch(() => {});
       const s = ctx.createMediaStreamSource(st), g = ctx.createBiquadFilter(), h = ctx.createBiquadFilter(), an = ctx.createAnalyser(), w = new Float32Array(2048); g.type = 'highpass'; g.frequency.value = 260; h.type = 'lowpass'; h.frequency.value = 3600; an.fftSize = 2048; s.connect(g).connect(h).connect(an);
-      ou = { de: a, st, taxa: ctx.sampleRate, onda: () => { an.getFloatTimeDomainData(w); return w; } };
+      const nos = [s, g, h, an];
+      // outra cópia, a 16 kHz e só com a faixa da voz (180 a 5000 Hz), para a rede que reconhece canto
+      let fala = null; try { const c2 = (ouvido.c2 = ouvido.c2 || new AudioContext({ sampleRate: 16000 })); if (c2.state === 'suspended') c2.resume().catch(() => {}); let n = c2.createMediaStreamSource(st); nos.push(n); for (const [tipo, f, q] of [['highpass', 180, -5.33], ['highpass', 180, 2.32], ['lowpass', 5000, -5.33], ['lowpass', 5000, 2.32]]) { const b = c2.createBiquadFilter(); b.type = tipo; b.frequency.value = f; b.Q.value = q; n.connect(b); n = b; nos.push(b); } const a2 = c2.createAnalyser(); a2.fftSize = 16384; n.connect(a2); nos.push(a2); fala = (w2) => { a2.getFloatTimeDomainData(w2); return true; }; } catch (_) { /* sem a segunda cópia, a cabeça só acompanha o ritmo */ }
+      ou = { de: a, st, fala, nos, visto: 0, vivo: performance.now(), vezes: ouvido.vezes || 0, taxa: ctx.sampleRate, onda: () => { an.getFloatTimeDomainData(w); return w; } };
     } catch (_) { ou = { de: a, nulo: true }; return null; }
     return ou;
   }

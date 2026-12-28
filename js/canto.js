@@ -1,10 +1,12 @@
-// Dublagem: a cabeça canta a música que está tocando. Três jeitos, do melhor para o pior:
-//   1. som da rádio ou do arquivo, quando o endereço deixa ler o áudio: a boca segue o que sai da caixa
+// Dublagem: a cabeça canta a música que está tocando, e só quando há voz. Três jeitos, do melhor para o pior:
+//   1. som da rádio ou do arquivo, quando o endereço deixa ler o áudio: uma rede pequena diz se há alguém cantando (voz.js) e,
+//      enquanto houver, a boca segue o que sai da caixa. Trecho só de instrumento: boca fechada, curtindo o ritmo
 //   2. letra com tempo (LRCLIB, aberto e sem chave): cada linha vira sílabas, e as sílabas viram boca
-//   3. sem nada disso: canta de mentira, com frases inventadas a partir do tempo da música
+//   3. sem nada disso não dá para saber onde entra a voz: a cabeça só curte o ritmo
 // Tudo é calculado pelo ponto da música, então todos veem a mesma boca. A letra só serve para o tempo e a forma da
 // boca: não aparece na tela, não é guardada nem enviada.
-import { ouvir, calada } from './rosto.js?v=0.52.0';
+import { voz } from './voz.js?v=0.53.0';
+import { ouvir, calada } from './rosto.js?v=0.53.0';
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), suave = (v) => { v = clamp(v); return v * v * (3 - 2 * v); };
 const acaso = (n) => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };       // sorteio que dá o mesmo resultado em todos os aparelhos
 
@@ -32,32 +34,27 @@ export function frases(lrc) {
   });
   return out;
 }
-// Sem letra: blocos de 4 segundos, cada um com uma frase inventada e uma pausa.
-function inventada(t) {
-  const k = Math.floor(t / 4), T = k * 4, r = (j) => acaso(k * 13 + j); if (k % 8 === 7) return null;
-  const n = 5 + Math.floor(r(1) * 6), at0 = T + 0.15 + r(2) * 0.3, V = Object.values(VOGAL), s = []; let at = at0;
-  for (let i = 0; i < n; i++) { const d = i === n - 1 ? Math.max(0.5, T + 3.4 - at) : 0.2 + r(10 + i) * 0.16, c = r(30 + i); s.push({ v: V[Math.floor(r(50 + i) * 6)], c: c < 0.25 ? 'fech' : c < 0.4 ? 'sib' : c < 0.48 ? 'fv' : '', p: i % 2 === 0, t: at, d }); at += d; }
-  return { t: at0, fim: at, s, n: k };
-}
-
 // ---------- a letra ----------
 const limpa = (t) => t.replace(/\((?:[^)]*(?:official|oficial|video|v[ií]deo|audio|[aá]udio|lyric|letra|clipe|hd|4k|remaster|ao vivo|live|visualizer|prod)[^)]*)\)|\[[^\]]*\]/gi, ' ').replace(/\b(official (music )?video|clipe oficial|lyrics?|letra|legendado|hd|4k)\b/gi, ' ').replace(/\b(ft|feat|part)\.?\s.*$/i, ' ').replace(/\|.*$/, ' ').replace(/ - topic/i, '').replace(/["“”]/g, '').replace(/\s+/g, ' ').trim();
 const guardadas = new Map();
 async function busca(titulo, autor, dur) {
   const t = limpa(titulo), a = limpa(autor || '').replace(/VEVO$/i, ''), pedidos = [t]; if (a && !t.toLowerCase().includes(a.toLowerCase())) pedidos.unshift(a + ' ' + t); if (/ - /.test(t)) pedidos.push(t.split(' - ').slice(0, 2).join(' '));
+  if (dur && / - /.test(t)) pedidos.push(t.split(' - ')[1]);      // só o nome da música: vale porque a duração confere
+  let melhor = null;
   for (const q of pedidos) {
     const r = await fetch('https://lrclib.net/api/search?' + new URLSearchParams({ q }), { signal: AbortSignal.timeout(9000) }); if (!r.ok) continue;
-    const l = (await r.json()).filter((x) => x && x.syncedLyrics && !x.instrumental); if (!l.length) continue;
-    if (dur) l.sort((x, y) => Math.abs(x.duration - dur) - Math.abs(y.duration - dur));
-    return { f: frases(l[0].syncedLyrics), folga: dur ? Math.abs(l[0].duration - dur) : 0 };
+    const l = (await r.json()).filter((x) => x && (x.syncedLyrics || x.instrumental)); if (!l.length) continue;
+    const longe = (x) => (dur ? Math.abs(x.duration - dur) : 0); if (dur) l.sort((x, y) => longe(x) - longe(y)); const x = l.find((k) => k.syncedLyrics && longe(k) < longe(l[0]) + 2) || l[0];
+    if (!melhor || longe(x) < melhor.folga) melhor = { f: x.syncedLyrics ? frases(x.syncedLyrics) : [], folga: longe(x) }; if (melhor.folga < 4) break;
   }
+  if (melhor) return melhor;
   return null;
 }
 
 // ---------- o cantor ----------
 const orelha = {}; let media = 0.02, ultimo = null, ultimoEm = 0;
 export const canto = {
-  modo: '',                                                  // 'som', 'letra' ou 'inventada': o app mostra qual está valendo
+  modo: '', falta: '',                                       // 'som', 'letra' ou 'curtir': o app mostra qual está valendo; falta: a música que ficou sem letra nem som
   // Uma vez por quadro. Devolve { v, forca, longa, frase, inicio } ou null quando não há música.
   agora(now) {
     if (now === ultimoEm) return ultimo; ultimoEm = now;
@@ -68,17 +65,19 @@ export const canto = {
     if (!m.onda) return null; const w = m.onda(); if (!w) return null;
     let s = 0; const L = w.length; for (let i = L - 900; i < L; i++) s += w[i] * w[i]; const rms = Math.sqrt(s / 900);
     if (rms > 1e-4) this.somEm = now; if (now - (this.somEm || -1e9) > 2500) return null;      // o navegador entrega silêncio quando a emissora não libera
-    this.modo = 'som'; media += (rms - media) * (rms > media ? 0.03 : 0.012);
-    ouvir(orelha, w, m.taxa, now); const forca = clamp((rms / (media + 1e-5) - 0.5) * 1.25), abre = orelha.abre = (orelha.abre || 0) + (forca - (orelha.abre || 0)) * 0.6;
+    this.modo = 'som'; this.falta = ''; media += (rms - media) * (rms > media ? 0.03 : 0.012);
+    const canta = !!m.fala && voz.ouve(m.key, m.fala, now); ouvir(orelha, w, m.taxa, now); if (!canta) { orelha.cheia = 0; orelha.abre = 0; return { v: calada(), forca: 0, longa: 0, frase: Math.floor(now / 5200), inicio: 9, pausa: true }; }
+    const forca = clamp((rms / (media + 1e-5) - 0.5) * 1.25), abre = orelha.abre = (orelha.abre || 0) + (forca - (orelha.abre || 0)) * 0.6;
     orelha.cheia = abre > 0.55 ? (orelha.cheia || now) : 0;
     return { v: orelha.v || calada(), forca: abre, longa: orelha.cheia ? clamp((now - orelha.cheia - 260) / 500) : 0, frase: Math.floor(now / 5200), inicio: 9 };
   },
   daLetra(m, now) {
     let F = null; if (m.t !== null && m.titulo && m.kind !== 'radio') {
-      const g = guardadas.get(m.key); if (!g && m.dur !== undefined) { const novo = { em: now }; guardadas.set(m.key, novo); busca(m.titulo, m.autor, m.dur).then((r) => { novo.r = r; }, () => { novo.r = null; }); } else if (g && g.r && g.r.folga < 12) F = g.r.f;
+      const g = guardadas.get(m.key); if (!g && m.dur !== undefined) { const novo = { em: now }; guardadas.set(m.key, novo); busca(m.titulo, m.autor, m.dur).then((r) => { novo.r = r; }, () => { setTimeout(() => guardadas.delete(m.key), 30000); }); } else if (g && g.r && g.r.folga < 12) F = g.r.f;
     }
     const t = m.t === null ? Date.now() / 1000 % 86400 : m.t; let fr = null;
-    if (F) { this.modo = 'letra'; for (const f of F) if (f.t <= t + 0.05) fr = f; else break; if (fr && t > fr.fim + 0.12) fr = null; } else { this.modo = 'inventada'; fr = inventada(t); if (fr && (t < fr.t || t > fr.fim + 0.12)) fr = null; }
+    const g = guardadas.get(m.key); this.falta = !F && (m.kind === 'radio' || (g && g.r !== undefined)) ? m.key : '';
+    if (F) { this.modo = 'letra'; for (const f of F) if (f.t <= t + 0.05) fr = f; else break; if (fr && t > fr.fim + 0.12) fr = null; } else this.modo = 'curtir';
     if (!fr) return { v: calada(), forca: 0, longa: 0, frase: Math.floor(t / 4), inicio: 9, pausa: true };
     let i = fr.s.length - 1; while (i > 0 && fr.s[i].t > t + 0.03) i--; const q = fr.s[i], x = t + 0.03 - q.t, v = calada(), ataque = Math.min(0.085, q.d * 0.4), c = q.c ? 1 - suave((x - ataque * 0.5) / ataque) : 0;
     v.ab = q.v[0]; v.arr = q.v[1]; v.est = q.v[2]; if (q.c) v[q.c] = c * (q.c === 'fech' ? 1 : 0.8);

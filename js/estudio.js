@@ -4,8 +4,8 @@
 // ponteiros acesos. A vida vem de pouca coisa: as luzes e os cursores seguem a voz de cada um, as agulhas
 // giram com a música, o NO AR acende com o programa e o trânsito cruza a cidade.
 import * as THREE from '../vendor/three.module.js';
-import { madeira } from './materia.js?v=0.52.0';
-import { criaCidade } from './cidade.js?v=0.52.0';
+import { madeira } from './materia.js?v=0.53.0';
+import { criaCidade } from './cidade.js?v=0.53.0';
 import { RoundedBoxGeometry } from '../vendor/jsm/geometries/RoundedBoxGeometry.js';
 
 function canvasTex(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; }
