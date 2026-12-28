@@ -22,6 +22,8 @@
   T.turma = {
     abrir, get aberta() { return !!key; }, get lista() { return lista; }, aoAbrir: (f) => { ouvintes.add(f); if (key) f(); },
     e: (id) => /^t\d$/.test(id), pronta: () => abrindo,
+    // o que a cabeça ganha de perto (pele em alta e pelos), num arquivo à parte, também cifrado; sem ele fica a cabeça de antes
+    async perto(id) { await abrindo; if (!key || !lista[id]) return null; return decifra(key, await pega(id + '-perto.bin')); },
     async cabeca(id) { await abrindo; if (!key || !lista[id]) return null; return decifra(key, await pega(id + '.bin')); },
   };
   // link colado com o app já aberto: destrava na hora, sem recarregar

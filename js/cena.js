@@ -5,7 +5,7 @@
 import * as THREE from '../vendor/three.module.js';
 import { GLTFLoader } from '../vendor/jsm/loaders/GLTFLoader.js';
 import { RoundedBoxGeometry } from '../vendor/jsm/geometries/RoundedBoxGeometry.js';
-import { CABECAS, densidade, LUZ, realca, soltos, vesteFio, materialFio, bigodeFios } from './pele.js?v=0.56.0';
+import { CABECAS, abrePacote, presos, densidade, LUZ, realca, soltos, vesteFio, materialFio, bigodeFios } from './pele.js?v=0.56.0';
 import { CLIMAS, climaDaHora, copia, mistura, criaReflexo } from './clima.js?v=0.56.0';
 import { createPost, jarKit, createNeon, createVines, createMotes, LOOKS, parseLook, makeLook, buildExtras, createLamp, createXmas } from './cenario.js?v=0.56.0';
 import { createStudio } from './estudio.js?v=0.56.0';
@@ -258,6 +258,7 @@ async function dress(p) {
   let src;
   try { src = (/^t\d$/.test(want) && await loadTurma(want)) || await loadModel(/^t\d$/.test(want) ? 'capita' : want); } catch (err) { log(err.message); return; }
   if (p.token !== token || !people.has(p.id)) return;
+  if (/^t\d$/.test(want) && T.turma && T.turma.perto) abrePacote(want, () => T.turma.perto(want));      // não espera: a cabeça aparece já e a pele em alta entra quando chegar
   undress(p);
   const model = src.clone(true), at = src.userData.head;
   model.position.set(-at.x, 0.24 - at.top, -at.z);     // topo da cabeça na altura 0 do pote, centrada
@@ -295,6 +296,8 @@ async function dress(p) {
   p.teethY = src.userData.teethY; p.anchors = src.userData.anchors;
   p.pintada = !p.meshes.some((o) => /brow/i.test(o.name));      // sobrancelha na própria pele: puxar demais borra
   p.model = model; p.dressed = want; p.pivot.add(model);
+  const veste1 = (k) => { parts().kit.underlight(k.material, p.jarU, p.shadeU, upU, k.userData.anda ? undefined : p.hairU); vesteFio(k.material, ligaPele); k.geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(at.x, at.top - 0.13, at.z), 0.3); k.frustumCulled = true; k.visible = ligaPele.value > 0; model.add(k); };
+  if (/^t\d$/.test(want)) presos(want, p.meshes.find((o) => /body/i.test(o.material.name)), [p.clip]).then((k) => { if (p.model !== model || !k) return; p.presos = k; veste1(k); }).catch((e) => log('pelos: ' + e.message));
   if (CABECAS[want]) soltos(want, [p.clip]).then((k) => { if (p.model !== model || !k) return; parts().kit.underlight(k.material, p.jarU, p.shadeU, upU, p.hairU); vesteFio(k.material, ligaPele); p.fios = k; k.geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(at.x, at.top - 0.13, at.z), 0.3); k.frustumCulled = true; k.visible = ligaPele.value > 0; model.add(k); }).catch((e) => log('fios: ' + e.message));
   applyLook(p);
 }
@@ -326,12 +329,12 @@ function andaBigode(p) {
   for (const m of metades) { const s = m.userData.lado, c = d[s < 0 ? 1 : 2], x = s * (c[0] - d[0][0]) / 0.027, y = (c[1] - d[0][1]) / 0.03; m.position.copy(m.userData.casa); m.position.x += d[0][0]; m.position.y += d[0][1]; m.position.z += d[0][2]; m.rotation.z = s * Math.max(-0.6, Math.min(0.6, Math.atan(y) * 0.85)); m.scale.x = Math.max(0.72, Math.min(1.3, 1 + x)); }
 }
 const ligaPele = { value: 1 };
-function pelos(p) { const on = ligaPele.value > 0; if (p.fios) p.fios.visible = on; if (p.extras && p.dressed in CABECAS) for (const o of p.extras.children) if (o.userData.fios) o.visible = on; else if (o.userData.curva) o.visible = !on; }
+function pelos(p) { const on = ligaPele.value > 0; if (p.fios) p.fios.visible = on; if (p.presos) p.presos.visible = on; if (p.extras && p.dressed in CABECAS) for (const o of p.extras.children) if (o.userData.fios) o.visible = on; else if (o.userData.curva) o.visible = !on; }
 function undress(p) {
   if (!p.model) return;
   p.pivot.remove(p.model);
   p.model.traverse((o) => { if (o.isMesh && o.material) o.material.dispose(); });   // malhas e texturas são do arquivo, que fica guardado
-  p.model = null; p.meshes = []; p.extras = null; p.fios = null; p.lab = null;
+  p.model = null; p.meshes = []; p.extras = null; p.fios = null; p.presos = null; p.lab = null;
 }
 
 // ---------- voz ----------
@@ -1417,7 +1420,7 @@ function animate(p, now, dt, speaker) {
   p.jarU.value.copy(L.uGlow.value).multiplyScalar(0.22 * Math.min(p.lit, 1.1) * CL.agua);      // a voz pulsa no líquido, não estoura o rosto
   p.shadeU.value.set(p.online || (p.lobby && p.me) ? 1 : p.lobby ? 0.8 : 0.45, p.online || (p.lobby && p.me) ? 1 : p.lobby ? 0.8 : 0.5);
   p.padMat.color.copy(L.uGlow.value).multiplyScalar(0.42 * p.lit);
-  p.poolMat.color.copy(L.uGlow.value).multiplyScalar(0.16 * p.lit * CL.poca); p.fundo.visible = opcao('agua') && !!agua.rt; if (p.fios && p.fios.visible) densidade(p.fios, camera.position.distanceTo(p.jar.position));
+  p.poolMat.color.copy(L.uGlow.value).multiplyScalar(0.16 * p.lit * CL.poca); p.fundo.visible = opcao('agua') && !!agua.rt; if (p.fios && p.fios.visible) densidade(p.fios, camera.position.distanceTo(p.jar.position)); if (p.presos && p.presos.visible) { densidade(p.presos, camera.position.distanceTo(p.jar.position)); p.presos.userData.anda(); }
   { const u = p.poolMat.uniforms.uLim.value, py = p.jar.position.y - 0.385 * p.jar.scale.x, host = pulp && pulp.g.visible && people.get(state.host) === p; let meia = 0; for (const b of moveis) if (Math.abs(b.position.y - py) < 0.03) meia = b.userData.meia;      // a luz só existe em cima do tampo; no degrau do anfitrião e na estante, só rente ao pote
     if (host || !meia) u.set(99, -99, 99, host ? 0.27 : 0.24); else u.set(meia, -0.39, 0.31, 0.7); }
   p.meniscoMat.color.copy(L.uGlow.value).lerp(WHITE, 0.35).multiplyScalar(0.06 + 0.24 * p.lit); p.fizz.visible = p.online && !calm;
