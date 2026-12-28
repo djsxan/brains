@@ -1,7 +1,7 @@
 // Mobília do cenário principal: o balcão, o posto de embarque (os botões de entrar) e a régua da chamada.
 import * as THREE from '../vendor/three.module.js';
 import { RoundedBoxGeometry } from '../vendor/jsm/geometries/RoundedBoxGeometry.js';
-import { gasta, madeira } from './materia.js?v=0.54.0';
+import { gasta, madeira } from './materia.js?v=0.55.0';
 
 const FONTE = '"Brainshow Caps", "Bebas Neue", Impact, "Arial Narrow", sans-serif';
 const suave = (a, b, v) => { v = Math.max(0, Math.min(1, (v - a) / (b - a))); return v * v * (3 - 2 * v); };

@@ -5,16 +5,16 @@
 import * as THREE from '../vendor/three.module.js';
 import { GLTFLoader } from '../vendor/jsm/loaders/GLTFLoader.js';
 import { RoundedBoxGeometry } from '../vendor/jsm/geometries/RoundedBoxGeometry.js';
-import { CLIMAS, climaDaHora, copia, mistura, criaReflexo } from './clima.js?v=0.54.0';
-import { createPost, jarKit, createNeon, createVines, createMotes, LOOKS, parseLook, makeLook, buildExtras, createLamp, createXmas } from './cenario.js?v=0.54.0';
-import { createStudio } from './estudio.js?v=0.54.0';
-import { acende, balcao, embarque, regua, pulpito, armario, PULPITO } from './mobilia.js?v=0.54.0';
-import { veste, gasta, afina, madeira, ESPELHO } from './materia.js?v=0.54.0';
-import { painel as criaPainel } from './painel.js?v=0.54.0';
-import { createCaos } from './caos.js?v=0.54.0';
-import * as objetos from './objetos.js?v=0.54.0';
-import { USED, U, talhar, ouvir, calada, articular, Camera, daCamera, CAM, EMO, H, LIMITE, emotar as emote, sentir, molas, Mola, JEITO, silaba, daSilaba } from './rosto.js?v=0.54.0';
-import { canto } from './canto.js?v=0.54.0';
+import { CLIMAS, climaDaHora, copia, mistura, criaReflexo } from './clima.js?v=0.55.0';
+import { createPost, jarKit, createNeon, createVines, createMotes, LOOKS, parseLook, makeLook, buildExtras, createLamp, createXmas } from './cenario.js?v=0.55.0';
+import { createStudio } from './estudio.js?v=0.55.0';
+import { acende, balcao, embarque, regua, pulpito, armario, PULPITO } from './mobilia.js?v=0.55.0';
+import { veste, gasta, afina, madeira, ESPELHO } from './materia.js?v=0.55.0';
+import { painel as criaPainel } from './painel.js?v=0.55.0';
+import { createCaos } from './caos.js?v=0.55.0';
+import * as objetos from './objetos.js?v=0.55.0';
+import { USED, U, talhar, ouvir, calada, articular, Camera, daCamera, CAM, EMO, H, LIMITE, emotar as emote, sentir, molas, Mola, JEITO, silaba, daSilaba } from './rosto.js?v=0.55.0';
+import { canto } from './canto.js?v=0.55.0';
 
 const T = (window.Telepatia = window.Telepatia || {});
 const log = (text) => { if (T.log) T.log('cena', text); };
@@ -122,7 +122,7 @@ function parts() {
     bolt: new THREE.CylinderGeometry(0.0065, 0.0065, 0.006, 8),
     status: new THREE.TorusGeometry(0.2078, 0.0028, 10, 96),
     pad: new THREE.RingGeometry(0.1, 0.158, 48),
-    poolG: new THREE.PlaneGeometry(0.86, 0.86),
+    poolG: new THREE.PlaneGeometry(1.5, 1.5),
     kit: jarKit(),
     bubble: new THREE.SphereGeometry(0.007, 10, 8),
     metal: std({ color: 0x46524f, metalness: 1, roughness: 0.5, roughnessMap: brushed(), envMap: scene.environment, envMapIntensity: 0.75 }),
@@ -172,10 +172,10 @@ function buildJar(p) {
   // a luz do fundo do pote, e a poça de luz que ela deixa na prateleira
   p.padMat = new THREE.MeshBasicMaterial({ color: 0x000000, toneMapped: false });
   add(s.pad, p.padMat, -0.3052).rotation.x = -Math.PI / 2;
-  p.poolMat = new THREE.MeshBasicMaterial({ map: s.kit.pool, color: 0x000000, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false });
-  add(s.poolG, p.poolMat, -0.3805, 1).rotation.x = -Math.PI / 2;
   // o líquido, com luz própria
   p.liquid = s.kit.liquid(p.seed, false); add(s.water, p.liquid, -0.1, 5);
+  p.poolMat = s.kit.poca(p.seed, p.liquid.uniforms); add(s.poolG, p.poolMat, -0.3805, 1).rotation.x = -Math.PI / 2;
+  p.fundoMat = s.kit.fundo(p.seed, p.liquid.uniforms); p.fundo = add(s.water, p.fundoMat, -0.1); p.fundo.scale.set(1.003, 1, 1.003); p.fundo.visible = false;
   p.liquidTop = s.kit.liquid(p.seed, true); for (const k of ['uTint', 'uGlow', 'uLight']) p.liquidTop.uniforms[k] = p.liquid.uniforms[k];
   add(s.surface, p.liquidTop, 0.1, 5).rotation.x = -Math.PI / 2;
   // a linha onde a água encosta no vidro, e bolhinhas finas subindo o tempo todo
@@ -247,7 +247,7 @@ function loadModel(id) {
   if (!CAST[id]) id = 'capita';
   if (!models.has(id)) {
     models.set(id, new Promise((resolve, reject) => {
-      loader.load('avatars/' + id + '.glb?v=0.54.0', (gltf) => resolve(measureHead(gltf.scene)), undefined, () => { models.delete(id); reject(new Error('não carregou ' + id)); });
+      loader.load('avatars/' + id + '.glb?v=0.55.0', (gltf) => resolve(measureHead(gltf.scene)), undefined, () => { models.delete(id); reject(new Error('não carregou ' + id)); });
     }));
   }
   return models.get(id);
@@ -371,7 +371,7 @@ function sync(list) {
 function drop(p) {
   undress(p); p.token = -1;
   if (p.source) { try { p.source.disconnect(); } catch (_) { /* já solto */ } }
-  scene.remove(p.jar); for (const m of [p.liquid, p.liquidTop, p.dustMat, p.ringMat, p.padMat, p.poolMat, p.plateMat, p.plateTex, p.meniscoMat, p.fizzMat]) m.dispose(); p.label.remove(); if (p.balao) p.balao.el.remove();
+  scene.remove(p.jar); for (const m of [p.liquid, p.liquidTop, p.dustMat, p.ringMat, p.padMat, p.poolMat, p.fundoMat, p.plateMat, p.plateTex, p.meniscoMat, p.fizzMat]) m.dispose(); p.label.remove(); if (p.balao) p.balao.el.remove();
   people.delete(p.id);
 }
 
@@ -630,10 +630,10 @@ function arrange() {
     if (lados) {
       for (const s of [-1, 1]) { const m = s < 0 ? nE : n - nE, nr = Math.ceil(m / cs), cx = s * (tvW / 2 + 0.18 + ladoW / 2); for (let r = 0; r < nr; r++) { const y = tvMeio + 0.1 + ((nr - 1) / 2 - r) * rowH - 0.4025; put(new RoundedBoxGeometry(ladoW, 0.04, 0.54, 2, 0.008), plankMat(ladoW), cx, y, 0, true); put(new RoundedBoxGeometry(ladoW, 0.01, 0.008, 1, 0.003), brass(), cx, y + 0.012, 0.272); for (const e of [-1, 1]) put(new RoundedBoxGeometry(0.022, 0.022, 0.5, 1, 0.004), parts().post, cx + e * (ladoW / 2 - 0.011), y - 0.03, 0); }
         if (m) put(new RoundedBoxGeometry(0.03, total - 0.2, 0.03, 1, 0.006), parts().post, s * (tvW / 2 + 0.09), deskY - 0.12 + (total - 0.2) / 2, -0.265, true); }
-      { const b = balcao(wideRow, reflexo, 0.9); b.position.set(0, tvPe, 0); scene.add(b); moveis.push(b); }
+      { const b = balcao(wideRow, reflexo, 0.9); b.userData.meia = wideRow / 2 + 0.04; b.position.set(0, tvPe, 0); scene.add(b); moveis.push(b); }
     }
     else if (!state.big) for (let r = 0; r < rows; r++) {      // a última fileira fica no balcão; as de cima, em degraus atrás dele
-      const y = top - r * rowH - 0.585, ultima = r === rows - 1, nr = ultima ? n - r * cols : cols, lb = ultima ? wideRow : nr * DX + 0.26 + (r === 0 && anf ? vao + 0.2 : 0), b = balcao(lb, reflexo, ultima ? (tall2 ? 3.4 : 1.7) : 0);
+      const y = top - r * rowH - 0.585, ultima = r === rows - 1, nr = ultima ? n - r * cols : cols, lb = ultima ? wideRow : nr * DX + 0.26 + (r === 0 && anf ? vao + 0.2 : 0), b = balcao(lb, reflexo, ultima ? (tall2 ? 3.4 : 1.7) : 0); b.userData.meia = lb / 2 + 0.04;
       b.position.set(0, y, 0); scene.add(b); moveis.push(b);
       if (!ultima) for (const s of [-1, 1]) put(new THREE.CylinderGeometry(0.012, 0.012, rowH, 14), brass(), s * (lb / 2 - 0.02), y - rowH / 2 - 0.03, -0.3, true);
     }
@@ -1368,7 +1368,7 @@ function animate(p, now, dt, speaker) {
   if (p.lagrima && Math.random() < p.lagrima * dt * 30) puff(p, 0.45 + Math.random() * 0.4, (Math.random() < 0.5 ? -1 : 1) * (0.034 + Math.random() * 0.006), -0.118, 0.1);
   p.yaw = p.my.ir(clamp(yaw, -0.9, 0.9), dt); p.pitch = p.mp.ir(clamp(pitch, -0.45, 0.5), dt); p.roll = p.mr.ir(clamp(roll, -0.4, 0.4), dt);
   const hb = p.mb.ir(H.bob, dt), sq = p.ms.ir(H.sq + (p.sonoSq || 0), dt); for (const n of ['yaw', 'pitch', 'roll']) p['h' + n] = (p['h' + n] || 0) + (H[n] - (p['h' + n] || 0)) * Math.min(1, dt * 22);
-  p.pivot.rotation.set(p.pitch + p.hpitch, p.yaw + p.hyaw, p.roll + p.hroll, 'YXZ'); p.pivot.position.y = -0.24 + bob + hb; p.pivot.scale.set(1 - sq * 0.55, 1 + sq, 1 - sq * 0.55);
+  p.pivot.rotation.set(p.pitch + p.hpitch, p.yaw + p.hyaw, p.roll + p.hroll, 'YXZ'); p.pivot.position.y = -0.2375 + bob + hb; p.pivot.scale.set(1.11 * (1 - sq * 0.55), 1.075 * (1 + sq), 1.11 * (1 - sq * 0.55));      // a água aumenta o que está dentro dela, mais na largura
   p.pivot.updateMatrixWorld(true);
   p.clip.set(euler0, -(NECK + 0.24)).applyMatrix4(mat4.copy(p.pivot.matrixWorld));
   if (p.model && p.teethY !== null && p.teethY !== undefined) p.teethClip.set(euler0, -(p.teethY - 0.0006)).applyMatrix4(mat4.copy(p.model.matrixWorld));
@@ -1393,7 +1393,9 @@ function animate(p, now, dt, speaker) {
   p.jarU.value.copy(L.uGlow.value).multiplyScalar(0.22 * Math.min(p.lit, 1.1) * CL.agua);      // a voz pulsa no líquido, não estoura o rosto
   p.shadeU.value.set(p.online || (p.lobby && p.me) ? 1 : p.lobby ? 0.8 : 0.45, p.online || (p.lobby && p.me) ? 1 : p.lobby ? 0.8 : 0.5);
   p.padMat.color.copy(L.uGlow.value).multiplyScalar(0.42 * p.lit);
-  p.poolMat.color.copy(L.uGlow.value).multiplyScalar(0.16 * p.lit * (pulp && pulp.g.visible && people.get(state.host) === p ? Math.min(0.6, CL.poca * 0.3) : CL.poca));      // o degrau do anfitrião é estreito: a poça não cabe nele
+  p.poolMat.color.copy(L.uGlow.value).multiplyScalar(0.16 * p.lit * CL.poca); p.fundo.visible = opcao('agua') && !!agua.rt;
+  { const u = p.poolMat.uniforms.uLim.value, py = p.jar.position.y - 0.385 * p.jar.scale.x, host = pulp && pulp.g.visible && people.get(state.host) === p; let meia = 0; for (const b of moveis) if (Math.abs(b.position.y - py) < 0.03) meia = b.userData.meia;      // a luz só existe em cima do tampo; no degrau do anfitrião e na estante, só rente ao pote
+    if (host || !meia) u.set(99, -99, 99, host ? 0.27 : 0.24); else u.set(meia, -0.39, 0.31, 0.7); }
   p.meniscoMat.color.copy(L.uGlow.value).lerp(WHITE, 0.35).multiplyScalar(0.06 + 0.24 * p.lit); p.fizz.visible = p.online && !calm;
   p.plateMat.emissive.copy(p.glow).lerp(WHITE, 0.55).multiplyScalar(p.online ? (speaking ? 1.5 : 0.85) : p.lobby ? 0.5 : 0.14);
   if (!p.online) p.ringMat.color.setRGB(0.012, 0.02, 0.018);
@@ -1513,6 +1515,7 @@ function desenhar(now, dt, t, kit) {
   L.air.intensity += ((live ? (painel ? 0.45 : 1.6) + Math.sin(t * 2.1) * (painel ? 0.1 : 0.25) : 0) - L.air.intensity) * 0.1;
   if (props.mesa) L.air.position.set(props.mesa.g.position.x - (painel ? 0 : 0.1), props.mesa.g.position.y + (painel ? -0.02 : 0.3), painel ? 0.72 : 0.35);
   kit.glassU.uRimCol.value.setRGB(...CL.vidro.borda).multiplyScalar(CL.vidro.k); kit.glassU.uEnv.value.setRGB(...CL.vidro.ceu);
+  kit.glassU.tSala.value = espelhoSala.vidro; kit.glassU.uSala.value = CL.vidro.sala * (forte ? 1 : 0.3); if (!forte) { kit.glassU.uRimCol.value.multiplyScalar(0.35); kit.glassU.uEnv.value.multiplyScalar(0.35); } kit.solU.uSolCor.value.setRGB(...CL.sol.cor).multiplyScalar(CL.caustica * (1 - L.k)); kit.solU.uSolDir.value.set(-CL.sol.pos[0], -CL.sol.pos[2]).normalize();
   kit.glassU.uKeyCol.value.setRGB(...CL.sol.cor).multiplyScalar(Math.min(1.1, 0.35 + CL.sol.k / 180));
   if (post.finish) { const u = post.finish.uniforms, o = CL.tom; u.uFrio.value.set(...o.frio); u.uQuente.value.set(...o.quente); u.uContraste.value = o.contraste; u.uCor.value = o.cor; u.uLuz.value = o.luz; }
   acende(CL.fita); strip().color.setRGB(1.5, 0.98, 0.5).multiplyScalar(show.brk ? 0.35 : 1);
@@ -1524,7 +1527,7 @@ function desenhar(now, dt, t, kit) {
   if (motes) { motes.u.uTime.value = t; motes.u.uColor.value.setRGB(...CL.sol.cor).lerp(WHITE, 0.5).multiplyScalar(CL.sol.k > 100 ? 1 : 0.45); }
   if (debug.cam === undefined || !debug.cam) emCena(now, dt);
   if (caos && caos.ligado) { if (directing() && caos.inclina) camera.rotateZ(caos.inclina); document.body.classList.toggle('apagao', caos.apagao > 0); }
-  espelha(); post.render(now);
+  fotografaSala(kit); espelha(); post.render(now);
 }
 // Qualidade: 2 é tudo ligado; 1 tira a suavização e desenha o fundo com metade da frequência; 0 tira brilho e sombras.
 // Se a máquina não dá conta (menos de uns 20 quadros por segundo por alguns segundos), desce um nível sozinha e lembra disso.
@@ -1537,9 +1540,22 @@ function escolheQualidade(v) {
   startedAt = Math.min(startedAt, performance.now() - 2000); setQuality(fixa ? Number(v) : window.matchMedia && window.matchMedia('(pointer: coarse)').matches ? 1 : 2);
 }
 // Opções finas: 'auto' segue a qualidade (sombra de contato a partir da Alta; reflexo no balcão, só na Ultra); ou ligada, ou desligada.
-const OPCAO = { contato: 2, reflexo: 3 }; let opcoes = {}; try { opcoes = JSON.parse(localStorage.getItem('brains-cena-op')) || {}; } catch (_) { /* sem armazenamento */ }
+const OPCAO = { agua: 1, contato: 2, reflexo: 3 }; let opcoes = {}; try { opcoes = JSON.parse(localStorage.getItem('brains-cena-op')) || {}; } catch (_) { /* sem armazenamento */ }
 const opcao = (k) => (opcoes[k] === 'sim' ? quality > 0 : opcoes[k] === 'nao' ? false : quality >= OPCAO[k]);
 function escolheOpcao(k, v) { if (!(k in OPCAO)) return; opcoes[k] = v; try { localStorage.setItem('brains-cena-op', JSON.stringify(opcoes)); } catch (_) { /* sem armazenamento */ } if (renderer) setQuality(quality); }
+// A foto da sala vazia, que a água dos potes entorta: só a janela, a cidade, o letreiro e o balcão, em meia resolução e com
+// versões menores para o desfoque. Fora da Ultra ela é refeita quadro sim, quadro não (na Média, um em cada três).
+const agua = { rt: null, n: 0 };
+function fotografaSala(kit) {
+  if (!opcao('agua')) { if (agua.rt) { agua.rt.dispose(); agua.rt = null; kit.fundoU.tFundo.value = null; } return; }
+  if (renderer.shadowMap.enabled && !lights.a.shadow.map) return;      // a primeira imagem é a de verdade, que cria o mapa de sombra; sem ele os materiais desta foto ficariam quebrados
+  renderer.getDrawingBufferSize(espS); const w = Math.max(8, espS.x >> 1), h = Math.max(8, espS.y >> 1); let nova = false;
+  if (!agua.rt) { agua.rt = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, wrapS: THREE.MirroredRepeatWrapping, wrapT: THREE.MirroredRepeatWrapping }); nova = true; } else if (agua.rt.width !== w || agua.rt.height !== h) { agua.rt.setSize(w, h); nova = true; }
+  if (!nova && ++agua.n % (4 - quality)) return;
+  camera.updateMatrixWorld(); const some = [...[...people.values()].map((p) => p.jar), ...estante, painel && painel.g, barra && barra.g, posto && posto.g, pulp && pulp.g, motes && motes.points].filter((o) => o && o.visible), sombra = renderer.shadowMap.autoUpdate, alvo = renderer.getRenderTarget(), esp = ESPELHO.uEsp.value;
+  for (const o of some) o.visible = false; ESPELHO.uEsp.value = 0; kit.fundoU.tFundo.value = null; renderer.shadowMap.autoUpdate = false; renderer.setRenderTarget(agua.rt); renderer.clear(); renderer.render(scene, camera); renderer.setRenderTarget(alvo);
+  renderer.shadowMap.autoUpdate = sombra; ESPELHO.uEsp.value = esp; for (const o of some) o.visible = true; kit.fundoU.tFundo.value = agua.rt.texture; kit.fundoU.uVP.value.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+}
 // O reflexo do balcão: a sala desenhada de novo, de cabeça para baixo, só com os potes e a cidade, em meia resolução.
 let espRT = null, espCam = null; const espP = new THREE.Vector3(), espD = new THREE.Vector3(), espU = new THREE.Vector3(), espPlano = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
 function espelha() {
@@ -1634,6 +1650,7 @@ function unmount() {
   for (const p of [...people.values()]) drop(p);
   for (const k in props) { props[k].label.remove(); delete props[k]; }
   order = []; shelves = [];
+  if (agua.rt) { agua.rt.dispose(); agua.rt = null; }
   if (espelhoSala) { espelhoSala.solta(); espelhoSala = null; }
   if (post) { post.dispose(); post = null; }
   if (renderer) { renderer.dispose(); renderer = null; }

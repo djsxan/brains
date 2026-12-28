@@ -469,45 +469,88 @@ void main() {
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }`;
-// O vidro: brilho na borda, um reflexo comprido da luz principal e outro, frio, da janela.
+// O fundo visto através da água. Um cilindro cheio de água é uma lente: vira a cidade de lado e aperta ela no meio do pote.
+// Para cada ponto, o raio que sai do olho entorta ao entrar na água, atravessa, entorta de novo ao sair e segue até a janela
+// ou até o balcão; a cor vem de uma foto da sala vazia (fotografaSala, em cena.js). Quanto mais água no caminho, mais cor.
+const FUNDO_VS = /* glsl */`
+varying vec3 vW; varying vec4 vC;
+void main() { vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; vC = vec4(modelMatrix[3].xyz, length(modelMatrix[1].xyz)); gl_Position = projectionMatrix * viewMatrix * w; }`;
+const FUNDO_FS = /* glsl */`
+precision highp float; varying vec3 vW; varying vec4 vC;
+uniform sampler2D tFundo; uniform mat4 uVP; uniform vec3 uTint; uniform float uLight, uTime, uSeed;
+const float N1 = 1.22;                                       // a água de verdade é 1,33: um pouco menos deixa o fundo mais calmo
+void main() {
+  float R = 0.1722 * vC.w; vec3 rd = normalize(vW - cameraPosition), o = cameraPosition - vec3(vC.x, 0.0, vC.z);
+  float a = dot(rd.xz, rd.xz), b = dot(o.xz, rd.xz), k = max(b * b - a * (dot(o.xz, o.xz) - R * R), 0.0);
+  vec3 p = o + rd * ((-b - sqrt(k)) / a), n = vec3(p.x, 0.0, p.z) / R; float ndv = clamp(-dot(rd, n), 0.0, 1.0);
+  n = normalize(n + vec3(0.0, 0.010 * sin(p.y * 46.0 / vC.w + uTime * 0.8 + uSeed) , 0.0));       // a água nunca está parada de todo
+  vec3 d = refract(rd, n, 1.0 / N1); float L = max(-2.0 * dot(p.xz, d.xz) / dot(d.xz, d.xz), 0.0);
+  p += d * L; vec3 m = -vec3(p.x, 0.0, p.z) / R, s = refract(d, normalize(m), N1); if (dot(s, s) < 0.5) s = reflect(d, normalize(m));
+  p += vec3(vC.x, 0.0, vC.z);
+  float t = s.z < -0.08 ? (-0.92 - p.z) / s.z : 9.0; float mesa = vC.y - 0.2805 * vC.w; if (s.y < 0.0) { float q = (mesa - p.y) / s.y; if (q > 0.0 && p.z + s.z * q > -0.42) t = min(t, q); }
+  vec4 h = uVP * vec4(p + s * clamp(t, 0.0, 2.2), 1.0); vec2 u = h.xy / h.w * 0.5 + 0.5;
+  vec3 fundo = min(texture2D(tFundo, u, 0.8).rgb, 4.0), tom = max(uTint / max(max(uTint.r, uTint.g), uTint.b), 0.14);
+  float cheio = L / vC.w; fundo *= pow(tom, vec3(cheio * 1.15)); fundo *= mix(0.35, 1.0, smoothstep(0.0, 0.34, ndv));         // na beirada quase toda a luz escapa: a borda do pote é escura
+  gl_FragColor = vec4(fundo, 1.0);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+}`;
+// O vidro. O que se vê nele é reflexo: a sala do clima (clima.js) olhada pelo ângulo de cada ponto, com a posição do pote
+// levada em conta, então nenhum pote repete o outro. Reflete a face de fora e, mais fraca e virada, a de dentro; é a
+// distância entre as duas que dá a espessura. Na beirada o vidro escurece e ganha um fio de luz.
 const GLASS_FS = /* glsl */`
 precision highp float; varying vec3 vW, vN, vL;
-uniform vec3 uKeyDir, uKeyCol, uRimDir, uRimCol, uEnv;
+uniform vec3 uKeyDir, uKeyCol, uRimDir, uRimCol, uEnv; uniform samplerCube tSala; uniform float uSala;
+vec3 sala(vec3 p, vec3 d) { const vec3 B = vec3(2.6, 2.0, 2.6); p = clamp(p, -B * 0.85, B * 0.85); vec3 a = (B - p) / d, b = (-B - p) / d, m = max(a, b); vec3 q = p + d * min(m.x, min(m.y, m.z)); return min(textureCube(tSala, q / B * vec3(10.0, 6.0, 10.0), 0.6).rgb, 5.0); }
 void main() {
   vec3 N = normalize(vN), V = normalize(cameraPosition - vW);
-  float ndv = max(dot(N, V), 0.0), fr = pow(1.0 - ndv, 3.2);
-  vec3 col = uEnv * fr * 0.5;
+  float ndv = max(dot(N, V), 0.0), fr = 0.04 + 0.96 * pow(1.0 - ndv, 5.0);
+  float rosto = mix(1.0, 0.10, smoothstep(0.50, 0.78, ndv) * smoothstep(0.45, 0.1, abs(N.y)));       // no meio da parede fica o rosto: ali o reflexo quase some
+  vec3 col = sala(vW, reflect(-V, N) + 1e-4) * rosto * min(fr * 1.5, 0.22) * uSala;
+  vec3 M = vec3(-N.x, N.y, -N.z); col += sala(vW, reflect(-V, normalize(mix(M, -V, 0.12))) * vec3(-1.0, 1.0, 1.0) + 1e-4) * 0.022 * uSala * rosto * smoothstep(0.1, 0.5, ndv);
   vec3 H = normalize(uKeyDir + V); float s = max(dot(N, H), 0.0);
-  col += uKeyCol * (pow(s, 420.0) * 0.9 + pow(s, 40.0) * 0.05);
-  // espessura do vidro: uma segunda linha, por dentro da borda
-  col += uEnv * smoothstep(0.17, 0.21, ndv) * smoothstep(0.29, 0.23, ndv) * 0.16;
-  // a janela da estufa refletida: seis vidraças de um lado, um brilho frio e fino do outro; o rosto fica livre no meio
-  vec3 R = normalize(cross(vec3(0.0, 1.0, 0.0), V)); float x = dot(normalize(vec3(N.x, 0.0, N.z) + 1e-5), R), y = vL.y, wall = smoothstep(0.35, 0.05, abs(N.y));
-  vec2 q = vec2((x + 0.9) / 0.27, (y + 0.19) / 0.25), e = fwidth(q) * 1.5 + 0.012;
-  float box = smoothstep(0.0, e.x, q.x) * smoothstep(1.0, 1.0 - e.x, q.x) * smoothstep(0.0, e.y, q.y) * smoothstep(1.0, 1.0 - e.y, q.y);
-  vec2 g = abs(fract(q * vec2(2.0, 3.0)) - 0.5); vec2 ge = e * vec2(2.0, 3.0); float pane = smoothstep(0.47, 0.47 - ge.x, g.x) * smoothstep(0.47, 0.47 - ge.y, g.y);
-  col += mix(uKeyCol, uEnv, 0.5) * box * pane * wall * (0.045 + 0.11 * clamp(q.y, 0.0, 1.0));
-  col += uRimCol * smoothstep(0.80, 0.84, x) * smoothstep(0.90, 0.86, x) * smoothstep(-0.27, -0.12, y) * smoothstep(0.08, -0.02, y) * wall * 0.16;
+  col += uKeyCol * (pow(s, 700.0) * 0.8 + pow(s, 60.0) * 0.03);
+  // a parede tem grossura: beirada escura, um fio claro por dentro dela e outro, fino, bem na silhueta
+  float borda = smoothstep(0.30, 0.05, ndv), fio = smoothstep(0.17, 0.215, ndv) * smoothstep(0.30, 0.235, ndv), sil = smoothstep(0.10, 0.02, ndv);
+  col += uEnv * (fio * 0.13 + sil * 0.10) + uRimCol * fio * 0.18;
   vec3 H2 = normalize(uRimDir + V); float s2 = max(dot(N, H2), 0.0);
-  col += uRimCol * (pow(s2, 160.0) * 0.7 + pow(s2, 12.0) * 0.1);
-  gl_FragColor = vec4(col, 1.0);
+  col += uRimCol * (pow(s2, 160.0) * 0.7 + pow(s2, 14.0) * 0.07);
+  gl_FragColor = vec4(col, borda * (1.0 - fio) * 0.5);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+}`;
+// A luz que o pote deixa no balcão: um halo da cor da água e, quando há sol, o risco claro que a água junta do outro lado
+// (é a mesma lente, agora com a luz do sol), com os veios andando. Fora do tampo nada é pintado.
+const POCA_FS = /* glsl */`
+precision highp float; varying vec3 vW; varying vec4 vC;
+uniform vec3 uCor, uSolCor, uTint; uniform vec2 uSolDir; uniform float uTime, uSeed; uniform vec4 uLim;   // uLim: meia largura do tampo, fundo, frente, raio
+${NOISE}
+float veio(vec2 p) { float a = 0.0; for (int i = 0; i < 2; i++) { vec2 w = vec2(noise(p * 0.7 + uTime * 0.11 + uSeed), noise(p * 0.7 - uTime * 0.09 + 31.0)); float r = 1.0 - abs(2.0 * noise(p + w * 1.6) - 1.0); a += pow(r, 7.0) * (i == 0 ? 0.65 : 0.35); p = p * 1.9 + 7.0; } return a; }
+void main() {
+  if (abs(vW.x) > uLim.x || vW.z < uLim.y || vW.z > uLim.z) discard; vec2 p = (vW.xz - vC.xz) / vC.w; float r = length(p); if (r > uLim.w) discard;
+  float fim = smoothstep(uLim.w, uLim.w * 0.72, r), halo = exp(-max(r - 0.2, 0.0) * 9.0) * fim, v = veio(p * 13.0);
+  vec3 c = uCor * halo * (0.55 + 1.1 * v);
+  float x = dot(p, uSolDir), y = dot(p, vec2(-uSolDir.y, uSolDir.x)), larg = 0.035 + 0.30 * abs(x - 0.36), foco = exp(-y * y / (larg * larg)) * 0.05 / larg, anda = smoothstep(0.17, 0.25, x) * exp(-max(x - 0.25, 0.0) * 2.6);
+  float dentro = smoothstep(0.2, 0.14, abs(y)); vec3 tom = mix(vec3(1.0), uTint / max(uTint.g, uTint.b), 0.62);
+  c += uSolCor * tom * anda * fim * (foco * 1.5 + dentro * (0.10 + 0.55 * v));
+  gl_FragColor = vec4(c, 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }`;
 const NO_TINT = { value: new THREE.Vector4(1, 1, 1, 0) };
 export function jarKit() {
   const time = { value: 0 };
-  const glassU = { uKeyDir: { value: new THREE.Vector3(-0.4, 0.6, 0.7).normalize() }, uKeyCol: { value: C(0xfff0dc) }, uRimDir: { value: new THREE.Vector3(0.5, 0.4, -0.75).normalize() }, uRimCol: { value: C(0x9fd0ff) }, uEnv: { value: C(0xbfe9e0) } };
-  const glass = new THREE.ShaderMaterial({ vertexShader: WORLD_VS, fragmentShader: GLASS_FS, uniforms: glassU, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
-  const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'), gr = g.createRadialGradient(64, 64, 0, 64, 64, 64);
-  gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.45, 'rgba(255,255,255,.42)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
-  const pool = new THREE.CanvasTexture(c);
+  const glassU = { uKeyDir: { value: new THREE.Vector3(-0.4, 0.6, 0.7).normalize() }, uKeyCol: { value: C(0xfff0dc) }, uRimDir: { value: new THREE.Vector3(0.5, 0.4, -0.75).normalize() }, uRimCol: { value: C(0x9fd0ff) }, uEnv: { value: C(0xbfe9e0) }, tSala: { value: null }, uSala: { value: 1 } }, fundoU = { tFundo: { value: null }, uVP: { value: new THREE.Matrix4() } }, solU = { uSolCor: { value: C(0) }, uSolDir: { value: new THREE.Vector2(1, 0) } };
+  const glass = new THREE.ShaderMaterial({ vertexShader: WORLD_VS, fragmentShader: GLASS_FS, uniforms: glassU, transparent: true, depthWrite: false, premultipliedAlpha: true });
   // bolhinhas: pontos que sobem encostados no vidro, cada um no seu passo
   const n = 34, pa = new Float32Array(n * 3), sa = new Float32Array(n), rnd = () => Math.random();
   for (let i = 0; i < n; i++) { pa[i * 3] = rnd() * Math.PI * 2; pa[i * 3 + 1] = rnd(); pa[i * 3 + 2] = 0.125 + rnd() * 0.04; sa[i] = 0.35 + rnd() ** 2 * 0.65; }
   const fizzG = new THREE.BufferGeometry(); fizzG.setAttribute('position', new THREE.BufferAttribute(pa, 3)); fizzG.setAttribute('aS', new THREE.BufferAttribute(sa, 1));
   return {
-    time, glass, glassU, pool, fizzG,
+    time, glass, glassU, fundoU, solU, fizzG,
+    // o fundo entortado, uma chapa por pote, atrás da cabeça; usa a cor da água do próprio pote
+    fundo(seed, L) { return new THREE.ShaderMaterial({ vertexShader: FUNDO_VS, fragmentShader: FUNDO_FS, side: THREE.BackSide, uniforms: { ...fundoU, uTint: L.uTint, uLight: L.uLight, uTime: time, uSeed: { value: seed } } }); },
+    poca(seed, L) { const m = new THREE.ShaderMaterial({ vertexShader: FUNDO_VS, fragmentShader: POCA_FS, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { ...solU, uCor: { value: C(0) }, uTint: L.uTint, uTime: time, uSeed: { value: seed }, uLim: { value: new THREE.Vector4(1, -0.39, 0.31, 0.7) } } }); m.color = m.uniforms.uCor.value; return m; },
     fizz(seed, glow, light) {
       return new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uTime: time, uSeed: { value: seed }, uGlow: glow, uLight: light },
         vertexShader: `attribute float aS; uniform float uTime, uSeed; varying float vA;

@@ -49,7 +49,7 @@ Dublagem (`js/canto.js`): a boca só abre quando há voz. Em rádio e arquivo de
 
 Lugares e menus: o anfitrião (quem abriu o programa ou, fora dele, quem está há mais tempo na chamada; `anfitriao`, em `js/app.js`) fica num púlpito separado dos convidados (`pulpito`, em `js/mobilia.js`). Quem está fora fica numa estante que desce até o chão. A mesa de som (`mesaDeSom`, em `js/estudio.js`) tem um canal por pessoa. Todos os comandos da chamada são teclas do painel; no celular e com a tela no meio elas formam uma placa própria. Os menus de arquivos, tela e música abrem em cima do instrumento deles (`ancora`, em `js/app.js`; estilo `.placa`, em `tema.css`), e os rostinhos das caretas são desenho próprio.
 
-Ao publicar uma mudança, troque o valor `brains-0.54.0` no `index.html` e no `version.json` (e o `?v=` do `cenario.js` dentro de `js/cena.js`) para os navegadores buscarem os arquivos novos.
+Ao publicar uma mudança, troque o valor `brains-0.55.0` no `index.html` e no `version.json` (e o `?v=` do `cenario.js` dentro de `js/cena.js`) para os navegadores buscarem os arquivos novos.
 
 ## Créditos e licenças
 
@@ -67,3 +67,5 @@ Ao publicar uma mudança, troque o valor `brains-0.54.0` no `index.html` e no `v
 `turma/` guarda cabeças de pessoas reais, cifradas (AES-GCM, chave derivada da senha com PBKDF2). Sem a senha da turma aparecem como a cabeça comum. `js/turma.js` abre com a senha digitada no camarim ou pelo link `#turma=senha`. A senha, as fotos e os modelos abertos não ficam neste repositório. A malha e a pele de base são do MakeHuman (CC0).
 
 Luz da sala: `js/clima.js` guarda os três climas (fim de tarde, manhã nublada, noite). Cada um é uma folha de números que manda na cidade, no sol, nos reflexos, na água dos potes e no acabamento da imagem. A cidade tem uma imagem por clima em `cidade/`, e só a do clima escolhido é baixada. A escolha fica em Voz e vídeo > Imagem da sala > Luz da sala.
+
+Potes: a água é uma lente (`FUNDO_FS`, em `js/cenario.js`). `fotografaSala` (em `js/cena.js`) desenha a sala vazia em meia resolução, e cada pote entorta essa imagem com a conta da refração em um cilindro. O vidro reflete a sala do clima escolhido (`js/clima.js`), com a posição de cada pote levada em conta, e `POCA_FS` pinta no balcão a luz que a água deixa. No Leve o fundo não entorta; dá para ligar ou desligar em Imagem da sala > Água dos potes.

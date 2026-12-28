@@ -5,8 +5,8 @@
 //   3. sem nada disso não dá para saber onde entra a voz: a cabeça só curte o ritmo
 // Tudo é calculado pelo ponto da música, então todos veem a mesma boca. A letra só serve para o tempo e a forma da
 // boca: não aparece na tela, não é guardada nem enviada.
-import { voz } from './voz.js?v=0.54.0';
-import { ouvir, calada } from './rosto.js?v=0.54.0';
+import { voz } from './voz.js?v=0.55.0';
+import { ouvir, calada } from './rosto.js?v=0.55.0';
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), suave = (v) => { v = clamp(v); return v * v * (3 - 2 * v); };
 const acaso = (n) => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };       // sorteio que dá o mesmo resultado em todos os aparelhos
 
