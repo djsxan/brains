@@ -1,0 +1,153 @@
+// A cabeça de perto: pele com poro e ruga, olho molhado e cabelo feito de fios. Só da qualidade Média para cima, e só nas
+// cabeças que têm os arquivos em `pele/` (feitos por ferramentas/cabeca/faz.py a partir das peles CC0 do MakeHuman).
+import * as THREE from '../vendor/three.module.js';
+
+export const CABECAS = { anciao: null, diplomata: 'bob02' };      // cabeça: o cabelo dela que já tem direção de fio
+export const LUZ = { tSala: { value: null }, uSala: { value: 1 }, uPx: { value: 0.001 } };      // o que o olho molhado reflete; tamanho de um pixel a 1 m
+const url = (n) => new URL('../pele/' + n + '?v=1', import.meta.url).href, carrega = new THREE.TextureLoader(), guarda = {};
+const vazio = (r, g, b) => { const t = new THREE.DataTexture(new Uint8Array([r, g, b, 255]), 1, 1); t.needsUpdate = true; return t; };
+// a textura entra num valor compartilhado: enquanto não chega, vale uma cor neutra
+function tex(n, { srgb = false, repete = false, neutra = [128, 128, 255] } = {}) {
+  if (guarda[n]) return guarda[n]; const u = guarda[n] = { value: vazio(...neutra), pronta: { value: 0 } };
+  carrega.load(url(n + '.webp'), (t) => { t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.flipY = false; t.anisotropy = 4; if (repete) t.wrapS = t.wrapT = THREE.RepeatWrapping; t.premultiplyAlpha = false; t.needsUpdate = true; u.value = t; u.pronta.value = 1; }); return u;
+}
+const RE = THREE.ShaderChunk.lights_physical_pars_fragment;
+const troca = (s, a, b) => { if (!s.includes(a)) throw new Error('pele: mudou o trecho ' + a.slice(0, 40)); return s.replace(a, b); };
+// acrescenta trechos ao material por cima do que ele já faz (a luz do pote, a cor escolhida no camarim)
+function emenda(m, chave, uni, muda) {
+  const antes = m.onBeforeCompile, k = m.customProgramCacheKey ? m.customProgramCacheKey.call(m) : ''; m.onBeforeCompile = (s, r) => { if (antes) antes.call(m, s, r); if (!uni.uLiga.value) return; Object.assign(s.uniforms, uni); muda(s); }; m.customProgramCacheKey = () => k + chave + uni.uLiga.value; m.needsUpdate = true;
+}
+const QUADRO = `
+vec3 lePar(vec2 r) { return vec3(r * 2. - 1., 0.); }
+mat3 quadroUV(vec3 p, vec3 n, vec2 uv) { vec3 a = dFdx(p), b = dFdy(p); vec2 c = dFdx(uv), d = dFdy(uv); vec3 e = cross(b, n), f = cross(n, a), t = e * c.x + f * d.x, q = e * c.y + f * d.y; float m = max(dot(t, t), dot(q, q)), k = m == 0. ? 0. : inversesqrt(m); return mat3(t * k, q * k, n); }`;
+
+// ---------- pele ----------
+// Três coisas separam pele de plástico: o relevo (ruga da foto e poro fino por cima), o brilho desigual (testa e nariz mais
+// oleosos, lábio úmido) e a luz que entra e sai: a sombra começa avermelhada, e a orelha contra o sol acende por dentro.
+function pele(m, id, liga) {
+  const u = { uLiga: liga, tPele: tex(id, { srgb: true }), tRelevo: tex(id + '-r'), tPoro: tex('poro', { repete: true }), tZona: tex('zona', { neutra: [0, 0, 60] }) }; u.uTemPele = u.tPele.pronta;
+  emenda(m, 'pele', u, (s) => {
+    s.vertexShader = troca(troca(s.vertexShader, '#include <common>', '#include <common>\nvarying vec3 vResto, vRestoN; varying mat3 vParaVista;'), '#include <begin_vertex>', '#include <begin_vertex>\nvResto = position; vRestoN = normal; vParaVista = normalMatrix;');
+    let f = s.fragmentShader;
+    f = troca(f, '#include <common>', '#include <common>\nvarying vec3 vResto, vRestoN; varying mat3 vParaVista; uniform sampler2D tPele, tRelevo, tPoro, tZona; uniform float uTemPele; vec3 gLisa, gZona; float gVao, gPele;' + QUADRO);
+    f = troca(f, '#include <map_fragment>', `
+      vec2 pq = (vMapUv - vec2(.635, .17)) / vec2(.365, .69); gPele = uTemPele * step(0., pq.x) * step(pq.x, 1.) * step(0., pq.y) * step(pq.y, 1.); vec4 relevo = gPele > 0. ? texture2D(tRelevo, pq) : vec4(.5, .5, 1., 1.); gZona = gPele > 0. ? texture2D(tZona, pq).rgb : vec3(0., 0., .2); gVao = relevo.b;
+      vec3 rw = pow(abs(normalize(vRestoN)), vec3(5.)); rw /= rw.x + rw.y + rw.z; vec3 rp = vResto * 29.; vec3 px = texture2D(tPoro, rp.zy).rgb, py = texture2D(tPoro, rp.xz).rgb, pz = texture2D(tPoro, rp.xy).rgb; float furo = dot(vec3(px.b, py.b, pz.b), rw);
+      { vec4 grande = texture2D(map, vMapUv); vec3 perto = texture2D(tPele, pq).rgb; diffuseColor.rgb *= mix(grande.rgb, perto, gPele);
+        float manchas = dot(vec3(texture2D(tPoro, rp.zy * .043).b, texture2D(tPoro, rp.xz * .043).b, texture2D(tPoro, rp.xy * .043).b), rw); diffuseColor.rgb *= mix(vec3(1.), vec3(1.05, .93, .90), clamp((1. - furo) * 1.2, 0., 1.)); diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.08, .90, .87), gZona.g * .5); }`);
+    f = troca(f, '#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(.56, .37, gZona.b); roughnessFactor = mix(roughnessFactor, .27, gZona.r * .85); roughnessFactor = clamp(roughnessFactor + (1. - furo) * .30 + (1. - gVao) * .12, .2, .9);');
+    f = troca(f, '#include <normal_fragment_maps>', `gLisa = normal;
+      { float perto = 1. - smoothstep(.55, 2.2, vViewPosition.z), poroK = (.55 + .45 * gZona.b) * (1. - gZona.r) * .55; mat3 q = quadroUV(-vViewPosition, normal, vMapUv); vec2 r = relevo.rg * 2. - 1.; r *= gPele * step(.02, abs(relevo.r - .5) + abs(relevo.g - .5));
+        vec3 o = vec3(0., px.g - .5, px.r - .5) * rw.x + vec3(py.r - .5, 0., py.g - .5) * rw.y + vec3(pz.r - .5, pz.g - .5, 0.) * rw.z; normal = normalize(q[2] + (q[0] * r.x + q[1] * r.y) * .85 + vParaVista * o * 2. * poroK * mix(.4, 1., perto)); }`);
+    // a luz direta: o vermelho anda mais longe dentro da pele que o verde e o azul, e nas partes finas atravessa
+    f = troca(f, '#include <lights_physical_pars_fragment>', troca(RE, 'reflectedLight.directDiffuse += irradiance * diffuseBRDF', `
+	{ float cru = dot(normalize(mix(geometryNormal, gLisa, .55)), directLight.direction); vec3 w = vec3(.34, .13, .07), nl = vec3(dot(gLisa, directLight.direction), cru, dotNL); irradiance = directLight.color * pow(clamp((nl + w) / (1. + w), 0., 1.), vec3(1.25)) * mix(.62, 1., gVao);
+	  float passa = pow(clamp(dot(geometryViewDir, -normalize(directLight.direction + gLisa * .35)), 0., 1.), 2.5) * gZona.g; reflectedLight.directDiffuse += directLight.color * passa * vec3(1., .22, .10) * .16 * material.diffuseContribution; reflectedLight.directSpecular *= mix(.45, 1., gVao); }
+	reflectedLight.directDiffuse += irradiance * diffuseBRDF`));
+    f = troca(f, '#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= pow(vec3(gVao), vec3(1.5, 1.9, 2.1)); reflectedLight.indirectSpecular *= gVao * gVao;\n{ float nv = 1. - clamp(dot(gLisa, normalize(vViewPosition)), 0., 1.); reflectedLight.directDiffuse *= 1. + .55 * nv * nv * nv; reflectedLight.indirectDiffuse *= 1. + .5 * nv * nv * nv; }      // a penugem clareia o contorno');
+    s.fragmentShader = f;
+  });
+}
+
+// ---------- olho ----------
+// A malha tem o globo e, na frente, a córnea, que apontava para um canto transparente da textura. Agora ela reflete a sala.
+function centros(g) {
+  if (g.attributes.aOlho) return; const p = g.attributes.position, a = new Float32Array(p.count * 4), c = [-1, 1].map((l) => { const b = new THREE.Box3(), v = new THREE.Vector3(); for (let i = 0; i < p.count; i++) if (p.getX(i) * l > 0) b.expandByPoint(v.fromBufferAttribute(p, i)); return b; });
+  for (let i = 0; i < p.count; i++) { const b = c[p.getX(i) > 0 ? 1 : 0]; a.set([(b.min.x + b.max.x) / 2, (b.min.y + b.max.y) / 2, (b.min.z + b.max.z) / 2, (b.max.y - b.min.y) / 2], i * 4); } g.setAttribute('aOlho', new THREE.BufferAttribute(a, 4));
+  // a córnea por último: ela é transparente e, desenhada antes, o globo cobria o reflexo dela
+  const x = g.index, t = g.attributes.uv, fora = [], dentro = []; for (let i = 0; i < x.count; i += 3) { const q = x.getX(i); (t.getX(q) > 0.86 && t.getY(q) > 0.86 ? fora : dentro).push(q, x.getX(i + 1), x.getX(i + 2)); } g.setIndex(dentro.concat(fora));
+}
+// A íris vira castanho (era vermelha), mais clara embaixo, onde cai a luz que a córnea junta.
+function olho(o, m, liga) {
+  centros(o.geometry); const u = { uLiga: liga, tOlho: tex('olho', { srgb: true }), tSala: LUZ.tSala, uSala: LUZ.uSala }; u.uTemPele = u.tOlho.pronta;
+  emenda(m, 'olho', u, (s) => {
+    s.vertexShader = troca(troca(s.vertexShader, '#include <common>', '#include <common>\nattribute vec4 aOlho; varying vec3 vOlho, vMundo;'), '#include <project_vertex>', '#include <project_vertex>\nvOlho = (transformed - aOlho.xyz) / aOlho.w; vMundo = (modelMatrix * vec4(transformed, 1.)).xyz;');
+    let f = troca(s.fragmentShader, '#include <common>', '#include <common>\nvarying vec3 vOlho, vMundo; uniform sampler2D tOlho; uniform samplerCube tSala; uniform float uSala, uTemPele; float gCornea;');
+    f = troca(f, '#include <map_fragment>', 'gCornea = step(.86, vMapUv.x) * step(.86, vMapUv.y); { vec4 k = mix(texture2D(map, vMapUv), texture2D(tOlho, vMapUv), uTemPele); float iris = smoothstep(.004, .03, k.r - max(k.g, k.b) * 1.5) * step(k.g, .2); k.rgb = mix(k.rgb, k.r * vec3(1.35, .70, .30) * (1. + .9 * smoothstep(.15, -.35, vOlho.y)), iris); k.rgb *= mix(vec3(1.), vec3(1.05, .97, .92), smoothstep(.12, .3, k.g)); diffuseColor *= vec4(k.rgb, 1.); if (gCornea > .5) diffuseColor = vec4(0., 0., 0., 1.); }');
+    f = troca(f, '#include <alphatest_fragment>', '');
+    f = troca(f, '#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = gCornea > .5 ? .06 : .30;');
+    // a pálpebra faz sombra no alto do olho e nos cantos; por cima de tudo, a lágrima reflete a janela
+    f = troca(f, '#include <opaque_fragment>', `{ float sombra = (1. - .72 * smoothstep(.02, .52, vOlho.y)) * (1. - .45 * smoothstep(.45, .95, abs(vOlho.x))) * (1. - .30 * smoothstep(-.25, -.6, vOlho.y)); vec3 V = normalize(cameraPosition - vMundo), N = normalize((vec4(normal, 0.) * viewMatrix).xyz), R = reflect(-V, N) + 1e-4; float F = .025 + .975 * pow(1. - clamp(dot(N, V), 0., 1.), 5.);
+      const vec3 B = vec3(2.6, 2., 2.6); vec3 p0 = clamp(vMundo, -B * .85, B * .85), m0 = max((B - p0) / R, (-B - p0) / R); vec3 refl = min(textureCube(tSala, (p0 + R * min(m0.x, min(m0.y, m0.z))) / B * vec3(10., 6., 10.)).rgb, 6.) * uSala * F * (gCornea > .5 ? 13. : 2.) * mix(.25, 1., sombra);
+      if (gCornea > .5) { outgoingLight = reflectedLight.directSpecular * 1.4 + refl; diffuseColor.a = clamp(max(outgoingLight.r, max(outgoingLight.g, outgoingLight.b)), 0., 1.); outgoingLight /= max(diffuseColor.a, .02); if (diffuseColor.a < .01) discard; } else { outgoingLight = outgoingLight * sombra + refl; diffuseColor.a = 1.; } }
+      #include <opaque_fragment>`);
+    s.fragmentShader = f;
+  });
+}
+
+// ---------- cabelo ----------
+// O brilho de um fio não é um ponto, é uma faixa que cruza o cabelo: um reflexo claro perto da raiz e outro, da cor do
+// cabelo, um pouco abaixo. A direção de cada fio vem de um mapa; nos fios soltos, da própria curva.
+const FIO_RE = troca(troca(RE, 'reflectedLight.directSpecular += irradiance * specularBRDF * material.multiScatteringCompensation;', `
+	{ vec3 T1 = normalize(gFio + gLisaC * (-.10 + gRisco * .16)), T2 = normalize(gFio + gLisaC * (.16 + gRisco * .22)), H = normalize(directLight.direction + geometryViewDir); float a = dot(T1, H), b = dot(T2, H), s1 = sqrt(max(0., 1. - a * a)), s2 = sqrt(max(0., 1. - b * b)), lado = smoothstep(-.25, .45, dot(gLisaC, directLight.direction));
+	  reflectedLight.directSpecular += directLight.color * lado * (pow(s1, 110.) * .040 + pow(s2, 26.) * .10 * material.diffuseContribution * (.5 + gRisco)) * (.35 + 1.1 * gBrilho); }`), 'reflectedLight.directDiffuse += irradiance * diffuseBRDF', `
+	{ float tl = dot(gFio, directLight.direction), k = sqrt(max(0., 1. - tl * tl)), w = clamp((dot(gLisaC, directLight.direction) + .30) / 1.30, 0., 1.); irradiance = directLight.color * w * mix(1., k, .7) * .92; }
+	reflectedLight.directDiffuse += irradiance * diffuseBRDF`);
+const FIO_PARS = 'vec3 gFio, gLisaC; float gRisco, gBrilho;';
+// A direção do desenho sobre a malha, vértice por vértice e alisada: calculada por triângulo ela deixaria o cabelo em blocos.
+function direcoes(g) {
+  if (g.attributes.aDu) return; const p = g.attributes.position, t = g.attributes.uv, x = g.index, n = p.count, U = new Float32Array(n * 3), V = new Float32Array(n * 3), a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), mesmo = new Map(), dono = new Int32Array(n);
+  for (let i = 0; i < x.count; i += 3) { const [i0, i1, i2] = [x.getX(i), x.getX(i + 1), x.getX(i + 2)]; a.fromBufferAttribute(p, i0); b.fromBufferAttribute(p, i1).sub(a); c.fromBufferAttribute(p, i2).sub(a); const u1 = t.getX(i1) - t.getX(i0), v1 = t.getY(i1) - t.getY(i0), u2 = t.getX(i2) - t.getX(i0), v2 = t.getY(i2) - t.getY(i0), d = u1 * v2 - u2 * v1; if (Math.abs(d) < 1e-12) continue; const s = Math.sign(d); for (const j of [i0, i1, i2]) for (const [e, k] of [['x', 0], ['y', 1], ['z', 2]]) { U[j * 3 + k] += (b[e] * v2 - c[e] * v1) * s; V[j * 3 + k] += (c[e] * u1 - b[e] * u2) * s; } }
+  g.setAttribute('aDu', new THREE.BufferAttribute(U, 3)); g.setAttribute('aDv', new THREE.BufferAttribute(V, 3));
+}
+function cabelo(o, m, id, liga, solto) {
+  direcoes(o.geometry);
+  const u = { uLiga: liga, tDir: tex(id + '-d', { neutra: [255, 128, 128] }), tCab: tex(id, { srgb: true }) }; u.uTemPele = u.tCab.pronta;
+  emenda(m, 'cabelo' + (solto ? 'S' : ''), u, (s) => {
+    s.vertexShader = troca(troca(s.vertexShader, '#include <common>', '#include <common>\nattribute vec3 aDu, aDv; varying vec3 vDu, vDv;'), '#include <begin_vertex>', '#include <begin_vertex>\nvDu = normalMatrix * aDu * 1e4; vDv = normalMatrix * aDv * 1e4;');
+    let f = troca(s.fragmentShader, '#include <common>', '#include <common>\nvarying vec3 vDu, vDv; uniform sampler2D tDir, tCab; uniform float uTemPele; vec4 gDir;' + FIO_PARS);
+    f = troca(f, '#include <map_fragment>', `{ vec4 k = texture2D(tCab, vMapUv); gDir = texture2D(tDir, vMapUv); gDir.xy = gDir.xy * 2. - 1.; gRisco = gDir.b; vec4 q = mix(texture2D(map, vMapUv), k, uTemPele); q.rgb *= .30 + .55 * gRisco + .95 * gRisco * gRisco; q.a = clamp(q.a + (gRisco - .5) * .55 * smoothstep(1., .75, q.a) * step(.03, q.a), 0., 1.); diffuseColor *= q; }`);
+    f = troca(f, '#include <normal_fragment_maps>', `{ if (!gl_FrontFacing) normal = normalize(mix(normal, uUpV, .75)); gLisaC = normal; float an = atan(gDir.y, gDir.x) * .5; vec2 d = vec2(cos(an), sin(an)); gFio = vDu * d.x + vDv * d.y; gFio = normalize(gFio - normal * dot(gFio, normal) + 1e-5); if (dot(gFio, uUpV) > 0.) gFio = -gFio; vec3 lado = cross(gFio, normal); normal = normalize(normal + lado * (gRisco - .5) * .55); gBrilho = gRisco; }`);
+    f = troca(f, '#include <lights_physical_pars_fragment>', FIO_RE); f = troca(f, '#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= .55 + .55 * gRisco; reflectedLight.indirectSpecular *= .35;'); s.fragmentShader = f;
+  });
+}
+// Fios soltos: tiras finas viradas para a câmera, nunca mais finas que um pixel (o que falta de largura vira transparência).
+const fioGeo = {};
+function tiras(curvas, normais, PT, largura) {      // curvas: Float32Array com PT pontos por fio
+  const K = curvas.length / 3 / PT, n = K * PT * 2, pos = new Float32Array(n * 3), tan = new Float32Array(n * 3), nor = new Float32Array(n * 3), inf = new Float32Array(n * 4), idx = new Uint32Array(K * (PT - 1) * 6); let q = 0;
+  for (let k = 0; k < K; k++) { const tom = Math.random(), larg = largura * (0.6 + Math.random() * 0.7); for (let i = 0; i < PT; i++) { const a = (k * PT + Math.max(0, i - 1)) * 3, b = (k * PT + Math.min(PT - 1, i + 1)) * 3, c = (k * PT + i) * 3; for (let l = 0; l < 2; l++) { const v = (k * PT + i) * 2 + l; for (let e = 0; e < 3; e++) { pos[v * 3 + e] = curvas[c + e]; tan[v * 3 + e] = curvas[b + e] - curvas[a + e]; nor[v * 3 + e] = normais[k * 3 + e]; } inf.set([l * 2 - 1, i / (PT - 1), tom, larg], v * 4); }
+    if (i < PT - 1) { const v = (k * PT + i) * 2; idx.set([v, v + 1, v + 2, v + 1, v + 3, v + 2], q); q += 6; } } }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setAttribute('aTan', new THREE.BufferAttribute(tan, 3)); g.setAttribute('aFio', new THREE.BufferAttribute(inf, 4)); g.setIndex(new THREE.BufferAttribute(idx, 1)); return g;
+}
+export function materialFio(cor, liga, { claro = 0.5, corta = null, contorno = 0 } = {}) {
+  const m = new THREE.MeshStandardMaterial({ color: cor, roughness: 0.5, metalness: 0, transparent: true, depthWrite: false, side: THREE.DoubleSide }); if (corta) m.clippingPlanes = corta; m.userData.fio = { claro, contorno }; return m;
+}
+export function vesteFio(m, liga) {
+  emenda(m, 'fio', { uLiga: liga, uPx: LUZ.uPx, uClaro: { value: m.userData.fio.claro }, uSoContorno: { value: m.userData.fio.contorno } }, (s) => {
+    s.vertexShader = troca(troca(s.vertexShader, '#include <common>', '#include <common>\nattribute vec3 aTan; attribute vec4 aFio; varying vec4 vFio; varying vec3 vTan; uniform float uPx;'), '#include <project_vertex>', `vec4 mvPosition = modelViewMatrix * vec4(transformed, 1.); vTan = normalize((modelViewMatrix * vec4(aTan, 0.)).xyz); { vec3 lado = normalize(cross(vTan, normalize(mvPosition.xyz))); float w = aFio.w * (1. - .75 * aFio.y * aFio.y), menor = uPx * -mvPosition.z * .62; vFio = vec4(aFio.xyz, min(1., w / menor)); mvPosition.xyz += lado * aFio.x * max(w, menor); } gl_Position = projectionMatrix * mvPosition;`);
+    let f = troca(s.fragmentShader, '#include <common>', '#include <common>\nvarying vec4 vFio; varying vec3 vTan; uniform float uClaro, uSoContorno;' + FIO_PARS);
+    f = troca(f, '#include <map_fragment>', 'gRisco = .25 + .6 * vFio.z; gBrilho = .6; diffuseColor.rgb *= uClaro * (.52 + .80 * vFio.z * vFio.z + .12 * smoothstep(0., .4, vFio.y)); { float nv = abs(dot(normalize(vNormal), normalize(vViewPosition))); diffuseColor.a *= mix(1., .82, smoothstep(.25, .8, nv) * uSoContorno); } diffuseColor.a *= vFio.w * smoothstep(1., .72, vFio.y) * smoothstep(1., .35, abs(vFio.x));');
+    f = troca(f, '#include <normal_fragment_maps>', 'normal = normalize(vNormal); gLisaC = normal; gFio = normalize(vTan);'); f = troca(f, '#include <lights_physical_pars_fragment>', FIO_RE); f = troca(f, '#include <aomap_fragment>', 'reflectedLight.indirectSpecular *= .3;'); s.fragmentShader = f;
+  });
+}
+async function fiosDe(id) {
+  if (fioGeo[id]) return fioGeo[id];
+  return (fioGeo[id] = fetch(url(id + '.fios')).then((r) => { if (!r.ok) throw new Error('fios ' + r.status); return r.arrayBuffer(); }).then((b) => {
+    const d = new DataView(b), K = d.getUint32(0, true), PT = d.getUint32(4, true), F = (i) => d.getFloat32(8 + i * 4, true), c = new Float32Array(K * PT * 3), n = new Float32Array(K * 3), o = 32 + K * PT * 6;
+    for (let i = 0; i < c.length; i++) c[i] = F(i % 3) + d.getUint16(32 + i * 2, true) / 65535 * F(3 + i % 3); for (let i = 0; i < n.length; i++) n[i] = d.getInt8(o + i) / 127; return tiras(c, n, PT, 0.00016);
+  }).catch((e) => { delete fioGeo[id]; throw e; }));
+}
+// Bigode de fios, no lugar do tubo: saem do meio, deitam para os lados e se juntam na ponta enrolada.
+export function bigodeFios(curva, escala) {
+  const K = 900, PT = 9, c = new Float32Array(K * PT * 3), n = new Float32Array(K * 3), v = new THREE.Vector3(), t = new THREE.Vector3();
+  for (let k = 0; k < K; k++) {
+    const u0 = Math.pow(Math.random(), 1.25) * 0.72, comp = 0.16 + Math.random() * 0.26, a = Math.random() * Math.PI * 2, r = Math.sqrt(Math.random()), solto = Math.random() < 0.07 ? 2.2 : 1;
+    for (let i = 0; i < PT; i++) { const q = i / (PT - 1), u = Math.min(1, u0 + comp * q); curva.getPoint(u, v); curva.getTangent(u, t); const g = escala * Math.pow(Math.sin(Math.PI * Math.min(1, 0.24 + u * 0.80)), 0.8) * (1 - 0.85 * u * u) * r * (1 + (solto - 1) * q), y = Math.sin(a) * g * 1.25 - (1 - u) * 0.0012 * q, z = Math.cos(a) * g * 0.55; c.set([v.x - t.y * y, v.y + Math.abs(t.x) * y, v.z + z], (k * PT + i) * 3); }
+    n.set([Math.sin(a) * 0.15, 0.45 + Math.sin(a) * 0.5, 0.75 + Math.cos(a) * 0.2], k * 3);
+  }
+  return tiras(c, n, PT, 0.00016);
+}
+
+// ---------- entrada ----------
+// Chamado para cada malha da cabeça, depois da luz do pote. `liga` é {value: 0|1}: 0 no modo Leve.
+export function realca(o, m, id, liga) {
+  if (!(id in CABECAS)) return; const n = m.name || o.name || '';
+  if (/body|base|skin/i.test(n) && !/eye|brow|lash|teeth/i.test(n)) pele(m, id, liga);
+  else if (/high-poly|eye(?!b|l)/i.test(n)) olho(o, m, liga);
+  else if (o.userData.hair && CABECAS[id]) cabelo(o, m, CABECAS[id], liga);
+}
+// De longe, menos fios (eles nascem em ordem sorteada, então qualquer pedaço da lista cobre a cabeça toda).
+export function densidade(k, dist) { const n = k.geometry.index.count, q = dist < 1.15 ? 1 : dist < 1.9 ? 0.5 : 0.18; k.geometry.setDrawRange(0, Math.floor(n * q / 42) * 42); }
+export async function soltos(id, corta) {
+  if (!CABECAS[id]) return null; const g = await fiosDe(id), k = new THREE.Mesh(g, materialFio(0xffffff, null, { claro: 0.55, corta, contorno: 1 })); k.frustumCulled = false; k.renderOrder = 4; k.userData.fios = true; return k;
+}

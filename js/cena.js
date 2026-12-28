@@ -5,6 +5,7 @@
 import * as THREE from '../vendor/three.module.js';
 import { GLTFLoader } from '../vendor/jsm/loaders/GLTFLoader.js';
 import { RoundedBoxGeometry } from '../vendor/jsm/geometries/RoundedBoxGeometry.js';
+import { CABECAS, densidade, LUZ, realca, soltos, vesteFio, materialFio, bigodeFios } from './pele.js?v=0.55.0';
 import { CLIMAS, climaDaHora, copia, mistura, criaReflexo } from './clima.js?v=0.55.0';
 import { createPost, jarKit, createNeon, createVines, createMotes, LOOKS, parseLook, makeLook, buildExtras, createLamp, createXmas } from './cenario.js?v=0.55.0';
 import { createStudio } from './estudio.js?v=0.55.0';
@@ -279,6 +280,7 @@ async function dress(p) {
     const tint = /body|base|skin/i.test(n) && !/eye|brow|lash/i.test(n) ? p.skinU : /hair|ponytail|bob|afro|braid|long|short|brow/i.test(n) ? p.hairU : undefined;
     if (/body|base|skin/i.test(n) && !mouth && !/eye|brow|lash/i.test(n) && m.color) { m.userData.base = m.color.clone(); p.peles.push(m); }
     if (!mouth) parts().kit.underlight(m, p.jarU, p.shadeU, upU, tint);  // e a luz do pote bate na cabeça
+    realca(o, m, want, ligaPele);
     m.needsUpdate = true;
   });
   // Cabelo em duas passadas: o miolo, sólido, e por cima as pontas e a franja, translúcidas. Sem isso a borda fica serrilhada.
@@ -287,12 +289,13 @@ async function dress(p) {
   for (const o of soft) {
     const s = new THREE.Mesh(o.geometry, o.material.clone()); s.material.transparent = true; s.material.depthWrite = false; s.material.alphaTest = 0.03; s.renderOrder = 3; s.frustumCulled = false;
     s.morphTargetInfluences = o.morphTargetInfluences; s.morphTargetDictionary = o.morphTargetDictionary;
-    parts().kit.underlight(s.material, p.jarU, p.shadeU, upU, p.hairU);
+    parts().kit.underlight(s.material, p.jarU, p.shadeU, upU, p.hairU); realca(o, s.material, want, ligaPele);
     s.position.copy(o.position); s.quaternion.copy(o.quaternion); s.scale.copy(o.scale); o.parent.add(s);
   }
   p.teethY = src.userData.teethY; p.anchors = src.userData.anchors;
   p.pintada = !p.meshes.some((o) => /brow/i.test(o.name));      // sobrancelha na própria pele: puxar demais borra
   p.model = model; p.dressed = want; p.pivot.add(model);
+  if (CABECAS[want]) soltos(want, [p.clip]).then((k) => { if (p.model !== model || !k) return; parts().kit.underlight(k.material, p.jarU, p.shadeU, upU, p.hairU); vesteFio(k.material, ligaPele); p.fios = k; k.visible = ligaPele.value > 0; model.add(k); }).catch((e) => log('fios: ' + e.message));
   applyLook(p);
 }
 // Cor de pele e de cabelo e acessórios, conforme o visual escolhido.
@@ -304,12 +307,19 @@ function applyLook(p) {
   if (!p.model) return;
   if (p.extras) { p.model.remove(p.extras); p.extras.traverse((o) => { if (o.isMesh) { o.geometry.dispose(); o.material.dispose(); } }); p.extras = null; }
   if (L.e || L.t || L.f) { p.extras = buildExtras(L, p.anchors, LOOKS.c.itens[L.c][1]); p.extras.traverse((o) => { if (o.isMesh) o.frustumCulled = false; }); p.model.add(p.extras); }
+  // nas cabeças novas o bigode é de fios; o tubo antigo fica para o modo Leve
+  if (p.extras && L.f === 1 && p.dressed in CABECAS) for (const t of p.extras.children.filter((o) => o.userData.curva)) {
+    const cor = LOOKS.c.itens[L.c][1] || 0x2a1a10, m = materialFio(cor, null, { claro: 1.1 }); parts().kit.underlight(m, p.jarU, p.shadeU, upU); vesteFio(m, ligaPele); const f = new THREE.Mesh(bigodeFios(t.userData.curva, 0.0052), m); f.position.copy(t.position); f.renderOrder = 4; f.frustumCulled = false; f.userData.fios = true; p.extras.add(f);
+  }
+  pelos(p);
 }
+const ligaPele = { value: 1 };
+function pelos(p) { const on = ligaPele.value > 0; if (p.fios) p.fios.visible = on; if (p.extras && p.dressed in CABECAS) for (const o of p.extras.children) if (o.userData.fios) o.visible = on; else if (o.userData.curva) o.visible = !on; }
 function undress(p) {
   if (!p.model) return;
   p.pivot.remove(p.model);
   p.model.traverse((o) => { if (o.isMesh && o.material) o.material.dispose(); });   // malhas e texturas são do arquivo, que fica guardado
-  p.model = null; p.meshes = []; p.extras = null;
+  p.model = null; p.meshes = []; p.extras = null; p.fios = null;
 }
 
 // ---------- voz ----------
@@ -1393,7 +1403,7 @@ function animate(p, now, dt, speaker) {
   p.jarU.value.copy(L.uGlow.value).multiplyScalar(0.22 * Math.min(p.lit, 1.1) * CL.agua);      // a voz pulsa no líquido, não estoura o rosto
   p.shadeU.value.set(p.online || (p.lobby && p.me) ? 1 : p.lobby ? 0.8 : 0.45, p.online || (p.lobby && p.me) ? 1 : p.lobby ? 0.8 : 0.5);
   p.padMat.color.copy(L.uGlow.value).multiplyScalar(0.42 * p.lit);
-  p.poolMat.color.copy(L.uGlow.value).multiplyScalar(0.16 * p.lit * CL.poca); p.fundo.visible = opcao('agua') && !!agua.rt;
+  p.poolMat.color.copy(L.uGlow.value).multiplyScalar(0.16 * p.lit * CL.poca); p.fundo.visible = opcao('agua') && !!agua.rt; if (p.fios && p.fios.visible) densidade(p.fios, camera.position.distanceTo(p.jar.position));
   { const u = p.poolMat.uniforms.uLim.value, py = p.jar.position.y - 0.385 * p.jar.scale.x, host = pulp && pulp.g.visible && people.get(state.host) === p; let meia = 0; for (const b of moveis) if (Math.abs(b.position.y - py) < 0.03) meia = b.userData.meia;      // a luz só existe em cima do tampo; no degrau do anfitrião e na estante, só rente ao pote
     if (host || !meia) u.set(99, -99, 99, host ? 0.27 : 0.24); else u.set(meia, -0.39, 0.31, 0.7); }
   p.meniscoMat.color.copy(L.uGlow.value).lerp(WHITE, 0.35).multiplyScalar(0.06 + 0.24 * p.lit); p.fizz.visible = p.online && !calm;
@@ -1515,6 +1525,7 @@ function desenhar(now, dt, t, kit) {
   L.air.intensity += ((live ? (painel ? 0.45 : 1.6) + Math.sin(t * 2.1) * (painel ? 0.1 : 0.25) : 0) - L.air.intensity) * 0.1;
   if (props.mesa) L.air.position.set(props.mesa.g.position.x - (painel ? 0 : 0.1), props.mesa.g.position.y + (painel ? -0.02 : 0.3), painel ? 0.72 : 0.35);
   kit.glassU.uRimCol.value.setRGB(...CL.vidro.borda).multiplyScalar(CL.vidro.k); kit.glassU.uEnv.value.setRGB(...CL.vidro.ceu);
+  LUZ.tSala.value = espelhoSala.vidro; LUZ.uSala.value = CL.vidro.sala; LUZ.uPx.value = 2 * Math.tan(camera.fov * Math.PI / 360) / Math.max(1, renderer.getDrawingBufferSize(espS).y);
   kit.glassU.tSala.value = espelhoSala.vidro; kit.glassU.uSala.value = CL.vidro.sala * (forte ? 1 : 0.3); if (!forte) { kit.glassU.uRimCol.value.multiplyScalar(0.35); kit.glassU.uEnv.value.multiplyScalar(0.35); } kit.solU.uSolCor.value.setRGB(...CL.sol.cor).multiplyScalar(CL.caustica * (1 - L.k)); kit.solU.uSolDir.value.set(-CL.sol.pos[0], -CL.sol.pos[2]).normalize();
   kit.glassU.uKeyCol.value.setRGB(...CL.sol.cor).multiplyScalar(Math.min(1.1, 0.35 + CL.sol.k / 180));
   if (post.finish) { const u = post.finish.uniforms, o = CL.tom; u.uFrio.value.set(...o.frio); u.uQuente.value.set(...o.quente); u.uContraste.value = o.contraste; u.uCor.value = o.cor; u.uLuz.value = o.luz; }
@@ -1570,7 +1581,7 @@ function espelha() {
 }
 const espS = new THREE.Vector2();
 function setQuality(q, keep) {
-  quality = Math.max(0, Math.min(3, q)); slow = 0;
+  quality = Math.max(0, Math.min(3, q)); slow = 0; ligaPele.value = quality > 0 ? 1 : 0; for (const p of people.values()) pelos(p);
   if (lights && lights.a) for (const s of [lights.a, lights.b, lights.canhao]) s.visible = quality > 0;      // no modo leve o programa só escurece o cenário, sem refletores
   if (keep) { try { localStorage.setItem(QCHAVE, 'a' + quality); } catch (_) { /* sem armazenamento */ } }
   if (!renderer) return;
