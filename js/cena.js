@@ -5,17 +5,17 @@
 import * as THREE from '../vendor/three.module.js';
 import { GLTFLoader } from '../vendor/jsm/loaders/GLTFLoader.js';
 import { RoundedBoxGeometry } from '../vendor/jsm/geometries/RoundedBoxGeometry.js';
-import { CABECAS, abrePacote, presos, densidade, LUZ, realca, soltos, vesteFio, materialFio, bigodeFios } from './pele.js?v=0.56.0';
-import { CLIMAS, climaDaHora, copia, mistura, criaReflexo } from './clima.js?v=0.56.0';
-import { createPost, jarKit, createNeon, createVines, createMotes, LOOKS, parseLook, makeLook, buildExtras, createLamp, createXmas } from './cenario.js?v=0.56.0';
-import { createStudio } from './estudio.js?v=0.56.0';
-import { acende, balcao, embarque, regua, pulpito, armario, PULPITO } from './mobilia.js?v=0.56.0';
-import { veste, gasta, afina, madeira, ESPELHO } from './materia.js?v=0.56.0';
-import { painel as criaPainel } from './painel.js?v=0.56.0';
-import { createCaos } from './caos.js?v=0.56.0';
-import * as objetos from './objetos.js?v=0.56.0';
-import { USED, U, talhar, ouvir, calada, articular, Camera, daCamera, CAM, EMO, H, LIMITE, emotar as emote, sentir, molas, Mola, JEITO, silaba, daSilaba } from './rosto.js?v=0.56.0';
-import { canto } from './canto.js?v=0.56.0';
+import { CABECAS, abrePacote, presos, densidade, LUZ, realca, soltos, vesteFio, materialFio, bigodeFios } from './pele.js?v=0.57.0';
+import { CLIMAS, climaDaHora, copia, mistura, criaReflexo } from './clima.js?v=0.57.0';
+import { createPost, jarKit, createNeon, createVines, createMotes, LOOKS, parseLook, makeLook, buildExtras, createLamp, createXmas } from './cenario.js?v=0.57.0';
+import { createStudio } from './estudio.js?v=0.57.0';
+import { acende, balcao, embarque, regua, pulpito, armario, PULPITO } from './mobilia.js?v=0.57.0';
+import { veste, gasta, afina, madeira, ESPELHO } from './materia.js?v=0.57.0';
+import { painel as criaPainel } from './painel.js?v=0.57.0';
+import { createCaos } from './caos.js?v=0.57.0';
+import * as objetos from './objetos.js?v=0.57.0';
+import { USED, U, talhar, ouvir, calada, articular, Camera, daCamera, CAM, EMO, H, LIMITE, emotar as emote, sentir, molas, Mola, JEITO, silaba, daSilaba } from './rosto.js?v=0.57.0';
+import { canto } from './canto.js?v=0.57.0';
 
 const T = (window.Telepatia = window.Telepatia || {});
 const log = (text) => { if (T.log) T.log('cena', text); };
@@ -248,7 +248,7 @@ function loadModel(id) {
   if (!CAST[id]) id = 'capita';
   if (!models.has(id)) {
     models.set(id, new Promise((resolve, reject) => {
-      loader.load('avatars/' + id + '.glb?v=0.56.0', (gltf) => resolve(measureHead(gltf.scene)), undefined, () => { models.delete(id); reject(new Error('não carregou ' + id)); });
+      loader.load('avatars/' + id + '.glb?v=0.57.0', (gltf) => resolve(measureHead(gltf.scene)), undefined, () => { models.delete(id); reject(new Error('não carregou ' + id)); });
     }));
   }
   return models.get(id);

@@ -49,7 +49,7 @@ Dublagem (`js/canto.js`): a boca só abre quando há voz. Em rádio e arquivo de
 
 Lugares e menus: o anfitrião (quem abriu o programa ou, fora dele, quem está há mais tempo na chamada; `anfitriao`, em `js/app.js`) fica num púlpito separado dos convidados (`pulpito`, em `js/mobilia.js`). Quem está fora fica numa estante que desce até o chão. A mesa de som (`mesaDeSom`, em `js/estudio.js`) tem um canal por pessoa. Todos os comandos da chamada são teclas do painel; no celular e com a tela no meio elas formam uma placa própria. Os menus de arquivos, tela e música abrem em cima do instrumento deles (`ancora`, em `js/app.js`; estilo `.placa`, em `tema.css`), e os rostinhos das caretas são desenho próprio.
 
-Ao publicar uma mudança, troque o valor `brains-0.56.0` no `index.html` e no `version.json` (e o `?v=` do `cenario.js` dentro de `js/cena.js`) para os navegadores buscarem os arquivos novos.
+Ao publicar uma mudança, troque o valor `brains-0.57.0` no `index.html` e no `version.json` (e o `?v=` do `cenario.js` dentro de `js/cena.js`) para os navegadores buscarem os arquivos novos.
 
 ## Créditos e licenças
 
@@ -71,3 +71,5 @@ Luz da sala: `js/clima.js` guarda os três climas (fim de tarde, manhã nublada,
 Potes: a água é uma lente (`FUNDO_FS`, em `js/cenario.js`). `fotografaSala` (em `js/cena.js`) desenha a sala vazia em meia resolução, e cada pote entorta essa imagem com a conta da refração em um cilindro. O vidro reflete a sala do clima escolhido (`js/clima.js`), com a posição de cada pote levada em conta, e `POCA_FS` pinta no balcão a luz que a água deixa. No Leve o fundo não entorta; dá para ligar ou desligar em Imagem da sala > Água dos potes.
 
 Cabeças de perto: `js/pele.js` cuida da pele (relevo, poro, brilho desigual e luz que atravessa as partes finas), do olho (a córnea reflete a sala) e do cabelo (fios soltos por cima da malha, menos deles quanto mais longe). Vale para as oito cabeças do elenco, da qualidade Média para cima. Os arquivos em `pele/` são gerados por `ferramentas/cabeca/faz.py` a partir das peles e cabelos CC0 do MakeHuman/MPFB, e só são baixados os da cabeça que aparece. O bigode segue o lábio (`andaBigode`, em `js/cena.js`).
+
+Cabeças da turma de perto: `turma/tN-perto.bin` traz a pele em alta e os pelos (barba, bigode, sobrancelha e cabelo), cifrados com a mesma chave das cabeças. `abrePacote` e `presos`, em `js/pele.js`, abrem o pacote e prendem cada fio ao triângulo do rosto de onde ele nasce. Sem o arquivo, a cabeça aparece como antes. O gerador e as fotos não ficam neste repositório.

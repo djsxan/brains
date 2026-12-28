@@ -167,7 +167,7 @@ export function vesteFio(m, liga) {
         for (int i = 0; i < NUM_POINT_LIGHTS; i ++) { getPointLightInfo(pointLights[ i ], mvPosition.xyz, luzI); umaLuz(luzI.color, luzI.direction, V, N, T, r); }
         #pragma unroll_loop_end
       #endif
-      gl_Position = vNV < -.45 ? vec4(2., 2., 2., 1.) : projectionMatrix * mvPosition;`);
+      vFio.w *= step(-.45, vNV); gl_Position = projectionMatrix * mvPosition;`);
     let f = troca(s.fragmentShader, '#include <common>', '#include <common>\nvarying vec4 vFio; varying vec3 vCorFio, vLuzD, vLuzE; varying float vNV; uniform float uSoContorno;');
     f = troca(f, '#include <map_fragment>', 'diffuseColor.rgb *= vCorFio; diffuseColor.a *= mix(1., .82, smoothstep(.25, .8, vNV) * uSoContorno) * vFio.w * smoothstep(1., .72, vFio.y) * smoothstep(1., .35, abs(vFio.x)); if (diffuseColor.a < .02) discard;');
     f = troca(f, '#include <normal_fragment_maps>', 'normal = normalize(vNormal);'); f = troca(f, '#include <aomap_fragment>', 'reflectedLight.directDiffuse = vLuzD * diffuseColor.rgb; reflectedLight.directSpecular = vLuzE; reflectedLight.indirectDiffuse = reflectedLight.indirectSpecular = vec3(0.);');
@@ -211,12 +211,28 @@ export function bigodeFios(curva, escala) {
   return tiras(c, n, PT, 0.00016);
 }
 
+// O cabelo em camadas da turma terminava onde acabava a malha, num corte reto. Aqui cada vértice sabe a que distância está da
+// beirada, e a camada vai rareando até lá; de resto ela vira o fundo escuro por baixo dos fios.
+function beirada(g) {
+  if (g.attributes.aBeira) return; const p = g.attributes.position, x = g.index, junta = new Map(), id = new Int32Array(p.count); for (let i = 0; i < p.count; i++) { const k = Math.round(p.getX(i) * 2e5) + ',' + Math.round(p.getY(i) * 2e5) + ',' + Math.round(p.getZ(i) * 2e5); if (!junta.has(k)) junta.set(k, junta.size); id[i] = junta.get(k); }
+  const lados = new Map(), viz = Array.from({ length: junta.size }, () => []), n = junta.size; for (let i = 0; i < x.count; i += 3) for (let e = 0; e < 3; e++) { const a = id[x.getX(i + e)], b = id[x.getX(i + (e + 1) % 3)], k = a < b ? a * n + b : b * n + a; lados.set(k, (lados.get(k) || 0) + 1); viz[a].push(b); viz[b].push(a); }
+  const d = new Float32Array(n).fill(9); let fila = []; for (const [k, q] of lados) if (q === 1) { d[Math.floor(k / n)] = 0; d[k % n] = 0; } for (let i = 0; i < n; i++) if (!d[i]) fila.push(i); for (let r = 1; r < 4; r++) { const nova = []; for (const i of fila) for (const j of viz[i]) if (d[j] > r) { d[j] = r; nova.push(j); } fila = nova; }
+  const a = new Float32Array(p.count); for (let i = 0; i < p.count; i++) a[i] = Math.min(1, d[id[i]] / 2.5); g.setAttribute('aBeira', new THREE.BufferAttribute(a, 1));
+}
+function camada(o, m, liga) {
+  beirada(o.geometry); emenda(m, 'camada', { uLiga: liga, uPerto: LUZ.uPerto }, (s) => {
+    s.vertexShader = troca(troca(s.vertexShader, '#include <common>', '#include <common>\nattribute float aBeira; varying float vBeira;'), '#include <begin_vertex>', '#include <begin_vertex>\nvBeira = aBeira;');
+    s.fragmentShader = troca(troca(s.fragmentShader, '#include <common>', '#include <common>\nvarying float vBeira; uniform float uPerto;'), '#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.a *= smoothstep(0., .85, vBeira); diffuseColor.rgb *= mix(1., .62, uPerto);');
+  });
+}
+
 // ---------- entrada ----------
 // Chamado para cada malha da cabeça, depois da luz do pote. `liga` é {value: 0|1}: 0 no modo Leve.
 export function realca(o, m, id, liga) {
   if (!(id in CABECAS)) return; const n = m.name || o.name || '';
   if (/body|base|skin/i.test(n) && !/eye|brow|lash|teeth/i.test(n)) pele(o, m, id, liga);
   else if (/high-poly|eye(?!b|l)/i.test(n)) olho(o, m, id, liga);
+  else if (daTurma(id) && /hair_cabelo/i.test(n)) camada(o, m, liga);
   else if (o.userData.hair && CABECAS[id] && n.includes(CABECAS[id])) cabelo(o, m, CABECAS[id], liga);
 }
 // De longe, menos fios (eles nascem em ordem sorteada, então qualquer pedaço da lista cobre a cabeça toda).
