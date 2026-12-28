@@ -5,7 +5,7 @@
 // arquivos, o monitor do chat, a tela de transmitir e o ponteiro da música.
 import * as THREE from '../vendor/three.module.js';
 import { RoundedBoxGeometry } from '../vendor/jsm/geometries/RoundedBoxGeometry.js';
-import { frame, panel, canvasTex, lathe } from './objetos.js?v=0.55.0';
+import { frame, panel, canvasTex, lathe } from './objetos.js?v=0.56.0';
 
 const FONTE = '"Brainshow Caps", "Bebas Neue", Impact, "Arial Narrow", sans-serif';
 const basico = (o) => new THREE.MeshBasicMaterial(Object.assign({ toneMapped: false }, o));

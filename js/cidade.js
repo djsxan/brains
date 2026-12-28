@@ -5,7 +5,7 @@
 // atrás das torres porque conhece a distância delas. São duas chamadas de desenho ao todo.
 // Há uma imagem para cada clima (clima.js): fim de tarde, manhã nublada e noite, cada uma iluminada de verdade lá no Blender.
 import * as THREE from '../vendor/three.module.js';
-import { FINO } from './materia.js?v=0.55.0';
+import { FINO } from './materia.js?v=0.56.0';
 
 const ASP = 2560 / 1070, TAN = Math.tan(31 * Math.PI / 180), DESVIO = 0.075, OLHO = 60, Y0 = 400, Y1 = 9000, Z0 = -420, Z1 = 1500;
 const COMUM = `

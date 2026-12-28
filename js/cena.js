@@ -5,17 +5,17 @@
 import * as THREE from '../vendor/three.module.js';
 import { GLTFLoader } from '../vendor/jsm/loaders/GLTFLoader.js';
 import { RoundedBoxGeometry } from '../vendor/jsm/geometries/RoundedBoxGeometry.js';
-import { CABECAS, densidade, LUZ, realca, soltos, vesteFio, materialFio, bigodeFios } from './pele.js?v=0.55.0';
-import { CLIMAS, climaDaHora, copia, mistura, criaReflexo } from './clima.js?v=0.55.0';
-import { createPost, jarKit, createNeon, createVines, createMotes, LOOKS, parseLook, makeLook, buildExtras, createLamp, createXmas } from './cenario.js?v=0.55.0';
-import { createStudio } from './estudio.js?v=0.55.0';
-import { acende, balcao, embarque, regua, pulpito, armario, PULPITO } from './mobilia.js?v=0.55.0';
-import { veste, gasta, afina, madeira, ESPELHO } from './materia.js?v=0.55.0';
-import { painel as criaPainel } from './painel.js?v=0.55.0';
-import { createCaos } from './caos.js?v=0.55.0';
-import * as objetos from './objetos.js?v=0.55.0';
-import { USED, U, talhar, ouvir, calada, articular, Camera, daCamera, CAM, EMO, H, LIMITE, emotar as emote, sentir, molas, Mola, JEITO, silaba, daSilaba } from './rosto.js?v=0.55.0';
-import { canto } from './canto.js?v=0.55.0';
+import { CABECAS, densidade, LUZ, realca, soltos, vesteFio, materialFio, bigodeFios } from './pele.js?v=0.56.0';
+import { CLIMAS, climaDaHora, copia, mistura, criaReflexo } from './clima.js?v=0.56.0';
+import { createPost, jarKit, createNeon, createVines, createMotes, LOOKS, parseLook, makeLook, buildExtras, createLamp, createXmas } from './cenario.js?v=0.56.0';
+import { createStudio } from './estudio.js?v=0.56.0';
+import { acende, balcao, embarque, regua, pulpito, armario, PULPITO } from './mobilia.js?v=0.56.0';
+import { veste, gasta, afina, madeira, ESPELHO } from './materia.js?v=0.56.0';
+import { painel as criaPainel } from './painel.js?v=0.56.0';
+import { createCaos } from './caos.js?v=0.56.0';
+import * as objetos from './objetos.js?v=0.56.0';
+import { USED, U, talhar, ouvir, calada, articular, Camera, daCamera, CAM, EMO, H, LIMITE, emotar as emote, sentir, molas, Mola, JEITO, silaba, daSilaba } from './rosto.js?v=0.56.0';
+import { canto } from './canto.js?v=0.56.0';
 
 const T = (window.Telepatia = window.Telepatia || {});
 const log = (text) => { if (T.log) T.log('cena', text); };
@@ -248,7 +248,7 @@ function loadModel(id) {
   if (!CAST[id]) id = 'capita';
   if (!models.has(id)) {
     models.set(id, new Promise((resolve, reject) => {
-      loader.load('avatars/' + id + '.glb?v=0.55.0', (gltf) => resolve(measureHead(gltf.scene)), undefined, () => { models.delete(id); reject(new Error('não carregou ' + id)); });
+      loader.load('avatars/' + id + '.glb?v=0.56.0', (gltf) => resolve(measureHead(gltf.scene)), undefined, () => { models.delete(id); reject(new Error('não carregou ' + id)); });
     }));
   }
   return models.get(id);
@@ -264,7 +264,7 @@ async function dress(p) {
   p.meshes = []; p.peles = [];
   model.traverse((o) => {
     if (!o.isMesh) return;
-    o.frustumCulled = false;
+    o.geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(at.x, at.top - 0.13, at.z), 0.36); o.frustumCulled = true;      // folga para a careta mais exagerada; fora do quadro, nem é desenhada
     let m = (o.material = o.material.clone()); const n = m.name || o.name || '';
     if (/suit|shirt|dress|cloth|jacket|coat|sweater|blouse/i.test(n)) { o.visible = false; return; }
     if (o.morphTargetDictionary && o.morphTargetInfluences && o.morphTargetInfluences.length) { o.userData.map = USED.map((k) => o.morphTargetDictionary[k] ?? -1); o.morphTargetInfluences.fill(0); p.meshes.push(o); }
@@ -287,7 +287,7 @@ async function dress(p) {
   const soft = [];
   model.traverse((o) => { if (o.isMesh && o.userData.hair) soft.push(o); });
   for (const o of soft) {
-    const s = new THREE.Mesh(o.geometry, o.material.clone()); s.material.transparent = true; s.material.depthWrite = false; s.material.alphaTest = 0.03; s.renderOrder = 3; s.frustumCulled = false;
+    const s = new THREE.Mesh(o.geometry, o.material.clone()); s.material.transparent = true; s.material.depthWrite = false; s.material.alphaTest = 0.03; s.renderOrder = 3;
     s.morphTargetInfluences = o.morphTargetInfluences; s.morphTargetDictionary = o.morphTargetDictionary;
     parts().kit.underlight(s.material, p.jarU, p.shadeU, upU, p.hairU); realca(o, s.material, want, ligaPele);
     s.position.copy(o.position); s.quaternion.copy(o.quaternion); s.scale.copy(o.scale); o.parent.add(s);
@@ -295,7 +295,7 @@ async function dress(p) {
   p.teethY = src.userData.teethY; p.anchors = src.userData.anchors;
   p.pintada = !p.meshes.some((o) => /brow/i.test(o.name));      // sobrancelha na própria pele: puxar demais borra
   p.model = model; p.dressed = want; p.pivot.add(model);
-  if (CABECAS[want]) soltos(want, [p.clip]).then((k) => { if (p.model !== model || !k) return; parts().kit.underlight(k.material, p.jarU, p.shadeU, upU, p.hairU); vesteFio(k.material, ligaPele); p.fios = k; k.visible = ligaPele.value > 0; model.add(k); }).catch((e) => log('fios: ' + e.message));
+  if (CABECAS[want]) soltos(want, [p.clip]).then((k) => { if (p.model !== model || !k) return; parts().kit.underlight(k.material, p.jarU, p.shadeU, upU, p.hairU); vesteFio(k.material, ligaPele); p.fios = k; k.geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(at.x, at.top - 0.13, at.z), 0.3); k.frustumCulled = true; k.visible = ligaPele.value > 0; model.add(k); }).catch((e) => log('fios: ' + e.message));
   applyLook(p);
 }
 // Cor de pele e de cabelo e acessórios, conforme o visual escolhido.
@@ -309,9 +309,21 @@ function applyLook(p) {
   if (L.e || L.t || L.f) { p.extras = buildExtras(L, p.anchors, LOOKS.c.itens[L.c][1]); p.extras.traverse((o) => { if (o.isMesh) o.frustumCulled = false; }); p.model.add(p.extras); }
   // nas cabeças novas o bigode é de fios; o tubo antigo fica para o modo Leve
   if (p.extras && L.f === 1 && p.dressed in CABECAS) for (const t of p.extras.children.filter((o) => o.userData.curva)) {
-    const cor = LOOKS.c.itens[L.c][1] || 0x2a1a10, m = materialFio(cor, null, { claro: 1.1 }); parts().kit.underlight(m, p.jarU, p.shadeU, upU); vesteFio(m, ligaPele); const f = new THREE.Mesh(bigodeFios(t.userData.curva, 0.0052), m); f.position.copy(t.position); f.renderOrder = 4; f.frustumCulled = false; f.userData.fios = true; p.extras.add(f);
+    const cor = LOOKS.c.itens[L.c][1] || 0x2a1a10, m = materialFio(cor, null, { claro: 0.75 }); parts().kit.underlight(m, p.jarU, p.shadeU, upU); vesteFio(m, ligaPele); const f = new THREE.Mesh(bigodeFios(t.userData.curva, 0.0052), m); f.position.copy(t.position); f.userData.lado = t.userData.lado; f.renderOrder = 4; f.frustumCulled = false; f.userData.fios = true; p.extras.add(f);
   }
+  p.lab = L.f === 1 && p.extras ? labio(p) : null;
   pelos(p);
+}
+// O bigode anda com o lábio: três pontos da pele (o meio, em cima do lábio, e os dois cantos) dizem para onde cada forma leva a boca.
+function labio(p) {
+  const o = p.meshes.find((m) => /body|base|skin/i.test(m.material.name || m.name) && !/teeth/i.test(m.material.name + m.name)), B = p.anchors.boca, A = p.anchors, metades = p.extras.children.filter((m) => m.userData.lado); if (!o || !B || !metades.length || !o.geometry.morphAttributes.position) return null;
+  const pos = o.geometry.attributes.position, alvo = [[A.cx, B.y + 0.009], [A.cx - 0.027, B.y + 0.003], [A.cx + 0.027, B.y + 0.003]], id = alvo.map(([x, y]) => { let q = 0, m = 1e9; for (let i = 0; i < pos.count; i++) { if (pos.getZ(i) < B.z - 0.035) continue; const d = Math.hypot(pos.getX(i) - x, pos.getY(i) - y); if (d < m) { m = d; q = i; } } return q; });
+  const M = o.geometry.morphAttributes.position, leva = M.map((a) => id.map((i) => [a.getX(i), a.getY(i), a.getZ(i)])); for (const m of metades) if (!m.userData.casa) m.userData.casa = m.position.clone(); return { o, leva, metades, d: [[0, 0, 0], [0, 0, 0], [0, 0, 0]] };
+}
+function andaBigode(p) {
+  const { o, leva, metades, d } = p.lab, w = o.morphTargetInfluences; for (const v of d) v.fill(0);
+  for (let i = 0; i < leva.length; i++) if (Math.abs(w[i]) > 1e-3) for (let k = 0; k < 3; k++) for (let e = 0; e < 3; e++) d[k][e] += leva[i][k][e] * w[i];
+  for (const m of metades) { const s = m.userData.lado, c = d[s < 0 ? 1 : 2], x = s * (c[0] - d[0][0]) / 0.027, y = (c[1] - d[0][1]) / 0.03; m.position.copy(m.userData.casa); m.position.x += d[0][0]; m.position.y += d[0][1]; m.position.z += d[0][2]; m.rotation.z = s * Math.max(-0.6, Math.min(0.6, Math.atan(y) * 0.85)); m.scale.x = Math.max(0.72, Math.min(1.3, 1 + x)); }
 }
 const ligaPele = { value: 1 };
 function pelos(p) { const on = ligaPele.value > 0; if (p.fios) p.fios.visible = on; if (p.extras && p.dressed in CABECAS) for (const o of p.extras.children) if (o.userData.fios) o.visible = on; else if (o.userData.curva) o.visible = !on; }
@@ -319,7 +331,7 @@ function undress(p) {
   if (!p.model) return;
   p.pivot.remove(p.model);
   p.model.traverse((o) => { if (o.isMesh && o.material) o.material.dispose(); });   // malhas e texturas são do arquivo, que fica guardado
-  p.model = null; p.meshes = []; p.extras = null; p.fios = null;
+  p.model = null; p.meshes = []; p.extras = null; p.fios = null; p.lab = null;
 }
 
 // ---------- voz ----------
@@ -1379,6 +1391,8 @@ function animate(p, now, dt, speaker) {
   p.yaw = p.my.ir(clamp(yaw, -0.9, 0.9), dt); p.pitch = p.mp.ir(clamp(pitch, -0.45, 0.5), dt); p.roll = p.mr.ir(clamp(roll, -0.4, 0.4), dt);
   const hb = p.mb.ir(H.bob, dt), sq = p.ms.ir(H.sq + (p.sonoSq || 0), dt); for (const n of ['yaw', 'pitch', 'roll']) p['h' + n] = (p['h' + n] || 0) + (H[n] - (p['h' + n] || 0)) * Math.min(1, dt * 22);
   p.pivot.rotation.set(p.pitch + p.hpitch, p.yaw + p.hyaw, p.roll + p.hroll, 'YXZ'); p.pivot.position.y = -0.2375 + bob + hb; p.pivot.scale.set(1.11 * (1 - sq * 0.55), 1.075 * (1 + sq), 1.11 * (1 - sq * 0.55));      // a água aumenta o que está dentro dela, mais na largura
+  for (const o of p.meshes) if (o.material.userData.pisca) { const D = o.morphTargetDictionary, w = o.morphTargetInfluences; o.material.userData.pisca.value.set(w[D.eyeBlinkLeft] || 0, w[D.eyeBlinkRight] || 0); }
+  if (p.lab) andaBigode(p); if (p.fios && p.fios.material.userData.cuca && p.anchors) { const m = p.meshes.find((o) => o.morphTargetDictionary.cuca !== undefined); p.fios.material.userData.cuca.value.set(p.anchors.cx, p.anchors.eyeY, p.anchors.cz, m ? m.morphTargetInfluences[m.morphTargetDictionary.cuca] : 0); }
   p.pivot.updateMatrixWorld(true);
   p.clip.set(euler0, -(NECK + 0.24)).applyMatrix4(mat4.copy(p.pivot.matrixWorld));
   if (p.model && p.teethY !== null && p.teethY !== undefined) p.teethClip.set(euler0, -(p.teethY - 0.0006)).applyMatrix4(mat4.copy(p.model.matrixWorld));
@@ -1525,7 +1539,7 @@ function desenhar(now, dt, t, kit) {
   L.air.intensity += ((live ? (painel ? 0.45 : 1.6) + Math.sin(t * 2.1) * (painel ? 0.1 : 0.25) : 0) - L.air.intensity) * 0.1;
   if (props.mesa) L.air.position.set(props.mesa.g.position.x - (painel ? 0 : 0.1), props.mesa.g.position.y + (painel ? -0.02 : 0.3), painel ? 0.72 : 0.35);
   kit.glassU.uRimCol.value.setRGB(...CL.vidro.borda).multiplyScalar(CL.vidro.k); kit.glassU.uEnv.value.setRGB(...CL.vidro.ceu);
-  LUZ.tSala.value = espelhoSala.vidro; LUZ.uSala.value = CL.vidro.sala; LUZ.uPx.value = 2 * Math.tan(camera.fov * Math.PI / 360) / Math.max(1, renderer.getDrawingBufferSize(espS).y);
+  LUZ.tSala.value = espelhoSala.vidro; LUZ.uSala.value = CL.vidro.sala; LUZ.uAmb.value.setRGB(...CL.vidro.ceu).multiplyScalar(CL.ambiente * 0.32); { let d = 9; for (const p of people.values()) if (p.jar) d = Math.min(d, camera.position.distanceTo(p.jar.position)); LUZ.uPerto.value = clamp((2.5 - d) / 0.7); } LUZ.uPx.value = 2 * Math.tan(camera.fov * Math.PI / 360) / Math.max(1, renderer.getDrawingBufferSize(espS).y);
   kit.glassU.tSala.value = espelhoSala.vidro; kit.glassU.uSala.value = CL.vidro.sala * (forte ? 1 : 0.3); if (!forte) { kit.glassU.uRimCol.value.multiplyScalar(0.35); kit.glassU.uEnv.value.multiplyScalar(0.35); } kit.solU.uSolCor.value.setRGB(...CL.sol.cor).multiplyScalar(CL.caustica * (1 - L.k)); kit.solU.uSolDir.value.set(-CL.sol.pos[0], -CL.sol.pos[2]).normalize();
   kit.glassU.uKeyCol.value.setRGB(...CL.sol.cor).multiplyScalar(Math.min(1.1, 0.35 + CL.sol.k / 180));
   if (post.finish) { const u = post.finish.uniforms, o = CL.tom; u.uFrio.value.set(...o.frio); u.uQuente.value.set(...o.quente); u.uContraste.value = o.contraste; u.uCor.value = o.cor; u.uLuz.value = o.luz; }

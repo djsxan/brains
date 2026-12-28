@@ -760,7 +760,7 @@ export function buildExtras(look, A, hairColor) {
     const mat = std({ color: hairColor || 0x2a1a10, roughness: 0.8 });
     for (const s of [-1, 1]) { const pts = [V(0, 0, 0), V(s * 0.014, -0.004, -0.002), V(s * 0.028, -0.002, -0.008), V(s * 0.037, 0.008, -0.014)]; const m = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 12, 0.0052, 7), mat);
       const pr = m.geometry.attributes.position; for (let i = 0; i < pr.count; i++) { const t = Math.floor(i / 8) / 12, k = 1 - t * 0.8, c = new THREE.CatmullRomCurve3(pts).getPoint(t); pr.setXYZ(i, c.x + (pr.getX(i) - c.x) * k, c.y + (pr.getY(i) - c.y) * k, c.z + (pr.getZ(i) - c.z) * k); }
-      m.geometry.computeVertexNormals(); m.position.set(A.cx, A.noseY - 0.019, A.noseZ - 0.013); m.userData.curva = new THREE.CatmullRomCurve3(pts); g.add(m); }
+      m.geometry.computeVertexNormals(); m.position.set(A.cx, A.noseY - 0.019, A.noseZ - 0.013); m.userData.curva = new THREE.CatmullRomCurve3(pts); m.userData.lado = s; g.add(m); }
   } else if (look.f === 2) add(new THREE.SphereGeometry(0.017, 20, 14), std({ color: 0xe0201a, roughness: 0.18, metalness: 0.1 }), 0, A.noseY, A.noseZ + 0.004);   // nariz de palhaço
   return g;
 }
