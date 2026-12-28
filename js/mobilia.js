@@ -1,7 +1,7 @@
 // Mobília do cenário principal: o balcão, o posto de embarque (os botões de entrar) e a régua da chamada.
 import * as THREE from '../vendor/three.module.js';
 import { RoundedBoxGeometry } from '../vendor/jsm/geometries/RoundedBoxGeometry.js';
-import { gasta, madeira } from './materia.js?v=0.51.0';
+import { gasta, madeira } from './materia.js?v=0.52.0';
 
 const FONTE = '"Brainshow Caps", "Bebas Neue", Impact, "Arial Narrow", sans-serif';
 const suave = (a, b, v) => { v = Math.max(0, Math.min(1, (v - a) / (b - a))); return v * v * (3 - 2 * v); };
@@ -24,8 +24,8 @@ palco: madeira(env, [1.3, 0.55], { cor: 0x8f7768, rug: 0.4, verniz: 0.3, espelho
 export function embarque(env) {
   const g = new THREE.Group(), console_ = new THREE.Group(), face = new THREE.Group(), teclas = {}; g.add(console_); console_.add(face);
   const latao = novoMetal(env, 0xb98f4c, 0.24, 0.85), latao2 = novoMetal(env, 0x7a5626, 0.4, 0.7), CX = 0.352, CY = 0.1, R = 0.05, Y = -0.212; face.position.set(0, Y, 0); face.rotation.x = -0.12;
-  // presa na estante por dois tubos curtos com flange, por trás da placa
-  for (const s of [-1, 1]) { poe(console_, new THREE.CylinderGeometry(0.009, 0.009, 0.075, 18), latao2, s * 0.16, -0.032, -0.028); for (const y of [-0.004, -0.058]) poe(console_, new THREE.CylinderGeometry(0.017, 0.017, 0.008, 22), latao, s * 0.16, y, -0.028); }
+  // presa por trás nas colunas da estante
+  for (const s of [-1, 1]) for (const y of [-0.075, 0.075]) poe(face, new THREE.CylinderGeometry(0.011, 0.011, 0.05, 16), latao2, s * (CX + 0.03), y, -0.04).rotation.x = Math.PI / 2;
   // esmalte com um sol gravado, nascendo do ENTRAR
   const sc = document.createElement('canvas'); sc.width = 1024; sc.height = 384; const q0 = sc.getContext('2d'); q0.fillStyle = '#1b5260'; q0.fillRect(0, 0, 1024, 384); q0.translate(430, 330); for (let i = 0; i < 40; i++) { q0.fillStyle = i % 2 ? 'rgba(120,205,205,.10)' : 'rgba(0,14,20,.26)'; q0.beginPath(); q0.moveTo(0, 0); q0.arc(0, 0, 1100, i / 40 * Math.PI * 2, (i + 1) / 40 * Math.PI * 2); q0.fill(); } q0.setTransform(1, 0, 0, 1, 0, 0); const v0 = q0.createRadialGradient(512, 190, 120, 512, 190, 620); v0.addColorStop(0, 'rgba(0,10,14,0)'); v0.addColorStop(1, 'rgba(0,8,12,.72)'); q0.fillStyle = v0; q0.fillRect(0, 0, 1024, 384);
   const st = new THREE.CanvasTexture(sc); st.colorSpace = THREE.SRGBColorSpace; st.anisotropy = 8; const esmalte = novaLaca(env, 0xffffff, 0.5, 0.6); esmalte.map = st;
@@ -70,7 +70,11 @@ const DESENHOS = {      // cheios, para lerem bem de longe; num quadro de 24 x 2
   deaf(q) { traco(q, 'M4.4 15v-2.6a7.6 7.6 0 0 1 15.2 0V15', 2.2); q.beginPath(); q.roundRect(2.6, 13.2, 5.4, 7.8, 2.3); q.roundRect(16, 13.2, 5.4, 7.8, 2.3); q.fill(); },
   cam(q) { q.beginPath(); q.roundRect(2, 6.4, 13, 11.2, 2.6); q.fill(); const l = new Path2D('M17 11l4.4-3v8L17 13z'); q.fill(l); q.lineWidth = 1.4; q.stroke(l); },
   emo(q) { q.beginPath(); q.arc(12, 12, 9.6, 0, 7); q.fill(); fura(q, () => { q.beginPath(); q.ellipse(8.6, 9.4, 1.35, 1.8, 0, 0, 7); q.fill(); traco(q, 'M13.6 9.9q1.8-2 3.6 0', 1.6); q.fill(new Path2D('M6.4 13.4h11.2a5.6 5.6 0 0 1-11.2 0z')); }); },
-  look(q) { q.fill(new Path2D('M12 2.4a9.6 9.6 0 1 0 0 19.2c1.7 0 2.5-1.2 2.3-2.5-.3-1.7-.5-3 1.6-3h2.5c2 0 3.2-1.5 3.2-4.100C21.6 6.6 17.3 2.4 12 2.400z')); fura(q, () => { for (const [x, y] of [[6.6, 12.4], [8.8, 7.8], [13.6, 6.4], [17.5, 9.6]]) { q.beginPath(); q.arc(x, y, 1.55, 0, 7); q.fill(); } }); } };
+  look(q) { q.fill(new Path2D('M12 2.4a9.6 9.6 0 1 0 0 19.2c1.7 0 2.5-1.2 2.3-2.5-.3-1.7-.5-3 1.6-3h2.5c2 0 3.2-1.5 3.2-4.100C21.6 6.6 17.3 2.4 12 2.400z')); fura(q, () => { for (const [x, y] of [[6.6, 12.4], [8.8, 7.8], [13.6, 6.4], [17.5, 9.6]]) { q.beginPath(); q.arc(x, y, 1.55, 0, 7); q.fill(); } }); },
+  screen(q) { q.beginPath(); q.roundRect(2.2, 3.8, 19.6, 12.8, 2.4); q.fill(); fura(q, () => traco(q, 'M12 13.6V7.6M8.9 10.2L12 7.1l3.1 3.1', 2)); traco(q, 'M8 20.2h8', 2.3); },
+  appaudio(q) { const f = new Path2D('M3 9.4h4l5.4-4.4v14L7 14.6H3z'); q.fill(f); q.lineWidth = 1.4; q.lineJoin = 'round'; q.stroke(f); traco(q, 'M15.8 9a4.6 4.6 0 0 1 0 6M18.6 6.2a8.6 8.6 0 0 1 0 11.6', 2.1); },
+  full(q) { traco(q, 'M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5', 2.8); },
+  gear(q) { q.save(); q.translate(12, 12); for (let i = 0; i < 8; i++) { q.rotate(Math.PI / 4); q.beginPath(); q.roundRect(-2, -10.2, 4, 6, 1.2); q.fill(); } q.beginPath(); q.arc(0, 0, 7.1, 0, 7); q.fill(); q.restore(); fura(q, () => { q.beginPath(); q.arc(12, 12, 3.1, 0, 7); q.fill(); }); } };
 function traco(q, d, l) { q.lineWidth = l; q.lineCap = q.lineJoin = 'round'; q.stroke(new Path2D(d)); }
 function fura(q, f) { q.globalCompositeOperation = 'destination-out'; f(); q.globalCompositeOperation = 'source-over'; }
 // Perfil [[raio, z], …] de fora para dentro, varrido em volta de uma pílula com `c` de meio trecho reto (0 = redondo) ou, com
@@ -112,27 +116,58 @@ function pintaTecla(b, tom, { texto = '', desenho = null, risco = false, px = 15
 }
 // só o domo afunda; o aro fica
 function andaTecla(b, now, s, aceso, preso, brilho = 1) { const u = (now - b.press) / 260, f = u >= 0 && u < 1 ? Math.sin(u * Math.PI) : 0; b.k += ((aceso ? 1 : 0) - b.k) * s; b.cor.lerp(b.quer, s); b.anel.lerp(b.querAnel, s); b.mat.color.copy(b.cor).multiplyScalar(0.4 + 0.6 * brilho); b.mat.emissiveIntensity = (0.9 + 0.45 * b.k) * brilho; b.luz.color.copy(b.anel).multiplyScalar((1 + 1.6 * b.k) * brilho); b.botao.position.z = -0.011 * f - (preso ? 0.004 : 0); }
+// Três jeitos de arrumar: 'linha' (embaixo da TV), 'dupla' (duas fileiras, no celular) e embutida no painel.
+export const TECLAS = ['mute', 'deaf', 'cam', 'screen', 'appaudio', 'emo', 'look', 'full', 'gear', 'power'];
 export function regua(env) {
   const g = new THREE.Group(), corpo = new THREE.Group(), hastes = new THREE.Group(), teclas = {}; g.add(corpo, hastes); corpo.rotation.x = -0.1;
-  const latao = novoMetal(env, 0xb98f4c, 0.24, 0.85), latao2 = novoMetal(env, 0x7a5626, 0.4, 0.7), L = 1.2, A = 0.196, RETO = 0.076, casa = {};
-  poe(corpo, volta(L / 2 - A / 2, [[0.09, -0.02], [0.09, 0.002], [0.086, 0.007], [0.076, 0.01], [0.04, 0.0115], [0, 0.012]]), novaLaca(env, 0x174652, 0.5, 0.6), 0, 0, 0);
-  poe(corpo, volta(L / 2 - A / 2, [[0.098, -0.022], [0.098, 0.006], [0.0965, 0.011], [0.093, 0.0135], [0.089, 0.011], [0.0875, 0.004]]), latao, 0, 0, 0);
-  const casca = corpo.children.slice();
-  const cabo = new THREE.CylinderGeometry(0.0055, 0.0055, 1, 10); for (const s of [-1, 1]) poe(hastes, cabo, latao2, s * (L / 2 - 0.12), 0, -0.02);
-  const nova = (act, x, c) => { teclas[act] = tecla(corpo, env, act, x, 0, c, A); };
-  ['mute', 'deaf', 'cam', 'emo', 'look'].forEach((a, i) => nova(a, -L / 2 + 0.1 + i * 0.152, 0)); nova('power', L / 2 - 0.1 - RETO, RETO); for (const a in teclas) casa[a] = teclas[a].cap.position.x;
+  const latao = novoMetal(env, 0xb98f4c, 0.24, 0.85), latao2 = novoMetal(env, 0x7a5626, 0.4, 0.7), esmalte = novaLaca(env, 0x174652, 0.5, 0.6), RETO = 0.076, MED = { linha: { L: 1.768, A: 0.196 }, dupla: { L: 0.978, A: 0.36 } }, casas = { linha: {}, dupla: {} }, cascas = {};
+  for (const k in MED) { const { L, A } = MED[k], d = k === 'dupla' ? A / 2 - 0.098 : 0, q = cascas[k] = new THREE.Group(); corpo.add(q); poe(q, volta(L / 2 - 0.098, [[0.09, -0.02], [0.09, 0.002], [0.086, 0.007], [0.076, 0.01], [0.04, 0.0115], [0, 0.012]], 28, d), esmalte, 0, 0, 0); poe(q, volta(L / 2 - 0.098, [[0.098, -0.022], [0.098, 0.006], [0.0965, 0.011], [0.093, 0.0135], [0.089, 0.011], [0.0875, 0.004]], 28, d), latao, 0, 0, 0); }
+  const cabo = new THREE.CylinderGeometry(0.0055, 0.0055, 1, 10); for (const s of [-1, 1]) poe(hastes, cabo, latao2, s * 0.37, 0, -0.02);
+  TECLAS.forEach((a, i) => {
+    const l = MED.linha.L / 2, d = MED.dupla.L / 2; casas.linha[a] = a === 'power' ? [l - 0.176, 0] : [-l + 0.1 + i * 0.152 + (i > 4 ? 0.03 : 0), 0]; casas.dupla[a] = a === 'power' ? [d - 0.176, -0.082] : i < 5 ? [-d + 0.1 + i * (2 * d - 0.2) / 4, 0.082] : [-d + 0.1 + (i - 5) * 0.152, -0.082];
+    teclas[a] = tecla(corpo, env, a, 0, 0, a === 'power' ? RETO : 0, 0.16);
+  });
   function pinta(act) { const b = teclas[act], e = b.estado || {}, sair = act === 'power'; pintaTecla(b, e.off || sair ? 'fora' : e.on ? 'on' : '', { texto: sair ? 'SAIR' : '', desenho: DESENHOS[act], risco: e.risco, anel: sair ? 0.35 : 1 }); }
   const tudo = () => { for (const a in teclas) pinta(a); }; tudo(); if (document.fonts && document.fonts.load) document.fonts.load('400 100px "Brainshow Caps"').then(tudo).catch(() => {});
-  let sobre = null, foco = null;
-  return {
-    g, corpo, teclas, L, A,
-    // sem lista: placa inteira, com o corpo dela. Com lista { tecla: [x, y, z, giro] }: teclas soltas, embutidas no painel
-    arruma(l) { for (const m of casca) m.visible = !l; corpo.rotation.x = l ? 0 : -0.1; for (const a in teclas) { const c = teclas[a].cap, p = l && l[a]; c.position.set(p ? p[0] : casa[a], p ? p[1] : 0, p ? p[2] : 0.022); c.rotation.y = p ? p[3] : 0; } },
-    prende(comp) { hastes.visible = comp > 0; for (const m of hastes.children) { m.scale.y = Math.max(0.001, comp); m.position.y = A / 2 + comp / 2; } },
+  let sobre = null, foco = null, modo = 'linha';
+  const api = {
+    g, corpo, teclas, medida: (k) => MED[k],
+    // nome de uma placa ('linha' ou 'dupla'), com o corpo dela; ou uma lista { tecla: [x, y, z, giro] }: teclas soltas, embutidas no painel
+    arruma(l) { modo = typeof l === 'string' ? l : modo; const solta = typeof l !== 'string'; for (const k in cascas) cascas[k].visible = !solta && k === modo; corpo.rotation.x = solta ? 0 : -0.1; for (const a in teclas) { const c = teclas[a].cap, p = solta && l[a], h = casas[modo][a]; c.position.set(p ? p[0] : h[0], p ? p[1] : h[1], p ? p[2] : 0.022); c.rotation.y = p ? p[3] : 0; } },
+    prende(comp) { hastes.visible = comp > 0; for (const m of hastes.children) { m.scale.y = Math.max(0.001, comp); m.position.y = MED[modo].A / 2 + comp / 2; } },
     estado(act, e) { const b = teclas[act]; if (!b || (b.estado && b.estado.off === e.off && b.estado.on === e.on && b.estado.risco === e.risco)) return; b.estado = e; pinta(act); },
     sobre(a) { sobre = a; }, foca(a) { foco = a; }, aperta(a) { if (teclas[a]) teclas[a].press = performance.now(); },
     anda(now, dt) { const s = Math.min(1, dt * 12); for (const a in teclas) andaTecla(teclas[a], now, s, sobre === a || foco === a, teclas[a].estado && teclas[a].estado.on); },
   };
+  api.arruma('linha'); return api;
+}
+
+// ---------- o lugar do anfitrião ----------
+// Um púlpito de laca em degraus, com um anel de luz, e atrás do pote um resplendor de latão, o mesmo sol do mostrador do
+// programa. Os raios acendem com a voz de quem está nele.
+export const PULPITO = 0.075;
+export function pulpito(env) {
+  const g = new THREE.Group(), latao = novoMetal(env, 0xb98f4c, 0.24, 0.85), laca = novaLaca(env, 0x140d09, 0.4, 0.65), raio = novoMetal(env, 0xb98f4c, 0.26, 0.85), H = PULPITO; raio.emissive.setHex(0xff9a2e); raio.emissiveIntensity = 0;
+  const gira = (pts, mat, y = 0) => poe(g, new THREE.LatheGeometry(pts.map(([r, h]) => new THREE.Vector2(r, h)), 84), mat, 0, y, 0);
+  gira([[0.2, 0], [0.262, 0], [0.262, 0.026], [0.257, 0.031], [0.2, 0.031]], laca); gira([[0.262, 0.0265], [0.2665, 0.029], [0.2665, 0.033], [0.262, 0.036], [0.24, 0.036]], latao); gira([[0.24, 0.036], [0.24, 0.0425], [0.236, 0.0425]], new THREE.MeshBasicMaterial({ color: new THREE.Color(1.7, 0.86, 0.32), toneMapped: false })).castShadow = false;
+  gira([[0.246, 0.0425], [0.246, H - 0.009], [0.242, H - 0.006]], laca); gira([[0.242, H - 0.008], [0.2485, H - 0.007], [0.2485, H - 0.002], [0.244, H], [0, H]], latao);
+  // resplendor
+  const cy = H + 0.375, R = 0.272, fundo = new THREE.Group(); fundo.position.set(0, cy, -0.17); g.add(fundo); const A0 = 0.02, arco = (r, t) => poe(fundo, new THREE.TorusGeometry(r, t, 10, 90, Math.PI - 2 * A0), latao, 0, 0, 0); arco(R, 0.0068).rotation.z = A0; arco(R + 0.0165, 0.0028).rotation.z = A0;
+  for (const s of [-1, 1]) { poe(fundo, new THREE.CylinderGeometry(0.0068, 0.0068, cy - H * 0.5, 14), latao, s * R, -(cy - H * 0.5) / 2, 0); poe(fundo, new THREE.SphereGeometry(0.0125, 18, 12), latao, s * R, 0, 0); }
+  for (let i = 0; i < 15; i++) { const a = Math.PI * (0.09 + 0.82 * i / 14), l = i % 2 ? 0.042 : 0.07, r1 = R + 0.022, s = new THREE.Shape(); s.moveTo(-0.0085, 0); s.lineTo(0.0085, 0); s.lineTo(0.0125, l * 0.86); s.lineTo(0, l); s.lineTo(-0.0125, l * 0.86); s.closePath(); const m = poe(fundo, new THREE.ExtrudeGeometry(s, { depth: 0.008, bevelEnabled: true, bevelThickness: 0.002, bevelSize: 0.002, bevelSegments: 2 }), raio, Math.cos(a) * r1, Math.sin(a) * r1, -0.004); m.rotation.z = a - Math.PI / 2; }
+  // plaquinha
+  const c = document.createElement('canvas'); c.width = 640; c.height = 112; const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; const pinta = () => { const q = c.getContext('2d'); q.clearRect(0, 0, 640, 112); q.fillStyle = '#150d09'; q.beginPath(); q.roundRect(3, 3, 634, 106, 14); q.fill(); q.fillStyle = '#ffcb82'; q.textAlign = 'center'; q.textBaseline = 'middle'; if ('letterSpacing' in q) q.letterSpacing = '16px'; q.font = `400 84px ${FONTE}`; q.fillText('ANFITRIÃO', 328, 62); t.needsUpdate = true; }; pinta(); if (document.fonts && document.fonts.load) document.fonts.load('400 100px "Brainshow Caps"').then(pinta).catch(() => {});
+  const pl = poe(g, new RoundedBoxGeometry(0.212, 0.04, 0.012, 3, 0.005), latao, 0, 0.021, 0.263); pl.rotation.x = -0.05; poe(pl, new THREE.PlaneGeometry(0.205, 0.0355), new THREE.MeshBasicMaterial({ map: t, transparent: true }), 0, 0, 0.0066).castShadow = false;
+  let k = 0; return { g, anda(dt, voz) { k += (Math.min(1, voz * 1.4) - k) * Math.min(1, dt * (voz > k ? 14 : 4)); raio.emissiveIntensity = 0.05 + 0.9 * k; } };
+}
+
+// ---------- o armário da estante ----------
+// Fecha o móvel de quem está fora: nogueira com duas portas, friso e puxadores de latão, do nível do balcão até o chão.
+export function armario(larg, alto, env) {
+  const M = materiais(env), g = new THREE.Group(), latao = novoMetal(env, 0xb98f4c, 0.26, 0.8), laca = novaLaca(env, 0x140d09, 0.42, 0.55), D = 0.32;
+  poe(g, new RoundedBoxGeometry(larg, alto, D, 2, 0.006), laca, 0, -alto / 2, 0); poe(g, new RoundedBoxGeometry(larg + 0.03, 0.02, D + 0.03, 3, 0.007), M.palco, 0, -0.004, 0); poe(g, new RoundedBoxGeometry(larg + 0.036, 0.007, D + 0.036, 2, 0.003), latao, 0, -0.0175, 0);
+  const n = larg > 0.5 ? 2 : 1, w = (larg - 0.03) / n, hp = Math.min(alto - 0.1, 0.78); for (let i = 0; i < n; i++) { const x = (i - (n - 1) / 2) * w; poe(g, new RoundedBoxGeometry(w - 0.016, hp, 0.016, 3, 0.006), M.saia, x, -0.04 - hp / 2, D / 2 + 0.004); for (const s of [-1, 1]) { poe(g, new RoundedBoxGeometry(0.0045, hp - 0.05, 0.004, 1, 0.001), latao, x + s * (w / 2 - 0.034), -0.04 - hp / 2, D / 2 + 0.0135); poe(g, new RoundedBoxGeometry(w - 0.064, 0.0045, 0.004, 1, 0.001), latao, x, -0.04 - hp / 2 + s * (hp / 2 - 0.026), D / 2 + 0.0135); } const lado = n === 1 ? 1 : i ? -1 : 1; poe(g, new THREE.SphereGeometry(0.0115, 20, 14), latao, x + lado * (w / 2 - 0.055), -0.2, D / 2 + 0.024); }
+  return g;
 }
 
 // ---------- balcão ----------

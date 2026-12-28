@@ -5,7 +5,7 @@
 // arquivos, o monitor do chat, a tela de transmitir e o ponteiro da música.
 import * as THREE from '../vendor/three.module.js';
 import { RoundedBoxGeometry } from '../vendor/jsm/geometries/RoundedBoxGeometry.js';
-import { frame, panel, canvasTex, lathe } from './objetos.js?v=0.51.0';
+import { frame, panel, canvasTex, lathe } from './objetos.js?v=0.52.0';
 
 const FONTE = '"Brainshow Caps", "Bebas Neue", Impact, "Arial Narrow", sans-serif';
 const basico = (o) => new THREE.MeshBasicMaterial(Object.assign({ toneMapped: false }, o));
@@ -118,7 +118,7 @@ export function painel(env, fxs, { retrato = false, regua = true } = {}) {
   return {
     g, alvos, pecas, dial, tela, telaW: sw / 2, telaH: sh / 2, H, B, cy, base: F, usaTv: (t) => { if (tmat.map !== t) { tmat.map = t; tmat.needsUpdate = true; } },
     // onde a régua dos meus botões encaixa, em medidas do painel
-regua: retrato || !regua ? null : (k) => { const l = {}, y = -0.386; for (const [a, x] of [['mute', -0.795], ['deaf', -0.672], ['cam', -0.549], ['emo', 0.402], ['look', 0.525], ['power', 0.728]]) l[a] = [x / k, 0, (sup(x, y) + 0.004) / k, giro0(x)]; return { y, l }; },
+regua: retrato || !regua ? null : (k) => { const l = {}, y = -0.386; for (const [a, x] of [['mute', -0.795], ['deaf', -0.675], ['cam', -0.555], ['screen', -0.435], ['appaudio', -0.315], ['emo', 0.215], ['look', 0.328], ['full', 0.441], ['gear', 0.554], ['power', 0.732]]) l[a] = [x / k, 0, (sup(x, y) + 0.004) / k, giro0(x)]; return { y, l }; },
     // s: o estado da sala; sobre: o alvo com o mouse em cima; voz 0..1
     anda(now, dt, s) {
       const t = now / 1000, d = new Date(), mi = d.getMinutes(), se = d.getSeconds() + d.getMilliseconds() / 1000, hhmm = String(d.getHours()).padStart(2, '0') + ':' + String(mi).padStart(2, '0'), ease = (v) => Math.min(1, dt * v);

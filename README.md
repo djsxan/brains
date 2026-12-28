@@ -45,7 +45,9 @@ O painel da mesa (`js/painel.js`) é uma casca curva única, com cordões de lat
 
 Materiais e imagem: `js/materia.js` traz a nogueira (veio, poros e verniz) e o desgaste (marcas de dedo e riscos no brilho de metais, lacas e esmaltes), com três texturas pequenas em `texturas/`, geradas por programa. A cidade e os carros (`cidade/dia.webp`, `cidade/carros.webp`) são renders do Blender/Cycles feitos para este app; o fundo tem desfoque de lente. Em **Configurações > Imagem da sala** há quatro níveis (Leve, Média, Alta e Ultra) e duas opções à parte: a sombra de contato (`Contato`, em `js/cenario.js`; automática a partir da Alta) e o reflexo dos potes no balcão (`espelha`, em `js/cena.js`; automático só na Ultra, porque desenha a sala duas vezes). No Leve ficam desligados o verniz, o desgaste e o desfoque.
 
-Ao publicar uma mudança, troque o valor `brains-0.51.0` no `index.html` e no `version.json` (e o `?v=` do `cenario.js` dentro de `js/cena.js`) para os navegadores buscarem os arquivos novos.
+Lugares e menus: o anfitrião (quem abriu o programa ou, fora dele, quem está há mais tempo na chamada; `anfitriao`, em `js/app.js`) fica num púlpito separado dos convidados (`pulpito`, em `js/mobilia.js`). Quem está fora fica numa estante que desce até o chão. A mesa de som (`mesaDeSom`, em `js/estudio.js`) tem um canal por pessoa. Todos os comandos da chamada são teclas do painel; no celular e com a tela no meio elas formam uma placa própria. Os menus de arquivos, tela e música abrem em cima do instrumento deles (`ancora`, em `js/app.js`; estilo `.placa`, em `tema.css`), e os rostinhos das caretas são desenho próprio.
+
+Ao publicar uma mudança, troque o valor `brains-0.52.0` no `index.html` e no `version.json` (e o `?v=` do `cenario.js` dentro de `js/cena.js`) para os navegadores buscarem os arquivos novos.
 
 ## Créditos e licenças
 

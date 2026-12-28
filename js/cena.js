@@ -6,15 +6,15 @@ import * as THREE from '../vendor/three.module.js';
 import { GLTFLoader } from '../vendor/jsm/loaders/GLTFLoader.js';
 import { RoundedBoxGeometry } from '../vendor/jsm/geometries/RoundedBoxGeometry.js';
 import { RoomEnvironment } from '../vendor/jsm/environments/RoomEnvironment.js';
-import { createBackdrop, createPost, criaReflexo, jarKit, createNeon, createVines, createMotes, LOOKS, parseLook, makeLook, buildExtras, weatherAt, createLamp, createXmas } from './cenario.js?v=0.51.0';
-import { createStudio } from './estudio.js?v=0.51.0';
-import { balcao, embarque, regua } from './mobilia.js?v=0.51.0';
-import { veste, gasta, afina, madeira, ESPELHO } from './materia.js?v=0.51.0';
-import { painel as criaPainel } from './painel.js?v=0.51.0';
-import { createCaos } from './caos.js?v=0.51.0';
-import * as objetos from './objetos.js?v=0.51.0';
-import { USED, U, talhar, ouvir, calada, articular, Camera, daCamera, CAM, EMO, H, LIMITE, emotar as emote, sentir, molas, Mola, JEITO, silaba, daSilaba } from './rosto.js?v=0.51.0';
-import { canto } from './canto.js?v=0.51.0';
+import { createBackdrop, createPost, criaReflexo, jarKit, createNeon, createVines, createMotes, LOOKS, parseLook, makeLook, buildExtras, weatherAt, createLamp, createXmas } from './cenario.js?v=0.52.0';
+import { createStudio } from './estudio.js?v=0.52.0';
+import { balcao, embarque, regua, pulpito, armario, PULPITO } from './mobilia.js?v=0.52.0';
+import { veste, gasta, afina, madeira, ESPELHO } from './materia.js?v=0.52.0';
+import { painel as criaPainel } from './painel.js?v=0.52.0';
+import { createCaos } from './caos.js?v=0.52.0';
+import * as objetos from './objetos.js?v=0.52.0';
+import { USED, U, talhar, ouvir, calada, articular, Camera, daCamera, CAM, EMO, H, LIMITE, emotar as emote, sentir, molas, Mola, JEITO, silaba, daSilaba } from './rosto.js?v=0.52.0';
+import { canto } from './canto.js?v=0.52.0';
 
 const T = (window.Telepatia = window.Telepatia || {});
 const log = (text) => { if (T.log) T.log('cena', text); };
@@ -240,7 +240,7 @@ function loadModel(id) {
   if (!CAST[id]) id = 'capita';
   if (!models.has(id)) {
     models.set(id, new Promise((resolve, reject) => {
-      loader.load('avatars/' + id + '.glb?v=0.51.0', (gltf) => resolve(measureHead(gltf.scene)), undefined, () => { models.delete(id); reject(new Error('não carregou ' + id)); });
+      loader.load('avatars/' + id + '.glb?v=0.52.0', (gltf) => resolve(measureHead(gltf.scene)), undefined, () => { models.delete(id); reject(new Error('não carregou ' + id)); });
     }));
   }
   return models.get(id);
@@ -371,7 +371,7 @@ function drop(p) {
 // ---------- objetos da cena ----------
 // Tudo 3D, na mesma luz dos potes, em cima de uma bancada embaixo das prateleiras:
 // o terminal (chat), a TV (transmissão), o despertador (hora e tempo de chamada) e o rádio (música).
-const props = {}, state = { palco: false, modo: 'auto', digita: false, rascunho: '', rola: 0, arquivos: 0, novos: 0, msgs: [], canal: 'geral', inCall: false, tela: false, big: false, music: false, unread: 0 }; debug.props = props; debug.camera = () => camera;
+const props = {}, state = { host: '', palco: false, modo: 'auto', digita: false, rascunho: '', rola: 0, arquivos: 0, novos: 0, msgs: [], canal: 'geral', inCall: false, tela: false, big: false, music: false, unread: 0 }; debug.props = props; debug.camera = () => camera;
 let desk = null, hover = null, tvRect = null, termRect = null;
 const show = { on: false, brk: false };
 function buildProps() {
@@ -427,8 +427,8 @@ function paintTv() {
   }
   t.t.needsUpdate = true;
 }
-function setProps(patch) { const was = state.big + '|' + state.tela, cx = state.arquivos + '|' + state.novos, nm = (state.msgs || []).length; Object.assign(state, patch); if (props.chat && (state.msgs || []).length > nm) props.chat.vivo = performance.now(); paintTerm(true); paintTv();
-  if (props.caixa && cx !== state.arquivos + '|' + state.novos) { props.caixa.nivel(state.arquivos || 0, state.novos || 0); props.caixa.label.firstChild.textContent = state.novos ? (state.novos > 1 ? state.novos + ' arquivos novos' : 'Arquivo novo') : 'Arquivos' + (state.arquivos ? ' (' + state.arquivos + ')' : ''); props.caixa.label.classList.toggle('novo', !!state.novos); } if (was !== state.big + '|' + state.tela) arrange(); }
+function setProps(patch) { const was = state.big + '|' + state.tela + '|' + state.host, cx = state.arquivos + '|' + state.novos, nm = (state.msgs || []).length; Object.assign(state, patch); if (props.chat && (state.msgs || []).length > nm) props.chat.vivo = performance.now(); paintTerm(true); paintTv();
+  if (props.caixa && cx !== state.arquivos + '|' + state.novos) { props.caixa.nivel(state.arquivos || 0, state.novos || 0); props.caixa.label.firstChild.textContent = state.novos ? (state.novos > 1 ? state.novos + ' arquivos novos' : 'Arquivo novo') : 'Arquivos' + (state.arquivos ? ' (' + state.arquivos + ')' : ''); props.caixa.label.classList.toggle('novo', !!state.novos); } if (was !== state.big + '|' + state.tela + '|' + state.host) arrange(); }
 let blink = 0;
 function animateProps(now, dt) {
   if (!props.clock) return;
@@ -446,7 +446,8 @@ function animateProps(now, dt) {
   props.chat.led.material.color.setHex(state.inCall ? 0x4dff9a : 0x143322);
   // medidores: a voz mais alta da sala; os dois ponteiros não andam colados
   let loud = 0; for (const p of people.values()) if (p.online) loud = Math.max(loud, p.jaw || 0);
-  if (studio) studio.update(t, dt, { nivel: loud, musica: on, ar: show.on && !show.brk, chamada: state.inCall, hora: horaAgora, olho: camera ? camera.position.x * 1.6 : 0 });
+  if (pulp && pulp.g.visible) { const h = people.get(state.host); pulp.anda(dt, h ? Math.max(h.jaw || 0, h.canta || 0) : 0); }
+  if (studio) studio.update(t, dt, { nivel: loud, musica: on, ar: show.on && !show.brk, chamada: state.inCall, vozes: order.map((id) => people.get(id)).filter((p) => p && p.online).map((p) => Math.max(p.jaw || 0, p.canta || 0)), hora: horaAgora, olho: camera ? camera.position.x * 1.6 : 0 });
   if (!(painel && painel.regua) || !state.inCall) document.body.classList.remove('teclas-no-painel');
   if (painel) { props.chat.g.visible = frente > 0; if (!palco.on) props.tv.g.visible = state.big || !!desliza; painel.anda(now, dt, { voz: loud, musica: on, inCall: state.inCall, tela: state.tela, on: show.on && !show.brk, brk: show.on && show.brk, arquivos: state.arquivos, novos: state.novos, msgs: state.msgs, unread: state.unread, sobre: hover && hover.part, caos: caos && caos.ligado }); } else { props.chat.g.visible = true; if (!palco.on) props.tv.g.visible = true; }
   props.mesa.vu.forEach((v, i) => { const want = state.inCall ? clamp(loud * (i ? 0.92 : 1) + (on ? 0.25 + Math.abs(Math.sin(t * 5.4 + i)) * 0.25 : 0)) : 0; v.a += (want - v.a) * Math.min(1, dt * (want > v.a ? 14 : 5)); v.n.rotation.z = 0.8 - v.a * 1.55; v.face.material.color.setScalar(state.inCall ? 0.55 : 0.22); });
@@ -489,13 +490,18 @@ function cookies() {
     q.fillStyle = '#fff'; q.fillRect(0, 0, 512, 512); q.translate(256, 256); q.rotate(-0.3); const barra = (x, y, w, h, f) => { const g = w < h ? q.createLinearGradient(x, 0, x + w, 0) : q.createLinearGradient(0, y, 0, y + h); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(0.35, `rgba(0,0,0,${f})`); g.addColorStop(0.65, `rgba(0,0,0,${f})`); g.addColorStop(1, 'rgba(0,0,0,0)'); q.fillStyle = g; q.fillRect(x, y, w, h); };
     for (const x of [-190, -64, 64, 190]) barra(x - 15, -400, 30, 800, 0.88); barra(-400, 70, 800, 34, 0.9); barra(-400, 170, 800, 30, 0.9); }) });
 }
-const DICAS = { mute: ['Desligar o microfone', 'Ligar o microfone'], deaf: ['Parar de ouvir todo mundo', 'Voltar a ouvir'], cam: ['Ligar a câmera: ela move a sua cabeça', 'Desligar a câmera'], emo: ['Caretas', 'Fechar as caretas'], look: ['Camarim', 'Camarim'], power: ['Sair da chamada', 'Sair da chamada'] };
+const DICAS = { mute: ['Desligar o microfone', 'Ligar o microfone'], deaf: ['Parar de ouvir todo mundo', 'Voltar a ouvir'], cam: ['Ligar a câmera: ela move a sua cabeça', 'Desligar a câmera'], emo: ['Caretas', 'Fechar as caretas'], look: ['Camarim', 'Camarim'], power: ['Sair da chamada', 'Sair da chamada'], screen: ['Transmitir a sua tela', 'Parar de transmitir a tela'], appaudio: ['Transmitir o som de outro programa', 'Parar de transmitir o som'], full: ['Tela cheia', 'Sair da tela cheia'], gear: ['Voz e vídeo', 'Voz e vídeo'] };
 function pickBarra(e) {
-  if (!barra || !barra.g.visible || focusOn || !renderer || !host || (e.target.closest && e.target.closest('button, input, textarea, select, a, video, .tile, #chat, #music, #settings, #controls, #caretas, [role=dialog]'))) return null;
+  if (!barra || !barra.g.visible || focusOn || !renderer || !host || (e.target.closest && e.target.closest('button, input, textarea, select, a, video, .tile, #chat, #music, #settings, #controls, #caretas, .placa, [role=dialog]'))) return null;
   const r = host.getBoundingClientRect(); ptr.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1); ray.setFromCamera(ptr, camera);
   const hit = ray.intersectObject(barra.corpo, true).find((h) => h.object.parent.userData.act); return hit ? hit.object.parent.userData.act : null;
 }
 const ondeBarra = (act) => { const r = host.getBoundingClientRect(); barra.teclas[act].cap.getWorldPosition(pv3).project(camera); return [r.left + (pv3.x + 1) / 2 * r.width, r.top + (1 - pv3.y) / 2 * r.height]; };
+// Onde fica uma peça do painel na tela (o topo dela), para os menus abrirem de cima do instrumento certo.
+function onde(k) {
+  if (!host || !camera) return null; const r = host.getBoundingClientRect(); if (barra && barra.teclas[k]) { if (!barra.g.visible) return null; const [x, y] = ondeBarra(k); return { x, y: y - 26 }; }
+  const p = painel && painel.g.visible && painel.pecas[k]; if (!p) return null; p.g.localToWorld(pv3.set(0, 0.115, 0.02)).project(camera); return { x: r.left + (pv3.x + 1) / 2 * r.width, y: r.top + (1 - pv3.y) / 2 * r.height };
+}
 function dicaBarra(act) {
   if (!barraDica) { barraDica = el('div', 'cena-dica barra-dica'); labels.append(barraDica); } if (!act) { barraDica.hidden = true; return; }
   const b = barra.teclas[act], e = b.estado || {}, r = host.getBoundingClientRect(), [x, y] = ondeBarra(act); barraDica.textContent = DICAS[act][e.off || e.on ? 1 : 0]; barraDica.hidden = false; barraDica.style.left = clamp(x - r.left, 90, r.width - 90).toFixed(0) + 'px'; barraDica.style.top = (y - r.top - 34).toFixed(0) + 'px';
@@ -504,8 +510,8 @@ function dicaBarra(act) {
 // cobre o lado esquerdo, elas se juntam de novo na régua, no canto direito.
 let solto = null;
 function encaixa() {
-  const s = frente > 0.02; if (s === solto) return; solto = s; document.body.classList.toggle('teclas-no-painel', !s); const e = painel.g.scale.x, r = painel.regua(0.76);
-  if (s) { barra.arruma(null); barra.g.scale.setScalar(0.62 * e); painel.g.updateMatrixWorld(true); barra.g.position.copy(painel.g.localToWorld(pv3.set(0.5, r.y, 0.15))); } else { barra.arruma(r.l); barra.g.scale.setScalar(0.76 * e); painel.g.updateMatrixWorld(true); barra.g.position.copy(painel.g.localToWorld(pv3.set(0, r.y, 0))); }
+  const s = frente > 0.02; if (s === solto) return; solto = s; document.body.classList.toggle('teclas-no-painel', !s); const e = painel.g.scale.x, r = painel.regua(0.74);
+  if (s) { barra.arruma('dupla'); barra.g.scale.setScalar(0.66 * e); painel.g.updateMatrixWorld(true); barra.g.position.copy(painel.g.localToWorld(pv3.set(0.56, r.y + 0.06, 0.2))); } else { barra.arruma(r.l); barra.g.scale.setScalar(0.74 * e); painel.g.updateMatrixWorld(true); barra.g.position.copy(painel.g.localToWorld(pv3.set(0, r.y, 0))); }
 }
 function andaBarra(now, dt) {
   if (!barra) return; const vale = state.inCall && (!state.big || barraCabe); barra.g.visible = vale; let vista = false;
@@ -528,7 +534,7 @@ addEventListener('click', (e) => { const r = state.inCall ? pickBarra(e) : null;
 const plankMats = new Map();
 function sideMat(high) { const k = 'v' + Math.round(high * 4); if (!plankMats.has(k)) { const m = parts().wood.clone(); m.map = m.map.clone(); m.map.rotation = Math.PI / 2; m.map.repeat.set(high * 0.9, 1); m.map.needsUpdate = true; plankMats.set(k, m); } return plankMats.get(k); }
 function plankMat(wide) { if (studio) return parts().prancha || (parts().prancha = madeira(reflexo, [0.5, 0.35], { cor: 0xb09a8a, rug: 0.42 })); const k = Math.round(wide * 4); if (!plankMats.has(k)) { const m = parts().wood.clone(); m.map = m.map.clone(); m.map.repeat.set(wide * 0.9, 1); m.map.needsUpdate = true; plankMats.set(k, m); } return plankMats.get(k); }
-let sun = null, desliza = null, bigAntes, ladosNow = false, estante = [], estanteSolta = [], moveis = [], painel = null, painelTipo = '', posto = null, barra = null, barraFora = 0, barraCabe = true, barraDica = null, noSaguao = false, saiuAt = -1e9, postoK = 0;
+let sun = null, desliza = null, bigAntes, ladosNow = false, estante = [], estanteSolta = [], moveis = [], painel = null, painelTipo = '', posto = null, pulp = null, barra = null, barraFora = 0, barraCabe = true, barraDica = null, noSaguao = false, saiuAt = -1e9, postoK = 0;
 const camAntes = { pos: new THREE.Vector3(), look: new THREE.Vector3() }, deslizaP = new THREE.Vector3(), deslizaL = new THREE.Vector3();
 // ---------- arrumação ----------
 // De cima para baixo: o letreiro e a viga de cima (ou a TV em close, quando há transmissão), as prateleiras
@@ -559,9 +565,11 @@ function arrange() {
   const tvBlock = state.big ? tvBig + 0.06 : 0, tvWide = state.big ? TV_W * (tvBig / TV_H) + 0.1 : 0, room = Math.min(0.12, 30 / h);
   // Com a TV em close não sobra altura para a bancada nem para o letreiro: os objetos sobem para as pontas da última prateleira.
   const tall2 = aspect < 0.8 && !state.big;             // tela em pé: os objetos se dividem em duas bancadas e o móvel pode ser mais estreito
-  const quase = !state.big && !tall2 && aspect < 1.2 && saguao, deskH = state.big ? 0 : tall2 ? (saguao ? 1.44 : 1.34) : quase ? 0.95 : 0.36,      // o painel de comando na frente do balcão; em pé, sobram embaixo dele as pílulas de entrar ou a régua
-    rowWide = (c) => (state.big ? c * DX + (aspect < 0.8 ? 1.5 : 2.2) : Math.max(c * DX + 0.5, tall2 ? 1.68 : 2.05));
-  const headH = (wd) => (state.big ? 0 : 0.16 + 0.3 * Math.min(1, wd / 2.6));
+  // O anfitrião tem lugar próprio: a ponta direita da fileira da frente, em cima do púlpito e separado dos convidados.
+  const anf = !state.big && ativos.includes(state.host), vao = anf && n > 1 ? 0.2 : 0, alturaA = anf ? PULPITO + 0.07 : 0;
+  const quase = !state.big && !tall2 && aspect < 1.2 && saguao, deskH = state.big ? 0 : tall2 ? (saguao ? 1.44 : 1.5) : quase ? 0.95 : 0.36,      // o painel de comando na frente do balcão; em pé, sobram embaixo dele as pílulas de entrar ou a régua
+    rowWide = (c) => (state.big ? c * DX + (aspect < 0.8 ? 1.5 : 2.2) : Math.max(c * DX + 0.5 + (anf ? vao + 0.12 : 0), tall2 ? 1.68 : 2.05));
+  const headH = (wd) => (state.big ? 0 : 0.16 + alturaA + 0.3 * Math.min(1, wd / 2.6));
   // Entre uma prateleira e a de baixo precisa caber a plaquinha com os botões: o vão é medido em pixels,
   // então depende do tamanho final dos potes. Três passadas bastam.
   let cols = 1, best = 1e9, gap = 0.14, rowH = DY, total = 1;
@@ -576,10 +584,11 @@ function arrange() {
     gap = state.big ? 78 * (2 * best * 1.04 / h) : 0.05;
   }
   const rows = lados ? rs : Math.ceil(n / cols), wideRow = lados ? tvW + 2 * ladoW + 0.36 : rowWide(cols), head = headH(wideRow);
+  if (ativos.includes(state.host)) { ativos.splice(ativos.indexOf(state.host), 1); ativos.splice(lados ? n - 1 : Math.min(cols, n) - 1, 0, state.host); }
   camera.fov = fov; camera.aspect = aspect; camera.updateProjectionMatrix();
   const dist = best / tan * 1.04, drop = room * dist * tan;
   wide.pos.set(0, 0.03 - drop, dist); wide.look.set(0, -drop, 0);
-  const sig = [w, h, cols, rows, state.big, lados, saguao, tall2, wideRow.toFixed(3), total.toFixed(3), ativos.join(','), parados.length].join('|'), changed = sig !== layoutSig;
+  const sig = [w, h, cols, rows, state.big, lados, saguao, tall2, wideRow.toFixed(3), total.toFixed(3), ativos.join(','), parados.length, anf && state.host].join('|'), changed = sig !== layoutSig;
   if (changed) shot = null;
   const modoAgora = state.big ? 'tv' : 'sala', virou = bigAntes !== undefined && bigAntes !== modoAgora && camera && props.tv && !directing(); bigAntes = modoAgora;
   if (virou) { desliza = { t0: performance.now(), cam: camAntes.pos.clone(), look: camAntes.look.clone(), tv: props.tv.g.position.clone(), tvS: props.tv.g.scale.x }; if (host) host.classList.add('deslizando'); }
@@ -589,17 +598,19 @@ function arrange() {
   top -= head;
   ladosNow = lados;
   const tvPe = -total / 2 + DESK + 0.1, tvMeio = tvPe + tvBig / 2;
+  if (!pulp) { pulp = pulpito(reflexo); scene.add(pulp.g); } pulp.g.visible = anf;
   for (const q of people.values()) q.vai = null;
   ativos.forEach((id, i) => {
     const p = people.get(id); if (!p) return;
     const r = Math.floor(i / cols), inRow = r === rows - 1 ? n - r * cols : cols, c = i - r * cols;
-    p.x = (c - (inRow - 1) / 2) * DX; p.y = top - r * rowH - 0.2;
+    const trono = anf && id === state.host; p.x = (c - (inRow - 1) / 2) * DX + (vao && r === 0 ? (trono ? vao / 2 : -vao / 2) : 0); p.y = top - r * rowH - 0.2 + (trono ? PULPITO : 0);
+    if (trono) pulp.g.position.set(p.x, top - r * rowH - 0.585, 0);
     if (lados) { const esq = i < nE, j = esq ? i : i - nE, m = esq ? nE : n - nE, rr = Math.floor(j / cs), nr = Math.ceil(m / cs), na = rr === nr - 1 ? m - rr * cs : cs, cc = j - rr * cs; p.x = (esq ? -1 : 1) * (tvW / 2 + 0.18 + ladoW / 2) + (cc - (na - 1) / 2) * DX; p.y = tvMeio + 0.1 + ((nr - 1) / 2 - rr) * rowH; }
     p.vai = [p.x, p.y, 0, 1];
   });
   const piso = lados ? tvPe : top - (rows - 1) * rowH - 0.585;      // o tampo do balcão
   const deskY = lados ? -total / 2 + 0.19 : state.big ? top - (rows - 1) * rowH - 0.5825 : piso - 0.35, deskY2 = piso - 0.98;
-  const edge = wideRow / 2, beamY = top + 0.085;
+  const edge = wideRow / 2, beamY = top + 0.085 + alturaA;
   if (changed) {
     layoutSig = sig; for (const p of people.values()) p.side = undefined;
     for (const s of shelves) { s.removeFromParent(); if (s.geometry) s.geometry.dispose(); }
@@ -615,7 +626,7 @@ function arrange() {
       { const b = balcao(wideRow, reflexo, 0.9); b.position.set(0, tvPe, 0); scene.add(b); moveis.push(b); }
     }
     else if (!state.big) for (let r = 0; r < rows; r++) {      // a última fileira fica no balcão; as de cima, em degraus atrás dele
-      const y = top - r * rowH - 0.585, ultima = r === rows - 1, nr = ultima ? n - r * cols : cols, lb = ultima ? wideRow : nr * DX + 0.26, b = balcao(lb, reflexo, ultima ? (tall2 ? 3.4 : 1.7) : 0);
+      const y = top - r * rowH - 0.585, ultima = r === rows - 1, nr = ultima ? n - r * cols : cols, lb = ultima ? wideRow : nr * DX + 0.26 + (r === 0 && anf ? vao + 0.2 : 0), b = balcao(lb, reflexo, ultima ? (tall2 ? 3.4 : 1.7) : 0);
       b.position.set(0, y, 0); scene.add(b); moveis.push(b);
       if (!ultima) for (const s of [-1, 1]) put(new THREE.CylinderGeometry(0.012, 0.012, rowH, 14), brass(), s * (lb / 2 - 0.02), y - rowH / 2 - 0.03, -0.3, true);
     }
@@ -642,25 +653,26 @@ function arrange() {
   // Estante de quem não está na chamada: ao fundo, ao lado, em tela deitada; numa fileira no alto, em tela em pé. Com a TV
   // grande ela some. Cada pote tem uma testeira na prateleira com o nome e há quanto tempo a pessoa saiu. Eu fico embaixo de
   // todos, perto das pílulas de entrar; depois de mim têm prioridade os que estão no site e os que saíram há menos tempo.
-  for (const s of estante) { scene.remove(s); s.geometry.dispose(); } estante = [];
+  for (const s of estante) { scene.remove(s); s.traverse((o) => { if (o.geometry) o.geometry.dispose(); }); } estante = [];
   const deitada = aspect >= 1.2 && slack > 0.2, peso = (id) => { const p = people.get(id); return p.me ? 2 : p.lobby ? 1 : 0; }, naEstante = parados.slice().sort((a, b) => peso(b) - peso(a)).slice(0, deitada ? 8 : 5), mE = state.big ? 0 : naEstante.length;
-  const PASSO = 0.87, TEST = 0.15, y0 = top + (aspect >= 1.2 && slack > 0.2 ? 0.27 : 0.13), livre = y0 - (piso + (saguao ? 0.37 : 0.15)), sofaM = (Math.min(n, cols) * DX) / 2 + 0.3, vaoX = visHalf + 0.06 - sofaM; let cE = 1, sE = 0.1, yPe = y0;
-  if (deitada) for (let q = 1; q <= (mE > 6 ? 3 : 2); q++) { const s = Math.min(0.64, (Math.min(vaoX, 0.95) - 0.06) / (q * DX), livre / Math.ceil(Math.max(1, mE) / q) / PASSO); if (s > sE + 1e-4) { sE = s; cE = q; } } else sE = Math.min(0.54, (wideRow - 0.1) / Math.max(1, mE) / DX);
-  const xE = -(visHalf + 0.03) + (cE * DX * sE + 0.05) / 2;
+  const PASSO = 0.87, TEST = 0.15, y0 = top + (aspect >= 1.2 && slack > 0.2 ? 0.27 : 0.13), livre = y0 - (piso + (saguao ? 0.37 : 0.15)), sofaM = (Math.min(n, cols) * DX) / 2 + 0.3, vaoX = visHalf + 0.06 - sofaM - (anf ? vao / 2 : 0), larga = deitada && saguao ? 0.79 : 0; let cE = 1, sE = 0.1, yPe = y0;
+  if (deitada) for (let q = 1; q <= (larga ? 4 : mE > 6 ? 3 : 2); q++) { const s = Math.min(0.64, ((larga || Math.min(vaoX, 0.95)) - 0.06) / (q * DX), livre / Math.ceil(Math.max(1, mE) / q) / PASSO); if (s > sE + 1e-4) { sE = s; cE = q; } } else sE = Math.min(0.54, (wideRow - 0.1) / Math.max(1, mE) / DX);
+  const xE = -(visHalf + (larga ? -0.02 : 0.03)) + Math.max(larga, cE * DX * sE + 0.05) / 2;
   for (const id of parados) { const p = people.get(id); if (state.big || !naEstante.includes(id)) { p.x = 0; p.y = 99; } }
   if (mE) {
-    const pe = (geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = m.receiveShadow = true; scene.add(m); estante.push(m); return m; }, lista = deitada ? naEstante.slice().reverse() : naEstante, nL = deitada ? Math.ceil(mE / cE) : 1, col = deitada ? cE : mE, lw = col * DX * sE + 0.05, x0 = deitada ? xE : 0, folga = nL * col - mE;
-    lista.forEach((id, i) => { const p = people.get(id), k = deitada ? i + folga : i, l = Math.floor(k / col), nesta = deitada && l === 0 ? col - folga : col, cc = deitada && l === 0 ? i : k % col, pisoY = deitada ? y0 - (l * PASSO + 0.68) * sE : beamY + 0.2; p.x = x0 + (cc - (nesta - 1) / 2) * DX * sE; p.y = pisoY + 0.385 * sE; p.vai = [p.x, p.y, -0.2, sE];
+    const pe = (geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = m.receiveShadow = true; scene.add(m); estante.push(m); return m; }, lista = deitada ? naEstante.slice().reverse() : naEstante, nL = deitada ? Math.ceil(mE / cE) : 1, col = deitada ? cE : mE, lw = Math.max(larga, col * DX * sE + 0.05), x0 = deitada ? xE : 0, vaoE = larga ? Math.min(DX * sE * 1.35, (lw - 0.05) / col) : DX * sE, folga = nL * col - mE;
+    lista.forEach((id, i) => { const p = people.get(id), k = deitada ? i + folga : i, l = Math.floor(k / col), nesta = deitada && l === 0 ? col - folga : col, cc = deitada && l === 0 ? i : k % col, pisoY = deitada ? y0 - (l * PASSO + 0.68) * sE : beamY + 0.2; p.x = x0 + (cc - (nesta - 1) / 2) * vaoE; p.y = pisoY + 0.385 * sE; p.vai = [p.x, p.y, -0.2, sE];
       etiqueta(p); pe(new THREE.PlaneGeometry(DX * sE * 0.94, TEST * sE), p.et.mat, p.x, pisoY - 0.008 - TEST * sE / 2, -0.0418).castShadow = false; });
     const laca = parts().lacaPreta || (parts().lacaPreta = gasta(new THREE.MeshPhysicalMaterial({ color: 0x140d09, roughness: 0.42, clearcoat: 1, clearcoatRoughness: 0.08, envMap: reflexo, envMapIntensity: 0.55 }), 0.7)), lamp = parts().fitaQuente || (parts().fitaQuente = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.5, 0.82, 0.36), toneMapped: false }));
     for (let l = 0; l < nL; l++) {
       const pisoY = deitada ? y0 - (l * PASSO + 0.68) * sE : beamY + 0.2, ht = TEST * sE; pe(new RoundedBoxGeometry(lw, 0.016, 0.31, 2, 0.005), plankMat(1), x0, pisoY - 0.008, -0.2); pe(new RoundedBoxGeometry(lw + 0.012, ht + 0.008, 0.014, 3, 0.005), laca, x0, pisoY - 0.008 - ht / 2, -0.05);
       for (const y of [pisoY - 0.003, pisoY - 0.013 - ht]) pe(new RoundedBoxGeometry(lw + 0.018, 0.0065, 0.02, 3, 0.003), brass(), x0, y, -0.048); yPe = pisoY - 0.016 - ht;
     }
-    if (deitada) {
-      const alto = y0 + 0.05; for (const s of [-1, 1]) for (const z of [-0.34, -0.052]) { const x = x0 + s * (lw / 2 + 0.006); pe(new THREE.CylinderGeometry(0.0062, 0.0062, alto - yPe, 18), brass(), x, (alto + yPe) / 2, z); for (const y of [yPe - 0.004, alto + 0.02]) pe(new THREE.SphereGeometry(0.0105, 18, 12), brass(), x, y, z); }
+    if (deitada) {      // móvel inteiro: as colunas descem até um armário, que vai até o chão
+      const alto = y0 + 0.05, yArm = Math.min(piso - 0.02, yPe - 0.06), yChao = -drop - dist * tan * 1.3; for (const s of [-1, 1]) for (const z of [-0.34, -0.052]) { const x = x0 + s * (lw / 2 + 0.006); pe(new THREE.CylinderGeometry(0.0072, 0.0072, alto - yArm, 18), brass(), x, (alto + yArm) / 2, z); pe(new THREE.SphereGeometry(0.0115, 18, 12), brass(), x, alto + 0.02, z); pe(new THREE.CylinderGeometry(0.0125, 0.0145, 0.018, 20), brass(), x, yArm + 0.012, z); }
+      { const a = armario(lw + 0.03, Math.max(0.2, yArm - yChao), reflexo); a.position.set(x0, yArm, -0.196); scene.add(a); estante.push(a); }
       pe(new RoundedBoxGeometry(lw + 0.03, 0.016, 0.32, 2, 0.006), laca, x0, alto, -0.196); pe(new RoundedBoxGeometry(lw + 0.038, 0.007, 0.022, 3, 0.003), brass(), x0, alto + 0.0085, -0.045); pe(new THREE.BoxGeometry(lw - 0.05, 0.004, 0.012), lamp, x0, alto - 0.0105, -0.07).castShadow = false;
-    }
+    } else for (const s of [-1, 1]) { pe(new THREE.CylinderGeometry(0.0062, 0.0062, 1.4, 16), brass(), x0 + s * (lw / 2 - 0.02), beamY + 0.9, -0.2); pe(new THREE.SphereGeometry(0.0125, 18, 12), brass(), x0 + s * (lw / 2 - 0.02), beamY + 0.204, -0.2); }      // em pé, pendurada do teto
   }
   if (neon && mE && !deitada && !state.big) neon.group.visible = false;
   if (saguao !== noSaguao) { noSaguao = saguao; saiuAt = saguao ? -1e9 : performance.now(); }
@@ -669,12 +681,14 @@ function arrange() {
     if (tipo !== painelTipo) { if (painel) { scene.remove(painel.g); painel.g.traverse((o) => { if (o.geometry) o.geometry.dispose(); }); painel = null; } painelTipo = tipo; if (tipo) { painel = criaPainel(reflexo, (T.sons ? T.sons.lista : []).slice(0, 10), { retrato: tipo === 'retrato', regua: tipo === 'sala' }); painel.usaTv(props.tv.idle.t); veste(painel.g, reflexo); afina(painel.g, quality); scene.add(painel.g); } }
     if (painel) { painel.g.position.set(0, piso - (lados ? 0.055 : 0.03), 0.27); painel.g.rotation.x = tall2 ? -0.16 : -0.3; painel.g.scale.setScalar(lados ? 1.32 : tipo === 'sala' ? 0.86 * (saguao ? 1 : clamp((piso + drop + dist * tan) * 0.8 / 0.46, 1, Math.max(1, Math.min(1.35, wideRow / 2.05)))) : 1); painel.g.updateMatrixWorld(true); } }
   if (barra) {      // encaixada no pé do painel; com a tela no meio, em pé entre os pés da TV; no celular, pendurada embaixo do painel ou, com a TV, presa na parede embaixo dela
-    barraCabe = lados || aspect < 0.8; const porPx = 2 * dist * tan / h, k = lados ? clamp(44 * porPx / 0.148, 0.8, 1.25)   : aspect < 0.8 ? Math.min(50 * porPx / 0.148, (w - 24) * porPx / barra.L) : 0.7 * painel.g.scale.x; barra.g.scale.setScalar(k); barra.g.rotation.x = 0;
-    if (lados) { barra.arruma(null); barra.prende(0); barra.g.rotation.x = 0; barra.g.position.set(0, tvPe + barra.A * k / 2 + 0.004, 0.22); } else if (state.big) { barra.arruma(null); barra.prende(0); barra.g.position.set(0, wide.look.y - (h / 2 - 82) * porPx, 0); } else if (tall2) { barra.arruma(null); barra.prende(0.1); barra.g.position.set(0, deskY2 - 0.04 - (0.1 + barra.A / 2) * k, 0.34); } else { barra.prende(0); barra.g.rotation.x = painel.g.rotation.x; }
+    const placa = lados ? 'linha' : 'dupla', md = barra.medida(placa), porPx = 2 * dist * tan / h; barraCabe = lados || aspect < 0.8; let k = 1;
+    if (lados) k = clamp(44 * porPx / 0.148, 0.6, Math.min(1.1, tvW * 0.72 / md.L)); else if (aspect < 0.8) k = Math.min(50 * porPx / 0.148, (w - (state.big ? 52 : 20)) * porPx / md.L);
+    barra.g.scale.setScalar(k); barra.g.rotation.x = 0; barra.arruma(placa); barra.prende(0);
+    if (lados) barra.g.position.set(0, tvPe + md.A * k / 2 + 0.004, 0.22); else if (state.big) barra.g.position.set(0, wide.look.y - (h / 2 - 67) * porPx, 0); else if (tall2) { barra.prende(0.1); barra.g.position.set(0, deskY2 - 0.04 - (0.1 + md.A / 2) * k, 0.34); } else barra.g.rotation.x = painel.g.rotation.x;
     solto = null;
   }
   if (posto && !state.big) {
-    if (saguao) { const k = tall2 ? 1.45 : deitada ? 0.92 : 1.1, meia = 0.415 * k, xp = deitada ? Math.max(xE, -visHalf + meia + 0.04) : 0; posto.g.position.set(xp, deitada ? yPe : tall2 ? deskY2 - 0.03 : piso - 0.66, deitada ? -0.1 : 0.46); posto.console.scale.setScalar(k); }      // penduradas: na estante, ou embaixo da mesa
+    if (saguao) { const k = tall2 ? 1.45 : deitada ? 0.92 : 1.1, meia = 0.415 * k, xp = deitada ? xE : 0; posto.g.position.set(xp, deitada ? yPe : tall2 ? deskY2 - 0.03 : piso - 0.66, deitada ? -0.012 : 0.46); posto.console.scale.setScalar(k); }      // penduradas: na estante, ou embaixo da mesa
   }
   { const agora = performance.now(); let livreEm = agora; for (const q of people.values()) if (q.mv && q.mv.braco) livreEm = Math.max(livreEm, q.mv.t0 + q.mv.dur + 150);      // o braço é um só: quem chega espera a vez
     for (const q of people.values()) { const v = q.vai; q.jar.visible = !!v; if (!v) { q.posto = null; q.mv = null; continue; }
@@ -1456,7 +1470,7 @@ function desenhar(now, dt, t, kit) {
     camera.position.set(wp.x + sx, wp.y + sy, wp.z); lookV.set(wl.x + sx * 0.25, wl.y + sy * 0.25, 0);
     // No camarim a câmera chega perto do meu pote, com a cabeça na parte de cima da tela (o painel fica embaixo).
     const mine = people.get('me'); focusK += ((focusOn && mine && mine.x !== undefined ? 1 : 0) - focusK) * Math.min(1, dt * 5);
-    if (focusK > 0.002 && mine) { const e = focusK * focusK * (3 - 2 * focusK); const v = mine.vai || [0, 0, 0, 1], q = v[3]; camera.position.lerp(focusV.set(mine.x + 0.32 * q, mine.y - 0.2 * q, v[2] + 2.25 * q), e); lookV.lerp(focusV.set(mine.x, mine.y - 0.3 * q, v[2]), e); }
+    if (focusK > 0.002 && mine) { const e = focusK * focusK * (3 - 2 * focusK); const v = mine.vai || [0, 0, 0, 1], q = v[3]; camera.position.lerp(focusV.set(mine.x + 0.32 * q, mine.y - 0.25 * q, v[2] + 2.25 * q), e); lookV.lerp(focusV.set(mine.x, mine.y - 0.36 * q, v[2]), e); }
     camera.lookAt(lookV);
     if (k) project();
   }
@@ -1675,6 +1689,6 @@ const api = { abre, get abrindo() { return !!intro; }, canto, silaba, daSilaba, 
     const now = performance.now();
     if (directing() && !palco.on && shot && shot.subj !== p && shot.kind !== 'abertura' && now - shot.at > 2500) { const sp = shot.speaker; cut('close', p, null, now, Math.min(3200, EMO[kind].dur + 800), { move: 'push' }); shot.speaker = sp; }
   },
-  LOOKS, lookOf, cleanLook, makeLook, focus: (on) => { focusOn = !!on; }, debug, get quality() { return quality; }, setQuality: (q) => setQuality(q, true), slot, clockSlot, setProps, setShow, onShot: null, onAct: null, onPosto: null, onBarra: null, escolheQualidade, escolheOpcao, get opcoes() { return opcoes; }, get qualidadeFixa() { return fixa ? String(quality) : ''; }, barra: { onde: (a) => ondeBarra(a), estado: (a, e) => { if (barra) barra.estado(a, e); }, foca: (a) => { if (barra) { barra.foca(a); if (state.inCall) dicaBarra(a); } }, get g() { return barra && barra.g; } }, posto: { onde: (act) => { let m = null; posto.g.traverse((o) => { if (o.userData.act === act) m = o; }); const r = host.getBoundingClientRect(); m.getWorldPosition(pv3).project(camera); return [r.left + (pv3.x + 1) / 2 * r.width, r.top + (1 - pv3.y) / 2 * r.height]; }, rect: () => (posto && noSaguao && renderer ? retangulo(posto.g, posto.placa, posto.meia[0], posto.meia[1]) : null), nome: (o) => { if (posto) Object.assign(posto.estado, o); }, foca: (a) => { if (posto) posto.foca(a); }, aperta: (a) => { if (posto) posto.aperta(a); }, erro: () => { if (posto) posto.estado.erro = performance.now() + 1400; } }, onCaosSom: null, get caosDebug() { return caos; }, caos: (tipo, id) => { if (caos) caos.sabota(tipo, id ? people.get(id) : null); }, quemFala: () => (floor && floor.online ? floor.id : ''), onLayout: null, onPalco: null, onPlateia: null, onQuality: null, dicas(ms) { for (const k in props) props[k].label.classList.add('guia'); setTimeout(() => { for (const k in props) props[k].label.classList.remove('guia'); }, ms); }, balao, tecla: () => { tecla = performance.now(); }, get palco() { return palco.on ? palco.mode : ''; }, get tvRect() { return tvRect; }, get termRect() { return termRect; }, get rola() { return state.rola; }, pause: () => { cancelAnimationFrame(raf); raf = 0; }, step: (now) => draw(now), get pose() { return mine; }, shot: (now) => { draw(now === undefined ? performance.now() : now); return canvas.toDataURL('image/jpeg', 0.88); }, CAST, mount, unmount, sync, merge, forget, onForget: null, shelf: shelfList, watch, unwatch, onPose: null, get mounted() { return !!renderer; }, get people() { return people; } };
+  onde, LOOKS, lookOf, cleanLook, makeLook, focus: (on) => { focusOn = !!on; }, debug, get quality() { return quality; }, setQuality: (q) => setQuality(q, true), slot, clockSlot, setProps, setShow, onShot: null, onAct: null, onPosto: null, onBarra: null, escolheQualidade, escolheOpcao, get opcoes() { return opcoes; }, get qualidadeFixa() { return fixa ? String(quality) : ''; }, barra: { onde: (a) => ondeBarra(a), estado: (a, e) => { if (barra) barra.estado(a, e); }, foca: (a) => { if (barra) { barra.foca(a); if (state.inCall) dicaBarra(a); } }, get g() { return barra && barra.g; } }, posto: { onde: (act) => { let m = null; posto.g.traverse((o) => { if (o.userData.act === act) m = o; }); const r = host.getBoundingClientRect(); m.getWorldPosition(pv3).project(camera); return [r.left + (pv3.x + 1) / 2 * r.width, r.top + (1 - pv3.y) / 2 * r.height]; }, rect: () => (posto && noSaguao && renderer ? retangulo(posto.g, posto.placa, posto.meia[0], posto.meia[1]) : null), nome: (o) => { if (posto) Object.assign(posto.estado, o); }, foca: (a) => { if (posto) posto.foca(a); }, aperta: (a) => { if (posto) posto.aperta(a); }, erro: () => { if (posto) posto.estado.erro = performance.now() + 1400; } }, onCaosSom: null, get caosDebug() { return caos; }, caos: (tipo, id) => { if (caos) caos.sabota(tipo, id ? people.get(id) : null); }, quemFala: () => (floor && floor.online ? floor.id : ''), onLayout: null, onPalco: null, onPlateia: null, onQuality: null, dicas(ms) { for (const k in props) props[k].label.classList.add('guia'); setTimeout(() => { for (const k in props) props[k].label.classList.remove('guia'); }, ms); }, balao, tecla: () => { tecla = performance.now(); }, get palco() { return palco.on ? palco.mode : ''; }, get tvRect() { return tvRect; }, get termRect() { return termRect; }, get rola() { return state.rola; }, pause: () => { cancelAnimationFrame(raf); raf = 0; }, step: (now) => draw(now), get pose() { return mine; }, shot: (now) => { draw(now === undefined ? performance.now() : now); return canvas.toDataURL('image/jpeg', 0.88); }, CAST, mount, unmount, sync, merge, forget, onForget: null, shelf: shelfList, watch, unwatch, onPose: null, get mounted() { return !!renderer; }, get people() { return people; } };
 T.cena = api;
 window.dispatchEvent(new Event('brains-cena'));

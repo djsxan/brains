@@ -231,6 +231,7 @@
   let playerKey = '';
   let loading = '';
   let showAdd = false;
+  let avisoVisto = '';
 
   const current = () => state.queue[state.index] || null;
   const elapsed = () => state.position + (state.playing ? (Date.now() - since) / 1000 : 0);
@@ -530,6 +531,7 @@
     const item = current();
     $('music').hidden = !api.inCall() || (!item && !showAdd);
     $('music').classList.toggle('idle', !item);
+    $('music').classList.toggle('guardada', !!item && !showAdd && ($('music-msg').hidden || $('music-msg').textContent === avisoVisto));      // tocando com o menu fechado: o tocador segue vivo, fora da tela
     $('music-title').textContent = item ? `${item.title}` : 'Nenhuma música tocando';
     $('music-by').textContent = item ? `${NAMES[item.kind]} · pedida por ${item.by}` : 'Cole um link ou use !tocar no chat';
     $('music-toggle').innerHTML = `<svg class="ico" viewBox="0 0 24 24" fill="currentColor"><path d="${state.playing ? 'M7 5h3.6v14H7zM13.4 5H17v14h-3.6z' : 'M8 5l11 7-11 7z'}"/></svg>`;
@@ -580,8 +582,9 @@
   T.music = {
     relogio, abafar,
     init, command, receive, parse, render, volume,
-    toggleAdd() {
-      showAdd = !showAdd;
+    get aberta() { return showAdd; },
+    toggleAdd(on) {
+      showAdd = on === undefined ? !showAdd : !!on; if (!showAdd) avisoVisto = $('music-msg').textContent;      // aviso já lido não segura o menu aberto
       render();
       if (showAdd) $('music-input').focus();
     },

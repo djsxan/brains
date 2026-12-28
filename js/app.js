@@ -674,7 +674,7 @@
       resumeStart = 0;
       room.audioTrack = mic.track;
       room.buffer = cfg.buffer;
-      room.setState({ muted: muted || deaf, deaf, photo: myPhoto(), camPos: cfg.camPos, head: cfg.avatar || 'capita', dubla: dublando });
+      room.setState({ muted: muted || deaf, deaf, photo: myPhoto(), camPos: cfg.camPos, head: cfg.avatar || 'capita', dubla: dublando, desde: Date.now() });
       history.replaceState(null, '', '#sala=' + encodeURIComponent(code));
       showCall(true);
       T.log('sala', 'entrou', { camera: cfg.quality, modo: cfg.mode, eco: cfg.echo, ruido: cfg.noise, ganho: cfg.agc, antimicrofonia: cfg.antiFeedback });
@@ -1302,8 +1302,8 @@
   const TOQUE = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
   function pintaAjuda() {
     const q = TOQUE ? 'Toque' : 'Clique', sec = (t, linhas) => { const s = el('section'); s.append(el('h3', '', t)); const ul = el('ul'); for (const [a, b] of linhas) { const li = el('li'); li.append(el('b', '', a), el('span', '', b)); ul.append(li); } s.append(ul); return s; };
-    const blocos = [sec('No painel', [['Programa', 'O botão vermelho põe o programa no ar: vinheta, câmeras, plateia e debate. O mostrador é o relógio.'], ['Raios', 'As teclas de latão em volta do mostrador tocam os efeitos de som.'], ['Chat', q + ' para escrever sem sair da cena.'], ['Tela', 'Transmite a sua tela. ' + q + ' de novo para aumentar ou diminuir.'], ['Arquivos', 'Os arquivos da turma. A gaveta abre e pisca quando chega algo novo.'], ['Música', 'Música para todos, com a opção de dublar.']]),
-      sec('No seu pote', [['Microfone e fone', 'Ligam e desligam o seu som.'], ['Câmera', 'A sua cabeça copia o seu rosto. A imagem não sai do aparelho.'], ['Caretas', 'Riso, susto, choro, beijo e outras, para quando a voz não basta.'], ['Camarim', 'Troca de cabeça, cabelo, chapéu e óculos.']])];
+    const blocos = [sec('No painel', [['Programa', 'O botão vermelho põe o programa no ar: vinheta, câmeras, plateia e debate. O mostrador é o relógio.'], ['Raios', 'As teclas de latão em volta do mostrador tocam os efeitos de som.'], ['Chat', q + ' para escrever sem sair da cena.'], ['Tela', 'Abre as opções: transmitir a tela, só o som de um programa, ou ver em tela cheia.'], ['Arquivos', 'Os arquivos da turma. A gaveta abre e pisca quando chega algo novo.'], ['Música', 'Música para todos, com a opção de dublar.']]),
+      sec('No seu pote', [['Microfone e fone', 'Ligam e desligam o seu som.'], ['Câmera', 'A sua cabeça copia o seu rosto. A imagem não sai do aparelho.'], ['Caretas', 'Riso, susto, choro, beijo e outras, para quando a voz não basta.'], ['Camarim', 'Troca de cabeça, cabelo, chapéu e óculos.'], ['Púlpito', 'É o lugar do anfitrião: quem abriu o programa ou, fora dele, quem está há mais tempo na chamada.']])];
     if (!TOQUE) blocos.push(sec('No teclado', [['Enter', 'Escreve no chat.'], ['M', 'Dubla a música que está tocando.'], ['Esc', 'Fecha o que estiver aberto.'], ['?', 'Abre esta ajuda.'], [CARETAS.map((x) => x[2]).join(' '), 'Caretas: ' + CARETAS.map((x) => x[3].toLowerCase()).join(', ') + '.'], ['1 a 0', 'Efeitos de som, com o programa no ar.'], ['Arrastar', 'Solte um arquivo na janela para mandar à caixa.']]));
     $('ajuda-corpo').replaceChildren(...blocos);
   }
@@ -1368,8 +1368,8 @@
   function pintaCaixa(l) {
     const ul = $('arquivos-lista'), ch = T.chatUi.chat; $('arquivos-vazia').hidden = l.length > 0;
     ul.replaceChildren(...l.slice(0, 60).map((m) => {
-      const li = el('li'), tipo = m.file.type.split('/')[0], txt = el('div', 'arq-txt'), b = el('button', 'btn small'), pr = ch.progress.get(m.file.id);
-      li.append(el('span', 'arq-ico', tipo === 'image' ? '🖼️' : tipo === 'video' ? '🎞️' : tipo === 'audio' ? '🎵' : /pdf|text|word|document/.test(m.file.type) ? '📄' : /zip|rar|7z|tar/.test(m.file.type + m.file.name) ? '🗜️' : '📦'));
+      const li = el('li'), tipo = m.file.type.split('/')[0], txt = el('div', 'arq-txt'), b = el('button', 'tecla-placa'), pr = ch.progress.get(m.file.id);
+      li.append(el('span', 'arq-ico', tipo === 'image' ? 'Foto' : tipo === 'video' ? 'Vídeo' : tipo === 'audio' ? 'Som' : /pdf|text|word|document/.test(m.file.type) ? 'Texto' : /zip|rar|7z|tar/.test(m.file.type + m.file.name) ? 'Zip' : 'Arquivo'));
       txt.append(el('strong', '', m.file.name), el('small', 'muted-text', (m.name || 'alguém') + ' · ' + T.chatUi.tamanho(m.file.size) + ' · ' + QUANDO.format(new Date(m.at)))); li.append(txt);
       b.type = 'button'; b.textContent = pr !== undefined ? 'Baixando ' + Math.round((pr || 0) * 100) + '%' : 'Baixar'; b.disabled = pr !== undefined; b.addEventListener('click', () => T.chatUi.salvar(m.file));
       ch.blob(m.file.id).then((blob) => { if (blob) { b.textContent = 'Salvar'; b.disabled = false; } }).catch(() => {}); li.append(b); return li;
@@ -1384,7 +1384,10 @@
     const tem = (e) => room && e.dataTransfer && Array.from(e.dataTransfer.types || []).includes('Files'); let sai = 0;
     addEventListener('dragover', (e) => { if (!tem(e)) return; e.preventDefault(); document.body.classList.add('soltando'); clearTimeout(sai); sai = setTimeout(() => document.body.classList.remove('soltando'), 250); });
     addEventListener('drop', (e) => { if (!tem(e)) return; e.preventDefault(); document.body.classList.remove('soltando'); if (e.target.closest && e.target.closest('#chat')) return; const f = Array.from(e.dataTransfer.files); if (f.length) { T.chatUi.enviarArquivos(f); toast(f.length > 1 ? f.length + ' arquivos foram para a caixa.' : 'Arquivo na caixa: ' + f[0].name); } });
-    addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('arquivos').hidden) abreCaixa(false); });
+    addEventListener('keydown', (e) => { if (e.key === 'Escape') fechaMenus(); });
+    $('telas-fecha').addEventListener('click', () => { $('telas').hidden = true; }); $('music-fecha').addEventListener('click', () => T.music.toggleAdd(false));
+    $('telas-tela').addEventListener('click', () => { if (!screenShare) $('telas').hidden = true; toggleScreen(); }); $('telas-som').addEventListener('click', () => { if (!appShare) $('telas').hidden = true; toggleAppAudio(); }); $('telas-cheia').addEventListener('click', () => { $('telas').hidden = true; telaCheia(); });
+    $('telas-tv').addEventListener('click', () => { tvSize(!tvMini); $('telas').hidden = true; }); $('telas-canal').addEventListener('click', tvNext); document.addEventListener('fullscreenchange', () => setTimeout(barraSync, 50));
   }
 
   // ---------- Dublagem ----------
@@ -1442,6 +1445,17 @@
   const CARETAS = [['riso', '😄', 'R', 'Riso'], ['gargalhada', '😂', 'G', 'Gargalhada'], ['sorriso', '😊', 'S', 'Sorriso'], ['surpresa', '😮', 'O', 'Surpresa'], ['raiva', '😠', 'B', 'Bravo'], ['triste', '😢', 'T', 'Triste'], ['nojo', '🤢', 'N', 'Nojo'], ['duvida', '🤨', 'D', 'Desconfiado'],
     ['tedio', '🙄', 'E', 'Tédio'], ['lingua', '😛', 'L', 'Língua'], ['piscadela', '😉', 'P', 'Piscadela'], ['beijo', '😘', 'K', 'Beijo'], ['ai', '😖', 'A', 'Ai!'], ['susto', '😱', 'U', 'Susto'], ['sim', '👍', 'Y', 'Sim'], ['nao', '👎', 'X', 'Não'],
     ['choro', '😭', 'C', 'Choro'], ['caraca', '🫢', 'Q', 'Queixo caído'], ['pensando', '🤔', 'H', 'Pensando'], ['deboche', '😏', 'W', 'Deboche'], ['vergonha', '😳', 'V', 'Vergonha'], ['bocejo', '🥱', 'Z', 'Bocejo'], ['zonzo', '😵‍💫', 'J', 'Zonzo']];
+  // Os rostinhos são desenho nosso, na mesma letra acesa das teclas: um disco âmbar com o rosto vazado.
+  const OLHO = { ponto: '<ellipse cx="8.5" cy="9.8" rx="1.3" ry="1.8"/><ellipse cx="15.5" cy="9.8" rx="1.3" ry="1.8"/>', feliz: '<path d="M6.6 10.6q1.9-2.8 3.8 0M13.6 10.6q1.9-2.8 3.8 0"/>', fecha: '<path d="M6.6 9.7q1.9 1.7 3.8 0M13.6 9.7q1.9 1.7 3.8 0"/>', aberto: '<circle cx="8.4" cy="9.6" r="2.5" class="v"/><circle cx="15.6" cy="9.6" r="2.5" class="v"/><circle cx="8.4" cy="9.6" r=".9"/><circle cx="15.6" cy="9.6" r=".9"/>', aperta: '<path d="M6.8 8.2l3.2 1.7-3.2 1.7M17.2 8.2L14 9.9l3.2 1.7"/>', cima: '<circle cx="8.4" cy="9.6" r="2.5" class="v"/><circle cx="15.6" cy="9.6" r="2.5" class="v"/><circle cx="9" cy="8" r="1.1"/><circle cx="16.2" cy="8" r="1.1"/>', pisca: '<ellipse cx="8.5" cy="9.8" rx="1.3" ry="1.8"/><path d="M13.6 10.4q1.9-2.6 3.8 0"/>', xis: '<path d="M7 8.2l3 3M10 8.2l-3 3M14 8.2l3 3M17 8.2l-3 3"/>', meia: '<path d="M6.4 8.9h4M13.6 8.9h4"/><path class="c" d="M7.2 9.2h2.6a1.3 1.5 0 0 1-2.6 0zM14.4 9.2H17a1.3 1.5 0 0 1-2.6 0z"/>' };
+  const SOB = { bravo: '<path d="M6 6.2l4.2 1.9M18 6.2l-4.2 1.9"/>', triste: '<path d="M6 7.5l3.6-1.7M18 7.5l-3.6-1.7"/>', um: '<path d="M6 7.2h4M13.8 5.6q2-1.4 4 .2"/>', alto: '<path d="M6.4 5.9q2-1.3 4 0M13.6 5.9q2-1.3 4 0"/>' };
+  const BOCA = { riso: '<path class="c" d="M6.6 13.3h10.8a5.4 5.2 0 0 1-10.8 0z"/>', sorriso: '<path d="M7.5 14.3q4.5 4.2 9 0"/>', o: '<ellipse class="c" cx="12" cy="16" rx="2.1" ry="2.7"/>', grito: '<ellipse class="c" cx="12" cy="16.2" rx="3.3" ry="3.9"/>', triste: '<path d="M8 17.2q4-4 8 0"/>', onda: '<path d="M7.5 16.2q1.5-2.2 3 0t3 0t3 0"/>', torto: '<path d="M8.5 16.3q4.2.6 7-2.2"/>', reto: '<path d="M8.5 15.9h7"/>', lingua: '<path d="M7.5 14q4.5 3.2 9 0"/><path class="l" d="M10.8 15.7h4v2.5a2 2 0 0 1-4 0z"/>', beijo: '<path d="M10.8 13.4q2.8.4.6 2q2.6.8-.6 2.5"/>' };
+  const EXTRA = { gota: '<path class="g" d="M17.6 11.8q2 3 0 4.2q-2-1.2 0-4.2z"/>', rio: '<path class="g" d="M7.3 11.8h2.3v7.6l-2.3-1.2zM14.4 11.8h2.3v6.4l-2.3 1.2z"/>', coracao: '<path class="l" d="M17.8 14.2c-1.8-2-4 .4-1.9 2.2l1.9 1.6 1.9-1.6c2.1-1.8-.1-4.2-1.9-2.2z"/>', rubor: '<ellipse class="r" cx="6.2" cy="13.2" rx="1.8" ry="1.1"/><ellipse class="r" cx="17.8" cy="13.2" rx="1.8" ry="1.1"/>', queixo: '<path d="M13.4 20.4q2.4-.4 2.8-3"/>' };
+  const JOIA = 'M3.8 10.6h3.4v9.2H3.8zM8.8 10.8L12 3.9c1.9 0 2.8 1.2 2.5 3l-.5 2.7h4.7c1.4 0 2.2 1.1 1.9 2.4l-1.6 6.2c-.3 1-1.1 1.6-2.1 1.6H8.8z';
+  const ROSTOS = { riso: ['feliz', '', 'riso'], gargalhada: ['aperta', '', 'riso', 'gota'], sorriso: ['ponto', '', 'sorriso'], surpresa: ['aberto', 'alto', 'o'], raiva: ['ponto', 'bravo', 'triste'], triste: ['ponto', 'triste', 'triste'], nojo: ['aperta', '', 'onda'], duvida: ['ponto', 'um', 'torto'], tedio: ['cima', '', 'reto'], lingua: ['feliz', '', 'lingua'], piscadela: ['pisca', '', 'sorriso'], beijo: ['fecha', '', 'beijo', 'coracao'], ai: ['aperta', 'triste', 'triste'], susto: ['aberto', 'alto', 'grito'], choro: ['fecha', 'triste', 'triste', 'rio'], caraca: ['ponto', 'alto', 'grito'], pensando: ['cima', 'um', 'torto', 'queixo'], deboche: ['meia', '', 'torto'], vergonha: ['aberto', '', 'reto', 'rubor'], bocejo: ['fecha', '', 'grito', 'gota'], zonzo: ['xis', '', 'onda'] };
+  function rostinho(k) {
+    const dentro = k === 'sim' ? `<path class="d" d="${JOIA}"/>` : k === 'nao' ? `<path class="d" transform="rotate(180 12 12)" d="${JOIA}"/>` : k === 'dubla' ? '<rect class="d" x="8.5" y="2.5" width="7" height="12" rx="3.5"/><path class="t" d="M5 11.3a7 7 0 0 0 14 0M12 18.3v3M8.2 21.5h7.6"/>' : (([o, s, b, x]) => '<circle class="d" cx="12" cy="12" r="10.5"/>' + (EXTRA.rubor && x === 'rubor' ? EXTRA.rubor : '') + OLHO[o] + (SOB[s] || '') + BOCA[b] + (x && x !== 'rubor' ? EXTRA[x] : ''))(ROSTOS[k]);
+    const e = el('span', 'rostinho'); e.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true">' + dentro + '</svg>'; return e;
+  }
   function careta(kind) { if (!room || !T.cena) return; T.cena.emote(null, kind); room.sendFx({ e: kind }); }
 
   // ---------- Ensaio: bonecos para testar sozinho ----------
@@ -1486,19 +1500,54 @@
   }
   // Dentro da chamada, os meus botões são teclas da cena (régua de comando). O HTML fica para o teclado e o leitor de tela,
   // e volta a aparecer quando a régua sai de vista. A tecla copia o estado do botão.
-  const botaoBarra = (k) => ({ emo: $('jar-emo'), look: $('jar-look'), power: $('jar-power') })[k] || document.querySelector('#jar-ui [data-act=' + k + ']');
-  function barraSync() { if (!T.cena || !T.cena.barra) return; for (const k of ['mute', 'deaf', 'cam', 'emo', 'look']) { const b = botaoBarra(k); if (!b) continue; const on = k === 'look' ? !$('camarim').hidden : b.classList.contains('on'), off = b.classList.contains('off'); T.cena.barra.estado(k, { on, off, risco: off || (k === 'cam' && !on) }); } }
+  const botaoBarra = (k) => ({ emo: $('jar-emo'), look: $('jar-look'), power: $('jar-power'), screen: document.querySelector('#controls [data-act=screen]'), appaudio: document.querySelector('#controls [data-act=appaudio]') })[k] || document.querySelector('#jar-ui [data-act=' + k + ']');
+  // ---------- Tela cheia e o menu da tela ----------
+  const cheia = () => theater || !!document.fullscreenElement;
+  function telaCheia() {
+    if (cheia()) { exitTheater(); if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); }
+    else if (tvList.length && !show.on) enterTheater(null);
+    else if (window.desktopApp && window.desktopApp.fullWindow) window.desktopApp.fullWindow(true).catch(() => {});
+    else if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => toast('Este navegador não deixou abrir a tela cheia.'));
+    else toast('Este navegador não tem tela cheia.');
+    setTimeout(barraSync, 400);
+  }
+  function telasSync() {
+    if ($('telas').hidden) return; const n = tvList.length, dono = tvNow && tiles.get(tvNow) ? (tvNow === 'me' + SCREEN ? 'você' : nomeDe(tvNow.slice(0, -SCREEN.length)) || 'alguém') : '';
+    $('telas-estado').textContent = n ? 'No ar: ' + (dono === 'você' ? 'a sua tela' : 'a tela de ' + dono) + (n > 1 ? ' (e mais ' + (n - 1) + ')' : '') : appShare ? 'No ar: só o som' : 'Sem sinal. Ninguém está transmitindo.';
+    const pinta = (id, on, pode, liga, desliga, dica, nao) => { const b = $(id); b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); b.disabled = !pode; b.querySelector('b').textContent = on ? desliga : liga; b.querySelector('small').textContent = pode ? dica : nao; };
+    pinta('telas-tela', !!screenShare, canShare(), 'Transmitir a minha tela', 'Parar de transmitir', 'Uma janela, uma aba ou a tela toda', 'Este aparelho não permite');
+    pinta('telas-som', !!appShare, T.appAudio.supported(), 'Transmitir só o som', 'Parar o som', 'O som de outro programa, sem imagem', 'Este aparelho não permite');
+    pinta('telas-cheia', cheia(), true, 'Tela cheia', 'Sair da tela cheia', 'Esc para sair', '');
+    $('telas-tv').hidden = !n; $('telas-tv').textContent = tvMini ? 'Ver grande' : 'Minimizar'; $('telas-canal').hidden = n < 2;
+  }
+  // Um menu de cada vez, sempre em cima do instrumento dele. `onde` vem da cena, que sabe em que ponto da tela a peça está.
+  const MENUS = { caixa: 'arquivos', tv: 'telas', radio: 'music' };
+  function fechaMenus(menos) { if (menos !== 'caixa' && !$('arquivos').hidden) abreCaixa(false); if (menos !== 'tv') $('telas').hidden = true; if (menos !== 'radio' && T.music && T.music.aberta) T.music.toggleAdd(false); if (menos !== 'emo' && !$('caretas').hidden) $('jar-emo').click(); }
+  function ancora() {
+    if (!T.cena || !T.cena.onde) return; const solta = innerWidth < 700 || !room;
+    for (const k in MENUS) { const m = $(MENUS[k]); if (m.hidden) continue; const p = solta ? null : T.cena.onde(k); m.classList.toggle('presa', !!p); if (!p) { m.style.left = m.style.right = m.style.bottom = m.style.maxHeight = ''; continue; }
+      const w = m.offsetWidth, x = Math.max(12, Math.min(innerWidth - w - 12, p.x - w / 2)); m.style.left = x.toFixed(0) + 'px'; m.style.right = 'auto'; m.style.bottom = (innerHeight - p.y + 8).toFixed(0) + 'px'; m.style.maxHeight = Math.max(220, p.y - 24).toFixed(0) + 'px'; m.style.setProperty('--bico', Math.max(26, Math.min(w - 26, p.x - x)).toFixed(0) + 'px'); }
+  }
+  setInterval(ancora, 200);
+  // Quem é o anfitrião: com o programa no ar, quem o abriu; fora dele, quem está há mais tempo na chamada. Todos os aparelhos
+  // fazem a mesma conta, com o que cada um conta de si.
+  function anfitriao() {
+    if (!room) return ''; if (show.on && show.host) { if (show.host === room.id) return 'me'; if (room.peers.has(show.host)) return show.host; }
+    let quem = 'me', t = Number(room.state.desde) || Infinity, id = String(room.id); room.peers.forEach((p) => { const d = Number(p.state.desde) || Infinity; if (d < t || (d === t && String(p.id) < id)) { t = d; quem = p.id; id = String(p.id); } }); return quem;
+  }
+  function barraSync() { if (!T.cena || !T.cena.barra) return; for (const k of ['mute', 'deaf', 'cam', 'emo', 'look']) { const b = botaoBarra(k); if (!b) continue; const on = k === 'look' ? !$('camarim').hidden : b.classList.contains('on'), off = b.classList.contains('off'); T.cena.barra.estado(k, { on, off, risco: off || (k === 'cam' && !on) }); }
+    T.cena.barra.estado('screen', { on: !!screenShare }); T.cena.barra.estado('appaudio', { on: !!appShare }); T.cena.barra.estado('full', { on: cheia() }); T.cena.barra.estado('gear', { on: !$('settings').hidden }); telasSync(); }
   function sceneSync() {
     if (!T.cena) return;
     T.cena.mount($('cena'), $('cena-ui'));
     T.cena.onForget = () => sceneSync();
     T.cena.onPosto = (k) => { const b = { power: 'jar-power', look: 'jar-look', ant: 'jar-prev', prox: 'jar-next', nome: 'jar-name' }[k]; if (!b) return; if (k === 'nome') $(b).focus(); else $(b).click(); };
     { const n = $('jar-name'); T.cena.posto.nome({ nome: n.value, foco: document.activeElement === n, caret: n.value.length }); }
-    T.cena.onBarra = (k) => { const b = botaoBarra(k); if (b) b.click(); }; barraSync();
+    T.cena.onBarra = (k) => { if (k === 'full') return telaCheia(); if (k === 'gear') { openSettings(); return barraSync(); } if (k === 'screen' && !canShare()) return toast('Este aparelho não deixa transmitir a tela.'); if (k === 'appaudio' && !T.appAudio.supported()) return toast('Este aparelho não deixa transmitir o som de outro programa.'); if (k === 'emo') fechaMenus('emo'); const b = botaoBarra(k); if (b) b.click(); }; barraSync();
     T.cena.onAct = (act) => {
       if (!room) return;
       if (act.startsWith('sfx:')) sfx(act.slice(4)); else if (act === 'show') showToggle(); else if (act === 'break') { if (show.on) breakToggle(); else toast('O intervalo é para quando o programa está no ar.'); }
-      else if (act === 'caixa') abreCaixa($('arquivos').hidden); else if (act === 'chat') digitar(!digitando); else if (act === 'radio') $('open-music').click(); else if (act === 'tv') { if (tvList.length) tvSize(!tvMini); else toggleScreen(); }
+      else if (act === 'chat') { fechaMenus(); digitar(!digitando); } else if (MENUS[act]) { fechaMenus(act); if (act === 'caixa') abreCaixa($('arquivos').hidden); else if (act === 'radio') T.music.toggleAdd(); else { $('telas').hidden = !$('telas').hidden; telasSync(); } ancora(); }
     };
     // A transmissão é encaixada em cima da tela da TV 3D.
     T.cena.onLayout = () => {
@@ -1541,7 +1590,7 @@
       T.cena.sync(list);
       if (dublando) { dublando = false; pintaDubla(); }
       $('ensaio').hidden = true; if (ensaio) { ensaio = false; clearInterval(botTimer); botTimer = 0; }
-      T.cena.setProps({ tela: false, big: false, palco: false }); digitar(false); $('arquivos').hidden = true; propSync();
+      T.cena.setProps({ host: '', tela: false, big: false, palco: false }); digitar(false); $('telas').hidden = true; $('arquivos').hidden = true; propSync();
       return;
     }
     T.cena.onPose = (pose) => { if (room) room.sendFace(pose); };
@@ -1568,7 +1617,7 @@
     document.body.classList.toggle('tela', on);
     document.body.classList.toggle('tela-mini', on && tvMini); $('mesa-tela').hidden = !on;
     $('tv-next').hidden = tvList.length < 2;
-    T.cena.setProps({ tela: on, big: on && !tvMini && !show.on, palco: on && !tvMini && show.on }); propSync();
+    T.cena.setProps({ host: anfitriao(), tela: on, big: on && !tvMini && !show.on, palco: on && !tvMini && show.on }); propSync();
     $('alone').hidden = true;
   }
   // Vista de fora não há som: enquanto a pessoa está falando, a boca faz uma mímica de fala.
@@ -2037,9 +2086,9 @@
     });
     $('ensaio').addEventListener('click', () => setEnsaio(!ensaio));
     const box = $('caretas');
-    { const b = document.createElement('button'); b.type = 'button'; b.id = 'emo-dubla'; b.textContent = '🎤'; b.title = 'Dublar a música (tecla M)'; b.addEventListener('click', () => dublar(!dublando)); box.appendChild(b); $('music-dubla').addEventListener('click', () => dublar(!dublando)); setInterval(() => { if (dublando) pintaDubla(); }, 1500); }
-    for (const [kind, face, key, name] of CARETAS) { const b = document.createElement('button'); b.type = 'button'; b.textContent = face; b.title = name + ' (tecla ' + key + ')'; b.addEventListener('click', () => careta(kind)); box.appendChild(b); }
-    $('jar-emo').addEventListener('click', () => { box.hidden = !box.hidden; $('jar-emo').classList.toggle('on', !box.hidden); });
+    { const b = document.createElement('button'); b.type = 'button'; b.id = 'emo-dubla'; b.append(rostinho('dubla'), el('small', '', 'Dublar')); b.title = 'Dublar a música (tecla M)'; b.addEventListener('click', () => dublar(!dublando)); box.appendChild(b); $('music-dubla').addEventListener('click', () => dublar(!dublando)); setInterval(() => { if (dublando) pintaDubla(); }, 1500); }
+    for (const [kind, , key, name] of CARETAS) { const b = document.createElement('button'); b.type = 'button'; b.append(rostinho(kind), el('small', '', name)); b.title = name + ' (tecla ' + key + ')'; b.addEventListener('click', () => careta(kind)); box.appendChild(b); }
+    $('jar-emo').addEventListener('click', () => { box.hidden = !box.hidden; if (!box.hidden) fechaMenus('emo'); $('jar-emo').classList.toggle('on', !box.hidden); });
     addEventListener('keydown', (e) => {
       if (!room || e.ctrlKey || e.metaKey || e.altKey || e.repeat || (e.target && e.target.closest && e.target.closest('input, textarea, select, [contenteditable]'))) return;
       if (cfg.mode === 'ptt' && e.code === cfg.pttKey) return;      // a tecla de falar manda mais que a careta
@@ -2216,7 +2265,7 @@
   });
   T.chatUi.aoMudar = () => propSync();
   T.musicButton = (on) => { $('open-music').classList.toggle('on', on); propSync(); };
-  $('open-music').addEventListener('click', () => T.music.toggleAdd());
+  $('open-music').addEventListener('click', () => { fechaMenus('radio'); T.music.toggleAdd(); ancora(); });
   // Versão do site e, nos aplicativos, a versão instalada.
   const number = document.querySelector('meta[name="numero"]').content;
   const program = /BrainsDesktop\/([\d.]+)/.exec(navigator.userAgent);
